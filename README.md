@@ -1,0 +1,137 @@
+# Traffic Stop Assistant
+
+A hands-free app that speaks for a driver during a traffic stop, so the driver can
+keep hands on the wheel and look straight ahead.
+
+Built with Jonah Levi Sands, starting Indiana-first. The app uses deterministic,
+pre-verified responses to common officer statements — not generative AI — so the
+wording never changes on the fly.
+
+**This is a prototype and a draft for attorney review. It is not legal advice,
+and it is not a lawyer.** The legal wording in it is based on research into
+Indiana law as of December 8, 2026, and still needs an Indiana criminal defense
+attorney to vet it before any real use.
+
+## What it does
+
+- **Sign-in** — Google and Email/Password, via Firebase Auth. You can also
+  continue without signing in.
+- **Setup, one question per screen** — Indiana jurisdiction and vehicle/Bluetooth
+  pairing, medical and accessibility disclosures (opt-in), communication style,
+  emergency and legal contacts, location permission (Precise / While Using,
+  local-only by default), cloud auto-upload opt-in (local-only by default), and
+  a firearm-disclosure gate (never-mention by default).
+- **Drive / Map screen** — Leaflet + OpenStreetMap map with a live speedometer
+  in mph (from the Geolocation API, no extra service) and route tracking.
+  Tracking starts from Ready before a stop, draws the route, logs distance,
+  duration, start/end, and top speed, and stops at End stop. The route lands
+  in the incident log.
+- **Live stop** — Start stop begins recording in 6-second chunks saved on the
+  phone (IndexedDB), with a heartbeat and a live location stamp. Tap an officer
+  line and the app speaks the exact line from the Indiana trigger-response
+  matrix, in large text as well as voice. Includes the de-escalation ladder
+  for when the officer cannot converse efficiently, and a "Tell the officer
+  something else" card with open-response entry (for example, if you don't
+  have your license on you).
+- **Passenger mode** — switches the opening line and triggers to the passenger
+  versions (passengers generally do not have to identify themselves).
+- **Languages** — English (default) and Spanish. Spanish lines are bundled
+  draft translations, flagged as draft and needing attorney review; anything
+  not yet translated falls back to English. Legal lines are never
+  machine-translated on the fly.
+- **Voices** — a picker listing every voice on the device, grouped by
+  language, with a Test button. On iPhone, a Personal Voice you created in
+  Settings > Accessibility > Personal Voice appears here if Safari exposes
+  it. Live Speech is an iPhone system feature (type in any app and it speaks
+  with your voice) — the app cannot trigger it directly.
+- **Safety and sharing** — emergency-contact alert (text / share / copy,
+  nothing sends on its own), a long-stop prompt at 15 minutes, opt-in
+  auto-upload with a simulated upload queue (no real server yet), and incident
+  sharing / export. If a stop is force-stopped, the log is marked
+  INTERRUPTED with the last chunk, heartbeat, and location.
+
+## Source documents
+
+- Indiana trigger-response matrix (19 pages): 30 trigger rows plus
+  location/jurisdiction, seizure/auto-save, and de-escalation/statute
+  appendices.
+- Onboarding interview: 35 questions building the Driver Communication
+  Profile.
+- MVP technical architecture: deterministic trigger engine, offline-first,
+  chunked recording, Bluetooth audio + text mode.
+
+## Firebase
+
+- Project: **My First Project** — project ID `just-genius-423911-r8`,
+  Spark (free) plan, no billing.
+- Auth: Google and Email/Password enabled.
+- Analytics enabled (measurement ID in the app config).
+- No Firestore database or Cloud Storage bucket is created yet — the code
+  is structured so profiles/incidents (Firestore) and recordings (Storage)
+  can plug in later, with security rules to be written with counsel.
+
+Note on the Firebase config: the `firebaseConfig` embedded in `index.html`
+(apiKey, authDomain, projectId, etc.) is the **client-side web config**.
+Firebase web API keys are meant to be embedded in client code and are not
+a private secret on their own — access is controlled by Firebase Auth,
+Firestore rules, and App Check, not by hiding that key. Do not add a
+service-account key or any private credential to this repo.
+
+## Run locally
+
+No build step. Open `index.html` in a browser, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. Mic, location, and speech work best on
+a real phone over localhost or HTTPS. Firebase Auth authorized domains
+currently cover `localhost` and the Firebase hosting domains — add the
+deployed domain (below) to Firebase Console > Authentication > Settings >
+Authorized domains before testing Google sign-in live.
+
+## Deploy — Netlify from GitHub
+
+This repo is set up to deploy on Netlify straight from GitHub, no build:
+
+1. In Netlify, **Add new site > Import an existing project**, pick GitHub,
+   and choose `Kmberry1989/traffic-stop-assistant`.
+2. Build settings are read from `netlify.toml` in this repo: no build
+   command, publish directory is the repo root (`.`), which serves
+   `index.html`.
+3. Deploy. Netlify will give the site a `*.netlify.app` address
+   (for example `traffic-stop-assistant.netlify.app` — the exact address
+   depends on availability; you can rename it in Netlify > Site settings >
+   Site details > Change site name).
+4. Add that exact `*.netlify.app` domain to Firebase Console >
+   Authentication > Settings > Authorized domains, so Google sign-in
+   works from the deployed site.
+5. Every push to `main` redeploys automatically.
+
+## APIs worth a look
+
+- **Maps — now:** Leaflet + OpenStreetMap. Free, no API key, good for a
+  prototype and for privacy (no tracking account needed).
+- **Maps — later:** Mapbox GL JS (50,000 free web map loads/month, better
+  styling and offline) or Google Maps Platform Routes (~10,000 free loads,
+  then ~$7/1,000, billing required — best routing/traffic data).
+- **Speed:** Geolocation API `watchPosition` — speed in m/s, converted to
+  mph in the app. No extra API needed. Shows "—" when GPS returns no speed.
+- **Translation — native, later:** Apple Translation framework (on-device,
+  iOS 17.4+) for iOS, ML Kit Translate (50+ languages, on-device, free)
+  for Android. There is no on-device translation API for the web, which is
+  why this prototype bundles pre-translated Spanish lines instead.
+- **Translation — newer Android:** ML Kit GenAI Speech Translation API
+  (Gemini Nano, on-device, needs the beta TTS app and ~4 GB free storage,
+  still in alpha).
+- **Voices — native, later:** iOS `AVSpeechSynthesizer` with
+  `requestPersonalVoiceAuthorization()` — a Personal Voice appears with
+  the `.isPersonalVoice` trait, for AAC apps only. Android `TextToSpeech`
+  with the device's Google TTS voices. On the web, `speechSynthesis.getVoices()`
+  already lists whatever the device exposes.
+- **Firebase — later:** Firestore (driver profiles, incident logs),
+  Cloud Storage (recordings), and App Check (to protect the backend once
+  one exists).
+- **Emergency alerts — later:** Twilio / SMS, if the alert ever needs to
+  send itself instead of opening the phone's share sheet.

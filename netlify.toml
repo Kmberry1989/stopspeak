@@ -1,0 +1,15 @@
+# Traffic Stop Assistant — Netlify deploy config.
+# Static site, no build step: publish the repo root, which serves index.html.
+[build]
+  command = ""
+  publish = "."
+
+# Single-page-app style fallback is NOT used: this is a single index.html
+# with hash/screen navigation handled in-page, so no redirect is needed.
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # The app asks for mic + location only at Start stop; these headers do
+    # not grant anything by themselves, they just don't block the prompts.
+    Permissions-Policy = "microphone=(self), geolocation=(self)"
