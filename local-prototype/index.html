@@ -1033,15 +1033,24 @@ var HF_KEYWORDS = {
   A4:["what is your name","your name","date of birth","your address","name and date of birth","nombre","fecha de nacimiento","direccion","dirección","what's your name","whats your name","can i get your name","tell me your name","how old are you","when were you born","where do you live","what is your address","whats your address","i need id from everyone","id from everyone"],
   A5:["do you know why i stopped you","why i stopped you","why did i pull you over","why i pulled you over","do you know why i pulled you over","sabes por que te detuve","sabes por qué te detuve","any idea why i stopped you","do you know why you are being stopped","do you know why you're being stopped","do you know what you did","what do you think you did","why do you think i pulled you over"],
   A6:["turn that off","turn it off","talk to me","stop using that","apaga eso","apaga el telefono","apaga el teléfono","put the phone down","who are you talking to"],
+  /* v12b log-only: officer STATES the reason/speed (GAP 1). A5 is the
+     driver ASKING why - different direction. No spoken reply, log only. */
+  A7:["you were going","you were clocked at","you were doing","you were traveling","you were travelling","speed limit is","you were going way too fast","primary reason for the stop is","reason i stopped you is","i stopped you for","i pulled you over for","i stopped you because","you were speeding","you ran a red light","you ran the stop sign","your tail light is out","your brake light is out","your registration is expired","your tags are expired"],
+  /* v12b: insurance on the phone (GAP 4) - middle case between A3
+     (show insurance) and D3 (decline phone search). */
+  A8:["pull it up on your phone","can you pull it up on your phone","show it on your phone","pull up your insurance on your phone","do you have it on your phone","is it on your phone","can you show me on your phone","look it up on your phone","pull up your insurance","show me your insurance on your phone"],
   B2:["i'm going to ask you again","im going to ask you again","answer the question","just answer me","why won't you answer","are you refusing to answer","i asked you a question"],
   B3:["anything illegal","anything illegal in the car","algo ilegal","do you have drugs","any drugs","any weapons","tienes drogas","is there anything in the car","anything i should know about","do you have anything illegal on you","any guns in the car","do you have any weapons","is there a gun in the vehicle","do you have a gun","any drugs in the car","what's in the trunk","whats in the trunk","what's in the bag","i smell marijuana","smell marijuana","i smell weed","smell weed","anything in the car i should know about","anything i should know about","is there anything in the car"],
   B5:["nothing to hide","if you have nothing to hide","nada que ocultar","if you have nothing to hide why not","why not let me look"],
   C1:["step out","step out of the vehicle","get out of the car","step out of the car","sal del vehiculo","sal del vehículo","bajate","bájate","get out of the vehicle","please step out","come out of the car","exit the vehicle","i need you to step out","mind stepping out","step out for me","get out now"],
   C2:["hands where i can see them","hands up","hands on the wheel","manos donde pueda verlas","manos arriba","manos en el volante","keep your hands up","don't move","do not move","stay still"],
-  C3:["pat down","frisk","pat you down","i'm going to pat you down","cacheo","i'm going to search you","im going to search you","i need to pat you down"],
+  C3:["pat down","frisk","pat you down","i'm going to pat you down","cacheo","i'm going to search you","im going to search you","i need to pat you down","pat you down right quick","pat you down for my safety","mind if i pat you down","do you mind if i pat you down","you don't mind if i pat you down","you dont mind if i pat you down","pat you down right quick for my safety"],
   C5:["wait here","wait in my patrol car","wait in the car","espera aqui","espera aquí","sit tight","i'll be right back","ill be right back","stay here while i run your plates","stay put","don't go anywhere","do not go anywhere","stay in the car","stay in your vehicle","do not exit the vehicle","stay in the vehicle","wait in your car"],
   C6:["roll down your window","roll your window down","roll the window down","window all the way down","turn off the engine","turn the engine off","turn your car off","shut off the engine","put the car in park","turn on your interior light","turn on the dome light","baja la ventana","apaga el motor"],
   C7:["turn around","face away from me","walk backwards","walk back to me","walk back toward me","walk backwards to the sound of my voice","hands behind your back","put your hands behind your back","get on the ground","kneel down","get down on your knees","lock your hands on your head","manos atras","manos atrás","date la vuelta"],
+  /* v12b: ordered to the patrol car (GAP 3). Distinct from C5 "wait in
+     my patrol car" - this is "come sit in it". */
+  C8:["come sit in my patrol car","come to my patrol car","come with me to my patrol car","sit in my patrol car","step out and come with me","come back to my car","come to the patrol vehicle","have a seat in my car","sit in the back of my patrol car","come sit in the back","come over to my car","walk back to my patrol car","come with me","and come with me"],
   D1:["mind if i search","can i search","search your car","search the car","puedo registrar","registrar tu auto","registrar el vehiculo","registrar el vehículo","search the vehicle","do you mind if i take a look","mind if i take a look","can i take a look","let me take a look","let me take a quick look","take a quick look","you don't mind if i look","you dont mind if i look","mind if i look","can i look in the trunk","can i look inside","let me look in your car","let me look inside","do you have a problem if i search","can i just look inside","pop the trunk","open the trunk","open the glovebox","open the glove box","can you open the trunk","mind if i check","can i check the trunk","look in the back seat","take a look in your car","take a look inside"],
   D2:["while you're detained","before i search","consult an attorney","sign this consent","sign the consent form","sign here to consent","sign a consent form"],
   D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea","hand over your phone","give me the phone","i need your phone"],
@@ -1049,11 +1058,14 @@ var HF_KEYWORDS = {
   D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit"],
   D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording","stop recording me","put that phone away","turn off your phone","put your phone away","stop filming me","are you recording me","turn that camera off"],
   E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste","have you had anything to drink","have you had anything to drink tonight","did you have anything to drink","how much have you had to drink","you been drinking","have you been drinking tonight","i smell alcohol","smell alcohol","have you taken anything","are you on anything","have you used any drugs","have you taken any drugs"],
-  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes"],
+  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes","verbal tests","do some verbal tests","verbal test","willing to submit to","are you willing to submit","submit to standardized field sobriety","submit to field sobriety","i want to do some tests on you","do some tests on you real quick"],
   E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla","blow into this","blow into the tube","blow into the device","preliminary breath test","take a breath test","breathe into this","blow into the breathalyzer"],
-  E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química","submit to a breathalyzer","you need to submit to a test","will you take a chemical test","blood draw","we need a blood sample","submit to a chemical test","take a blood test"],
+  E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química","submit to a breathalyzer","you need to submit to a test","will you take a chemical test","blood draw","we need a blood sample","submit to a chemical test","take a blood test","blood or breath","express consent","will you take the blood test","i need your blood","we need your blood","blood or breath test"],
   F1:["sign here","sign this","firma aqui","firma aquí","sign the ticket","sign for the citation","sign on the line","here's your ticket","heres your ticket","sign the citation"],
-  F2:["free to go","you are free to go","you're free to go","puedes irte","here are your documents","here's your license back","you can go now","here's your warning","heres your warning","here are your documents back","have a nice day","drive safe"],
+  /* v12b: F2 has no officer keywords any more - it is the driver asking
+     "am I free to leave?" (tap only). The officer SAYING the stop is over
+     is F7, log-only (GAP 5). */
+  F7:["you are free to go","you're free to go","you are good to go","you're good to go","you can go now","have a nice day","drive safe","here are your documents","here's your license back","here are your documents back","here's your warning","heres your warning","you're all set","you are all set","have a good day","have a safe trip"],
   F3:["you are under arrest","you're under arrest","estas arrestado","estás arrestado","under arrest","you're under arrest for","you are under arrest for","hands behind your back you're under arrest","turn around you're under arrest"],
   F4:["you have the right to remain silent","anything you say can and will be used against you","you have the right to an attorney","miranda"],
   F5:["vehicle to be towed","towing your car","tow your car","inventory","remolcar","inventario","we're going to tow your car","were going to tow your car","your car is being impounded","your car is being towed","i'm calling a tow truck","im calling a tow truck","we need to inventory your vehicle","inventory your vehicle","your vehicle will be towed"],
@@ -1424,6 +1436,20 @@ var TRIGGERS = [
   "does": "Plays once. If ordered again, comply physically; identification only. App keeps recording."
  },
  {
+  "id": "A7",
+  "group": "Opening",
+  "officer": "\u201cYou were going 66 in a 50.\u201d (officer states the reason / speed)",
+  "says": null,
+  "does": "Log the stated reason/speed. No reply \u2014 do not admit a speed or agree with the allegation. Log-only. NEW in v12b \u2014 attorney review owed."
+ },
+ {
+  "id": "A8",
+  "group": "Opening",
+  "officer": "\u201cCan you pull it up on your phone?\u201d (insurance on the phone)",
+  "says": "I will show my insurance on my phone. I do not consent to a search of my phone.",
+  "does": "Show the insurance screen only; do not hand over an unlocked phone; do not unlock for anything else. NEW in v12b \u2014 attorney review owed; interacts with IC 9-24-13-3(b)\u2013(c) (mobile credential limits)."
+ },
+ {
   "id": "B1",
   "group": "Questions",
   "officer": "“How fast were you going?” / “Where are you coming from / going?”",
@@ -1508,6 +1534,13 @@ var TRIGGERS = [
   "does": "Obey slowly, hands visible; do not reach for anything. High-risk-stop orders — compliance only, no argument. NEW in v12 — attorney review owed."
  },
  {
+  "id": "C8",
+  "group": "Orders",
+  "officer": "\u201cCome sit in my patrol car.\u201d",
+  "says": "I will come as instructed. Am I being detained?",
+  "does": "Walk where directed, hands visible; do not reach for anything. NEW in v12b \u2014 attorney review owed."
+ },
+ {
   "id": "D1",
   "group": "Search",
   "officer": "“Do you mind if I search your car?”",
@@ -1590,6 +1623,13 @@ var TRIGGERS = [
   "officer": "Documents returned",
   "says": "Officer, am I free to leave?",
   "does": "Leave only on a clear yes."
+ },
+ {
+  "id": "F7",
+  "group": "Close",
+  "officer": "\u201cYou\u2019re good to go.\u201d (officer ends the stop)",
+  "says": null,
+  "does": "Log the officer\u2019s closing words and the end time. Stop ended normally \u2014 no reply needed. Log-only. NEW in v12b \u2014 attorney review owed."
  },
  {
   "id": "F3",
@@ -1725,8 +1765,19 @@ var AMBIGUOUS = [
    {label:"I do not know", line:"I do not know, Officer.", note:"True, brief, and not a number."},
    {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
    {label:"I was not watching closely", line:"I was not watching my speed closely.", note:"Only pick this if it is true for you. It is not an admission of a number."}
+  ]},
+ {id:"AMB6", officer:"\u201cHave you ever been arrested? / Are you on probation or parole? / Do you have any warrants?\u201d",
+  question:"Criminal-history fishing - there is no safe answer that helps you. Pick the reply you would give if you were calm and collected. Never answer with your history.",
+  keywords:["have you ever been arrested","ever been arrested","been arrested before","are you on probation","are you on parole","on probation or parole","do you have any warrants","any outstanding warrants","any warrants out","have you ever been in jail","ever been to jail","ever been to prison","have you been to jail before","are you wanted","do you have warrants"],
+  options:[
+   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no history given."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching."}
   ]}
 ];
+/* v12b AMB6: criminal-history fishing (GAP 2). Attorney review owed:
+   Indiana law on probation/parole disclosure during a stop. All three
+   options decline - none answers with history. */
 function ambBestMatch(text){
   var norm = hfNormalize(text), best = null;
   AMBIGUOUS.forEach(function(a){
@@ -1864,6 +1915,14 @@ var CUSTOM = [
    line:"Officer, I do not have proof of insurance with me. I will keep my hands on the wheel — please tell me what you need.",
    lineEs:"Oficial, no tengo prueba de seguro conmigo. Mantendré las manos en el volante; por favor, dígame qué necesita.",
    does:"Hands on the wheel. Do not hand over an unlocked phone."},
+  {key:"child-in-car", label:"There is a child in the car",
+   line:"Officer, there is a child in the back seat.",
+   lineEs:"Oficial, hay un ni\u00f1o en el asiento trasero.",
+   does:"Hands visible. Do not reach toward the child unless told to."},
+  {key:"follow-home", label:"Can you follow me home?",
+   line:"Officer, would you be able to follow me home? I am close by.",
+   lineEs:"Oficial, \u00bfpodr\u00eda seguirme a casa? Estoy cerca.",
+   does:"Hands visible. Wait for the officer's answer."},
   {key:"borrowed", label:"This isn’t my vehicle",
    line:"Officer, this is not my vehicle. I do not have its registration with me. I will keep my hands on the wheel — please tell me what you need.",
    lineEs:"Oficial, este no es mi vehículo. No tengo su registro conmigo. Mantendré las manos en el volante; por favor, dígame qué necesita.",
@@ -2501,6 +2560,7 @@ function render(){
         'real speaker separation.</span></div>' +
       '<div><b>Local storage only</b><span>No sign-in, no cloud upload. Recordings stay in IndexedDB on ' +
         'this device only. Your profile is saved on this phone (localStorage) and never uploaded.</span></div>' +
+      '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>',
       '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');

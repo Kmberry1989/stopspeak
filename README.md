@@ -109,6 +109,33 @@ any of this — a new appendix page is owed; `trigger-gap-list.md` is the
 gap record until then. Spanish translations for C6/C7 and AMB1–AMB5 do
 not exist yet (English fallback applies).
 
+## Watch-list gaps folded in (v12b, Dec 9, 2026)
+
+Kyle said "Fold in" — the 5 gaps from `stop-watch-list.md` are now in the app:
+
+- **GAP 1 — A7, log-only:** officer *states* the reason/speed ("You were going 66 in a 50"). No spoken reply — the app logs the stated reason/speed silently. A5 stays the driver *asking* why.
+- **GAP 2 — AMB6:** criminal-history fishing ("Have you ever been arrested? / Are you on probation or parole? / Do you have any warrants?"). No single safe answer, so like AMB1–AMB5 the app shows 3 calm replies to choose from and stays silent until the driver picks. All three decline; none answers with history.
+- **GAP 3 — C8:** "Come sit in my patrol car" / "Step out and come with me" — "I will come as instructed. Am I being detained?" COMPLY line.
+- **GAP 4 — A8:** insurance on the phone ("Can you pull it up on your phone?") — "I will show my insurance on my phone. I do not consent to a search of my phone." Show, do not hand over, do not unlock for anything else.
+- **GAP 5 — F7, log-only:** officer says you're free to go ("You're good to go"). No spoken reply — logs the closing words and end time. Note: F2's matcher keywords for the officer closing were moved to F7, because F2 is the *driver asking* "Am I free to leave?" — hearing "you're free to go" used to fire the wrong line.
+- **Other gaps folded in:** softened pat-down ("pat you down right quick for my safety") added to C3; "verbal tests" and "willing to submit to standardized field sobriety tasks" added to E2; blood-after-a-negative-result demand ("blood or breath", "express consent") added to E4 — still the E4 decision gate, the app never answers the certified test; "How old are you?" was already in A4. Driver phrases in "Tell the officer something else": "There is a child in the car" and "Can you follow me home?"
+- **Still gap, no line guessed:** "Who takes the little girl?" — who takes custody of a child during an arrest. No spoken line was invented; it needs attorney review and Kyle's decision. Also still gap: officer *stating* a citation ("I'm going to write you a citation") — no log-only row yet.
+
+Tap triggers 41 → **45** (A7, A8, C8, F7). Ambiguous groups 5 → **6** (AMB6). All new spoken lines are draft, attorney review owed (Indiana), no Spanish yet (English fallback).
+
+## Stop watch list (Dec 9, 2026)
+
+`stop-watch-list.md` is a starter set of 20 full traffic stops to watch,
+with officer phrases logged against the matrix (covered / v12 / GAP).
+Mix of routine, search, sobriety, step-out, and escalations, from
+The Chest Mount, FOIA Farm, Bodycam Map transcripts, and YouTube
+bodycam channels — plus the BodyCam-VQA, Oakland 981-stop, and LAPD
+transcript datasets as research sources. Top gaps found: officer
+*stating* the reason/speed, criminal-history fishing, "come sit in
+my patrol car", insurance on the phone, and the officer saying
+you're free to go (no close trigger). Watch the routine stops first —
+YouTube channels over-sample escalations.
+
 ## What it does
 
 - **Dashcam (v9)** — always-on rolling loop, recording before any stop so

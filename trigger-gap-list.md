@@ -243,3 +243,21 @@ volunteers nothing, and carries a one-line note on what it does / risks.
   option 2") work when the officer is talking?
 - Custom trigger end-to-end on his phone: create one, reload, it
   persists; speak its phrase, it fires.
+
+## 7. Watch-list gaps folded in (v12b, Dec 9, 2026)
+
+Source: `stop-watch-list.md` (20 stops). Kyle said "Fold in".
+
+| Gap | What was added | Spoken line / behaviour |
+|---|---|---|
+| GAP 1 — officer states reason/speed | **A7**, Opening, log-only | No reply. Logs the stated reason/speed, silently. |
+| GAP 2 — criminal-history fishing | **AMB6**, 3 options, app silent until driver picks | 1 Decline politely · 2 Invoke silence · 3 Ask if free to go. All decline; none answers with history. |
+| GAP 3 — "come sit in my patrol car" | **C8**, Orders, COMPLY | "I will come as instructed. Am I being detained?" |
+| GAP 4 — insurance on the phone | **A8**, Opening | "I will show my insurance on my phone. I do not consent to a search of my phone." |
+| GAP 5 — officer ends the stop | **F7**, Close, log-only | No reply. Logs closing words + end time. F2's officer-closing keywords moved to F7 (F2 is the driver asking). |
+
+Other gaps folded in the same pass: softened pat-down → C3 matcher; "verbal tests" + "willing to submit to standardized field sobriety tasks" → E2 matcher; blood demand after a 0.000 ("blood or breath", "express consent") → E4 matcher, still the decision gate; "How old are you?" was already in A4's matcher. Driver phrases added to "Tell the officer something else": "There is a child in the car" and "Can you follow me home?"
+
+**Still gap, no line guessed:** "Who takes the little girl?" (child custody during an arrest) — needs attorney review and Kyle's decision; no spoken line invented. Officer *stating* a citation ("I'm going to write you a citation") — no log-only row yet.
+
+**Attorney review owed:** A7/A8/C8/F7 lines, AMB6 option set, and the new keyword mapping. No Spanish for any of these yet (English fallback). Tap triggers 41 → 45; ambiguous groups 5 → 6.
