@@ -109,6 +109,43 @@ any of this — a new appendix page is owed; `trigger-gap-list.md` is the
 gap record until then. Spanish translations for C6/C7 and AMB1–AMB5 do
 not exist yet (English fallback applies).
 
+## Early-stop escalation watch + calmer opening (v12c, Dec 9, 2026)
+
+Kyle shared the Eberhardt study (Sep 10, 2024): the first 45 words / first
+~27 seconds of a stop predict escalation (handcuff, search, arrest) with
+over 70% accuracy. Two cues: the officer quickly begins giving orders, and
+the officer does not explain the reason for the stop. Stops that ended in
+escalation often *began* in escalation.
+
+- **Early-stop watch:** if 2 order triggers (C1/C2/C3/C6/C7/C8/G2) fire in
+  the first 30 seconds with no reason stated yet (A7), the app shows a
+  suggested calm ask-reason line (A5: "I do not know, Officer. Please
+  tell me.") for the driver to tap — or dismiss. It is **never spoken
+  automatically**, and it is logged as a watch event. This is a prompt,
+  not a prediction or a diagnosis of the officer. Thresholds
+  (30 seconds, 2 orders) are configurable in code (`EARLY_WATCH`).
+  If the reason is stated first (A7), no prompt appears.
+- **Opening line was rushed and cut short — fixed.** Two causes found:
+  (1) the firearm line fired on a fixed 3-second timer while the
+  ~20-second opening was still speaking, and `speakWith()` cancelled
+  whatever was playing; (2) hands-free listening started the instant
+  the opening began, so a matched officer line could cancel it too.
+  Now lines are **queued** behind a line already speaking instead of
+  being cancelled, listening starts only after the opening finishes,
+  and the firearm line fires 800 ms after the opening ends. Speech rate
+  is 0.88 (calm) for all lines.
+- **Opening line itself is fuller:** "Officer, hello. Please give me a
+  moment. I am using a communication aid, so I can keep my hands on the
+  wheel. … Please give me one instruction at a time." (Spanish likewise.)
+  New wording — attorney review owed.
+
+Verified headlessly 46/46 (main + local prototype + firearm-opening run):
+3 orders in 30 s with no A7 → prompt appears, A5 not spoken, watch event
+logged, tap "Say it" speaks A5; reason stated first → no prompt; opening
+plays fully at rate 0.88 with zero cancels; queued lines play in order;
+firearm line comes after the opening, never cuts it. Kyle's phone test
+still owed: does the opening now sound calm and complete in a car?
+
 ## Watch-list gaps folded in (v12b, Dec 9, 2026)
 
 Kyle said "Fold in" — the 5 gaps from `stop-watch-list.md` are now in the app:

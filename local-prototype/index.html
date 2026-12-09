@@ -181,6 +181,7 @@ a.menu-btn{text-decoration:none;color:inherit}
 .hf-note{font-size:13.5px;color:#9db8a8;margin-top:5px;line-height:1.4}
 .hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
 .amb-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:12px 14px;margin:10px 0}
+.watch-box{background:#2a1a08;border:2px solid #b45309;border-radius:14px;padding:12px 14px;margin:10px 0}
 .amb-q{font-size:16.5px;font-weight:700;color:#dbeafe;line-height:1.4;margin-bottom:8px}
 .amb-opt{display:block;width:100%;text-align:left;margin-bottom:8px;line-height:1.4}
 .amb-note{font-size:13.5px;color:var(--muted)}
@@ -612,25 +613,30 @@ function readySub(){
   return parts.join(" \u00b7 ");
 }
 
+/* v12c opening: fuller and calmer, at a slower rate (0.88, below).
+   "Officer, hello. Please give me a moment." is new wording, and the
+   default ending is now "Please give me one instruction at a time."
+   (the medical variant already ended that way) instead of "Please tell
+   me what you need me to do." ATTORNEY REVIEW OWED on the new wording. */
 function openingLine(){
   if(profile.language === "es") return openingLineEs();
   var line;
   if(passengerMode){
-    line = "Officer, I am a passenger, not the driver. " +
+    line = "Officer, hello. Please give me a moment. I am a passenger, not the driver. " +
       ((profile.medicalShare === "opening" && medicalWording())
         ? "I have " + medicalWording() + ", which can affect how I speak and move. " : "") +
       "I am using a communication aid and will keep my hands visible. " +
       "I am invoking my right to remain silent, and I do not consent to any search of my person or belongings. " +
       "Please tell me what you need me to do.";
   } else if(profile.medicalShare === "opening" && medicalWording()){
-    line = "Officer, I have " + medicalWording() + ", which can affect how I speak and move. " +
+    line = "Officer, hello. Please give me a moment. I have " + medicalWording() + ", which can affect how I speak and move. " +
       "I am using a communication aid so I can keep my hands on the wheel. I will provide my license and registration. " +
       "Beyond identification and required documents, I am invoking my right to remain silent, and I do not consent to any search. " +
       "Please give me one instruction at a time.";
   } else {
-    line = "Officer, I am using a communication aid so I can keep my hands on the wheel. " +
+    line = "Officer, hello. Please give me a moment. I am using a communication aid, so I can keep my hands on the wheel. " +
       "I will provide my license and registration. Beyond identification and required documents, " +
-      "I am invoking my right to remain silent, and I do not consent to any search. Please tell me what you need me to do.";
+      "I am invoking my right to remain silent, and I do not consent to any search. Please give me one instruction at a time.";
   }
   if(profile.officerNote && profile.officerNoteTiming === "opening"){
     var note = profile.officerNote.trim();
@@ -717,23 +723,23 @@ function stepTitle(s){
 function openingLineEs(){
   var line;
   if(passengerMode){
-    line = "Oficial, soy pasajero, no el conductor. " +
+    line = "Oficial, hola. Por favor, deme un momento. Soy pasajero, no el conductor. " +
       ((profile.medicalShare === "opening" && medicalWording())
         ? "Tengo " + medicalWording() + ", lo que puede afectar cómo hablo y me muevo. " : "") +
       "Estoy usando una ayuda de comunicación y mantendré las manos visibles. " +
       "Invoco mi derecho a guardar silencio y no doy mi consentimiento para que registren mi persona ni mis pertenencias. " +
       "Por favor, dígame qué necesita que haga.";
   } else if(profile.medicalShare === "opening" && medicalWording()){
-    line = "Oficial, tengo " + medicalWording() + ", lo que puede afectar cómo hablo y me muevo. " +
+    line = "Oficial, hola. Por favor, deme un momento. Tengo " + medicalWording() + ", lo que puede afectar cómo hablo y me muevo. " +
       "Estoy usando una ayuda de comunicación para poder mantener las manos en el volante. " +
       "Le entregaré mi licencia y el registro. Más allá de la identificación y los documentos requeridos, " +
       "invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro. " +
       "Por favor, déme una instrucción a la vez.";
   } else {
-    line = "Oficial, estoy usando una ayuda de comunicación para poder mantener las manos en el volante. " +
+    line = "Oficial, hola. Por favor, deme un momento. Estoy usando una ayuda de comunicación para poder mantener las manos en el volante. " +
       "Le entregaré mi licencia y el registro. Más allá de la identificación y los documentos requeridos, " +
       "invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro. " +
-      "Por favor, dígame qué necesita que haga.";
+      "Por favor, deme una instrucción a la vez.";
   }
   if(profile.officerNote && profile.officerNoteTiming === "opening"){
     var note = profile.officerNote.trim();
@@ -950,32 +956,52 @@ function voicePickerHtml(){
   return html;
 }
 
-/* speech */
-var speechOn = true, speechRate = 0.96, silentMode = false, lastLine = "";
-function speakWith(text, voice){
-  if(!("speechSynthesis" in window)) return;
+/* speech (v12c) — WHY THE OPENING WAS CUT SHORT:
+   speakWith() used to call speechSynthesis.cancel() on every new line,
+   so anything that spoke while the opening was still playing cut it off:
+   (1) the firearm line fired on a fixed 3-second timer (startStop) while
+   the ~20-second opening was still speaking; (2) hands-free listening
+   started the instant the opening began, so a matched officer line could
+   fire a trigger and cancel it; (3) any later speak() did the same.
+   Fix: lines are now QUEUED behind a line already speaking — never
+   cancelled — and listening / the firearm line only start AFTER the
+   opening finishes (see startStop). Rate is 0.88, calm, for all lines. */
+var speechOn = true, speechRate = 0.88, silentMode = false, lastLine = "";
+var speechQueue = [], speechActive = false, speechTimer = null;
+function speakWith(text, voice, onDone){
+  if(!("speechSynthesis" in window)){ if(onDone) onDone(); return; }
+  if(speechActive){ speechQueue.push({text:text, voice:voice, onDone:onDone}); return; }
   try{
     hfPauseForSpeech();
-    window.speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text);
     u.rate = speechRate;
     if(voice){ u.voice = voice; u.lang = voice.lang; }
     else u.lang = profile.language === "es" ? "es-ES" : "en-US";
-    u.onend = function(){ hfResumeAfterSpeech(); };
-    u.onerror = function(){ hfResumeAfterSpeech(); };
+    var done = false;
+    var finish = function(){
+      if(done) return; done = true; speechActive = false;
+      if(speechTimer){ clearTimeout(speechTimer); speechTimer = null; }
+      hfResumeAfterSpeech();
+      if(onDone) onDone();
+      var next = speechQueue.shift();
+      if(next) speakWith(next.text, next.voice, next.onDone);
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    speechActive = true;
     window.speechSynthesis.speak(u);
     /* Fallback: if onend never fires (some browsers), resume after a
        generous estimate so listening is not stuck paused. */
-    setTimeout(function(){
-      if(hf.speaking && !window.speechSynthesis.speaking) hfResumeAfterSpeech();
+    speechTimer = setTimeout(function(){
+      if(speechActive && !window.speechSynthesis.speaking) finish();
     }, Math.max(4000, text.length * 90));
-  }catch(e){ hfResumeAfterSpeech(); }
+  }catch(e){ speechActive = false; hfResumeAfterSpeech(); if(onDone) onDone(); }
 }
-function speak(text, force){
+function speak(text, force, onDone){
   lastLine = text;
-  if(!force && (profile.commStyle !== "speak")) return;
-  if(!speechOn || silentMode) return;
-  speakWith(text, chosenVoice());
+  if(!force && (profile.commStyle !== "speak")){ if(onDone) onDone(); return; }
+  if(!speechOn || silentMode){ if(onDone) onDone(); return; }
+  speakWith(text, chosenVoice(), onDone);
 }
 function testVoice(voice){
   var lang = voice && voice.lang ? voice.lang.toLowerCase() : profile.language;
@@ -983,7 +1009,7 @@ function testVoice(voice){
     ? "Oficial, estoy usando una ayuda de comunicación."
     : "Officer, I am using a communication aid.", voice);
 }
-function stopSpeech(){ if("speechSynthesis" in window) window.speechSynthesis.cancel(); hfResumeAfterSpeech(); }
+function stopSpeech(){ speechQueue = []; speechActive = false; if(speechTimer){ clearTimeout(speechTimer); speechTimer = null; } if("speechSynthesis" in window) window.speechSynthesis.cancel(); hfResumeAfterSpeech(); }
 
 /* ---------- hands-free listening (v10) ----------
    HONEST LIMITS — read before assuming this identifies anyone:
@@ -1389,7 +1415,11 @@ function hfHandleTranscript(raw){
    real mic heard anything. */
 window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
   normalize:hfNormalize, supported:hfSupported, hf:hf, start:hfStartListening,
-  stop:hfStopListening};
+  stop:hfStopListening,
+  earlyWatch:function(){ return earlyWatch; }, watchConfig:EARLY_WATCH,
+  speechActive:function(){ return speechActive; },
+  speechQueue:function(){ return speechQueue.length; },
+  openingLine:openingLine, speak:speak};
 
 
 var TRIGGERS = [
@@ -2238,6 +2268,7 @@ function render(){
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
       '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
       (pendingAmb ? ambOptionsHtml() : "") +
+      earlyWatchHtml() +
       (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
@@ -2560,6 +2591,8 @@ function render(){
         'real speaker separation.</span></div>' +
       '<div><b>Local storage only</b><span>No sign-in, no cloud upload. Recordings stay in IndexedDB on ' +
         'this device only. Your profile is saved on this phone (localStorage) and never uploaded.</span></div>' +
+      '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction \u2014 attorney review owed.</span></div>' +
+      '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence. New opening wording \u2014 attorney review owed.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>',
@@ -2578,7 +2611,53 @@ function applyLine(id, officer, line, does){
   stop.used.push({id:id, officer:officer, line:line || "(silent)", at:fmtElapsed(elapsed()), note:does || ""});
   if(line) speak(line);
 }
+/* ---------- early-stop escalation watch (v12c) ----------
+   Eberhardt et al. (Sep 10, 2024, Kelsey Doyle / Stanford): the first
+   45 words / first ~27 seconds of a stop predict escalation (handcuff,
+   search, arrest) with over 70% accuracy. Two cues: (1) the officer
+   quickly begins giving orders, (2) the officer does not explain the
+   reason for the stop. Stops that ended in escalation often BEGAN in
+   escalation. This is a PROMPT, not a prediction or a diagnosis of the
+   officer: if EARLY_WATCH.orderThreshold order triggers fire inside
+   EARLY_WATCH.windowSec seconds with no reason stated yet (A7), the app
+   shows the driver a suggested calm ask-reason line (A5) to tap — it is
+   NEVER spoken automatically, and it is logged as a watch event.
+   Thresholds are configurable here. ATTORNEY REVIEW OWED. */
+var EARLY_WATCH = {windowSec:30, orderThreshold:2};
+var ORDER_TRIGGER_IDS = ["C1","C2","C3","C6","C7","C8","G2"];
+var earlyWatch = null;
+function earlyWatchReset(){
+  earlyWatch = {orders:0, reasonStated:false, shown:false, visible:false, orderIds:[]};
+}
+function earlyWatchHtml(){
+  if(!earlyWatch || !earlyWatch.visible) return "";
+  return '<div class="watch-box"><div class="amb-q">Early in this stop \u2014 ' +
+    earlyWatch.orders + ' orders in the first ' + EARLY_WATCH.windowSec +
+    ' seconds, and no reason stated yet.</div>' +
+    '<p class="amb-note">Research finds stops that start this way are more likely to escalate. ' +
+    'This is a prompt, not a prediction. Suggested calm reply \u2014 tap to say it, or dismiss it:</p>' +
+    '<button type="button" class="menu-btn amb-opt" data-act="early-watch-say">' +
+    '<b>Say it: \u201cI do not know, Officer. Please tell me.\u201d</b><br>' +
+    '<span class="amb-note">Asks for the reason, calmly. Admits nothing.</span></button>' +
+    '<button type="button" class="menu-btn" data-act="early-watch-dismiss">Dismiss \u2014 do not say it</button></div>';
+}
+function earlyWatchCheck(t){
+  if(!earlyWatch || !stop || stop.endedAt || earlyWatch.shown) return;
+  if(elapsed() > EARLY_WATCH.windowSec) return;
+  if(t.id === "A7"){ earlyWatch.reasonStated = true; return; }
+  if(ORDER_TRIGGER_IDS.indexOf(t.id) < 0) return;
+  earlyWatch.orders++; earlyWatch.orderIds.push(t.id);
+  if(earlyWatch.orders >= EARLY_WATCH.orderThreshold && !earlyWatch.reasonStated){
+    earlyWatch.shown = true; earlyWatch.visible = true;
+    stop.used.push({id:"WATCH", officer:"Early-stop watch",
+      line:"(prompt shown \u2014 not spoken automatically) " + earlyWatch.orders +
+        " orders in the first " + EARLY_WATCH.windowSec +
+        " seconds, no reason stated yet. Suggested: ask why stopped (A5).",
+      at:fmtElapsed(elapsed())});
+  }
+}
 function fireTrigger(t){
+  earlyWatchCheck(t);
   pendingAmb = null;
   var line = lineFor(t);
   silentMode = false;
@@ -3716,7 +3795,8 @@ function startStop(how){
       s.locationState = "real"; s.locationText = dashcam.locationText;
     }
   }
-  ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.96; logMsg = "";
+  ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.88; logMsg = "";
+  earlyWatchReset();
   hf.lastHeard = ""; hf.lastInterim = ""; hf.lastMatch = "";
   hf.lastTriggerId = ""; hf.lastTriggerAt = 0; hf.confirmEnd = false;
   hf.denied = false; hf.failed = false; hf.error = ""; hf.restarts = [];
@@ -3728,8 +3808,24 @@ function startStop(how){
     stop.used.push({id:"pre-stop", officer:"Dashcam",
       line:preStopLabel(stop) + " preserved.", at:"00:00"});
   if(profile.commStyle === "text") document.body.classList.add("largetext");
-  speak(openingLine());
-  if(profile.handsFree === "on") hfStartListening();
+  /* v12c: the opening plays FULLY before anything else can speak or
+     listen. Listening starts in the opening's onDone callback, and the
+     firearm line (below) fires after the opening too — the old fixed
+     3-second timer cut the ~20-second opening off mid-sentence. In
+     text / speech-off mode speak() calls onDone straight away, so
+     listening still starts. */
+  var openingText = openingLine();
+  speak(openingText, false, function(){
+    if(profile.handsFree === "on") hfStartListening();
+    if(profile.firearm === "opening" && stop === s && !s.endedAt){
+      setTimeout(function(){
+        if(stop === s && !s.endedAt){
+          var c4 = TRIGGERS.filter(function(x){ return x.id === "C4"; })[0];
+          if(c4) fireTrigger(c4);
+        }
+      }, 800);
+    }
+  });
   stop.timerId = setInterval(function(){
     s.tick++;
     if(s.recMode === "simulated")
@@ -3765,14 +3861,6 @@ function startStop(how){
   if(profile.locationPerm !== "off"){
     if(route.userStopped) requestLocation(s);
     else startRouteTracking();
-  }
-  if(profile.firearm === "opening"){
-    setTimeout(function(){
-      if(stop === s && !s.endedAt){
-        var c4 = TRIGGERS.filter(function(x){ return x.id==="C4"; })[0];
-        fireTrigger(c4);
-      }
-    }, 3000);
   }
 }
 function resumeDashcam(){
@@ -4062,6 +4150,15 @@ document.addEventListener("click", function(e){
     if(a){ hf.lastMatch = "Not one fixed answer — pick the reply you'd give if you were calm and collected."; showAmbOptions(a); }
   }
   else if(act === "amb-opt"){ chooseAmbOption(Number(b.dataset.i) || 0); }
+  else if(act === "early-watch-say"){
+    if(earlyWatch) earlyWatch.visible = false;
+    var a5 = TRIGGERS.filter(function(x){ return x.id === "A5"; })[0];
+    if(a5) fireTrigger(a5);
+  }
+  else if(act === "early-watch-dismiss"){
+    if(earlyWatch) earlyWatch.visible = false;
+    render();
+  }
   else if(act === "custom-trigger"){
     var ct = customPseudo("X" + (Number(b.dataset.i) + 1));
     if(ct) fireTrigger(ct);
@@ -4131,7 +4228,7 @@ document.addEventListener("click", function(e){
     render();
   }
   else if(act === "ladder-reset"){
-    ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.96;
+    ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.88;
     render();
   }
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
