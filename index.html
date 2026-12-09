@@ -230,6 +230,7 @@ a.menu-btn{text-decoration:none;color:inherit}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script>
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
@@ -272,7 +273,8 @@ function readAuthInputs(){
 }
 function afterSignIn(){
   authMsg = ""; authPassword = "";
-  if(authReturn === "ready" || savedRecording) go("ready");
+  setupEditing = false;
+  if(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete)) go("ready");
   else go("setup", {id:"state"});
 }
 function initAuth(){
@@ -293,6 +295,7 @@ function initAuth(){
     };
     if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     firebaseAuth = firebase.auth();
+    initFirestore();
     try{ if(firebase.storage) firebaseStorage = firebase.storage(); }catch(e){ firebaseStorage = null; }
     firebaseAuth.getRedirectResult().catch(function(err){
       authBusy = false;
@@ -302,6 +305,7 @@ function initAuth(){
     firebaseAuth.onAuthStateChanged(function(user){
       currentUser = user || null;
       authBusy = false;
+      if(currentUser) onAuthUserChanged();
       if(currentUser && stop && stop.uploadEnabled && stop.recMode === "real")
         retryUploads(stop);
       if(currentUser && view.name === "signin") afterSignIn();
@@ -375,6 +379,160 @@ var profile = {
   officerNote:"", officerNoteTiming:"opening",
   language:"en", voiceURI:"", voiceName:"", voiceLang:"", handsFree:"off"
 };
+
+/* ---------- profile persistence (v11) ----------
+   Bug fixed: profile used to live only in memory, so every reload or
+   Google sign-in reset Setup. Now it is saved on every change and on
+   finishing Setup, and loaded back on page load and on sign-in.
+   Primary store: localStorage key "stopspeak-profile-v1" — always works,
+   signed in or not, survives reload. Cloud sync: Firestore document
+   users/{uid}/profile/main, written only when signed in and only if the
+   Firestore database exists. If the database has not been created in the
+   Firebase Console yet, cloud sync reports "cloud-unavailable" and the
+   local copy is the store — nothing is faked. Never overwrite a saved
+   profile with defaults. */
+var PROFILE_KEY = "stopspeak-profile-v1";
+var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus",
+  "licenseLoc","licenseLocOther","regStatus","regLoc","regLocOther","medicalShare",
+  "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
+  "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
+  "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
+  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","handsFree"];
+var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
+var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
+var setupEditing = false;
+var firestoreDb = null, profileSyncState = "local"; /* local | cloud | cloud-unavailable | cloud-error */
+function profileSnapshot(){
+  var o = {complete: profileComplete, savedAt: Date.now()};
+  PROFILE_FIELDS.forEach(function(k){ o[k] = profile[k]; });
+  return o;
+}
+function applyProfileData(d){
+  if(!d || typeof d !== "object") return false;
+  var changed = false;
+  PROFILE_FIELDS.forEach(function(k){
+    if(d[k] !== undefined && d[k] !== null){ profile[k] = d[k]; changed = true; }
+  });
+  return changed;
+}
+function saveProfileLocal(){
+  try{ localStorage.setItem(PROFILE_KEY, JSON.stringify(profileSnapshot())); }
+  catch(e){ /* storage unavailable (private mode) — profile stays in memory this session */ }
+}
+function loadProfileLocal(){
+  try{
+    var raw = localStorage.getItem(PROFILE_KEY);
+    if(!raw) return null;
+    var d = JSON.parse(raw);
+    return (d && typeof d === "object") ? d : null;
+  }catch(e){ return null; }
+}
+function loadSavedProfile(){
+  var d = loadProfileLocal();
+  if(d){
+    if(applyProfileData(d)){
+      profileLoaded = true;
+      profileComplete = !!d.complete;
+      profileSavedAt = Number(d.savedAt) || 0;
+    }
+  }
+  return profileLoaded;
+}
+function initFirestore(){
+  if(firestoreDb) return firestoreDb;
+  try{
+    if(window.firebase && firebase.firestore && firebase.apps && firebase.apps.length)
+      firestoreDb = firebase.firestore();
+  }catch(e){ firestoreDb = null; }
+  return firestoreDb;
+}
+function cloudUnavailableErr(err){
+  var m = String((err && (err.message || err.code)) || "");
+  return /does not exist|NOT_FOUND|failed-precondition|PERMISSION_DENIED.*database/i.test(m) ||
+    (err && (err.code === "failed-precondition" || err.code === "not-found"));
+}
+function firestoreProfileRef(){
+  if(!initFirestore() || !currentUser) return null;
+  try{ return firestoreDb.collection("users").doc(currentUser.uid).collection("profile").doc("main"); }
+  catch(e){ return null; }
+}
+function saveProfileCloud(){
+  var ref = firestoreProfileRef();
+  if(!ref) return;
+  try{
+    ref.set(profileSnapshot(), {merge:true}).then(function(){
+      profileSyncState = "cloud";
+      if(view.name === "ready" || view.name === "about") render();
+    }).catch(function(err){
+      profileSyncState = cloudUnavailableErr(err) ? "cloud-unavailable" : "cloud-error";
+    });
+  }catch(e){ profileSyncState = "cloud-error"; }
+}
+function saveProfileNow(complete){
+  if(complete) profileComplete = true;
+  profileDirty = false;
+  saveProfileLocal();
+  saveProfileCloud();
+}
+function markProfileDirty(){
+  profileDirty = true;
+  profileEditedThisSession = true;
+  if(profileSaveTimer) return;
+  profileSaveTimer = setTimeout(function(){
+    profileSaveTimer = null;
+    if(profileDirty){ profileDirty = false; saveProfileNow(false); }
+  }, 600);
+}
+function finishSetup(){
+  saveProfileNow(true);
+  setupEditing = false;
+  go("ready");
+}
+function onAuthUserChanged(){
+  initFirestore();
+  if(!currentUser) return;
+  if(!firestoreDb){ profileSyncState = "cloud-unavailable"; return; }
+  var ref = firestoreProfileRef();
+  if(!ref) return;
+  if(profileEditedThisSession){ saveProfileCloud(); return; }
+  ref.get().then(function(doc){
+    if(doc && doc.exists){
+      var d = doc.data() || {};
+      if(d.savedAt && Number(d.savedAt) > profileSavedAt){
+        if(applyProfileData(d)){
+          profileLoaded = true;
+          profileComplete = !!d.complete;
+          profileSavedAt = Number(d.savedAt);
+          saveProfileLocal();
+        }
+        profileSyncState = "cloud";
+        if(view.name === "signin" || view.name === "setup" || view.name === "ready") render();
+      } else {
+        if(profileLoaded) saveProfileCloud();
+        profileSyncState = "cloud";
+      }
+    } else {
+      if(profileLoaded) saveProfileCloud();
+      profileSyncState = "cloud";
+    }
+  }).catch(function(err){
+    profileSyncState = cloudUnavailableErr(err) ? "cloud-unavailable" : "cloud-error";
+    if(view.name === "ready" || view.name === "about") render();
+  });
+}
+function profileStatusLine(){
+  var base = profileComplete
+    ? "Profile saved on this phone."
+    : "Profile saved on this phone (setup not finished yet).";
+  if(!currentUser) return base + " Sign in to sync it to your account.";
+  if(profileSyncState === "cloud") return base + " Synced to your account.";
+  if(profileSyncState === "cloud-unavailable")
+    return base + " Cloud sync not connected yet — Firestore still needs to be created in the Firebase Console.";
+  if(profileSyncState === "cloud-error")
+    return base + " Cloud sync failed — still saved on this phone.";
+  return base + " Syncing to your account…";
+}
+loadSavedProfile();
 var passengerMode = false;
 function licensePlace(){ return profile.licenseLoc==="other" ? profile.licenseLocOther : profile.licenseLoc; }
 function regPlace(){ return profile.regLoc==="other" ? profile.regLocOther : profile.regLoc; }
@@ -437,7 +595,8 @@ var STR = {
   startBluetooth:{en:"Start by Bluetooth button", es:"Iniciar con botón Bluetooth"},
   startLock:{en:"Start from lock screen", es:"Iniciar desde la pantalla de bloqueo"},
   byVoice:{en:"By voice", es:"Por voz"}, byLock:{en:"Lock screen", es:"Bloqueo"},
-  editSetup:{en:"Edit setup", es:"Editar configuración"},
+  editSetup:{en:"Edit profile", es:"Editar perfil"},
+  done:{en:"Done", es:"Listo"},
   startStop:{en:"Start stop", es:"Iniciar detención"},
   mapSpeed:{en:"Map & speed", es:"Mapa y velocidad"},
   liveStop:{en:"Live stop", es:"Detención en vivo"},
@@ -1666,7 +1825,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
   updateRecPill();
   attachPreview();
   document.querySelectorAll("[data-bind]").forEach(function(el){
-    el.addEventListener("input", function(){ profile[el.dataset.bind] = el.value; });
+    el.addEventListener("input", function(){ profile[el.dataset.bind] = el.value; markProfileDirty(); });
   });
   document.querySelectorAll("[data-auth]").forEach(function(el){
     el.addEventListener("input", function(){
@@ -1716,7 +1875,7 @@ function render(){
     var list = visibleSteps(), i = stepIndex(view.id), s = list[i];
     setScreen(tr("setup") + " " + (i+1) + " of " + list.length, (i+1)/list.length*100,
       "<h1>"+esc(stepTitle(s))+"</h1>" + s.body() + '<p class="msg" id="msg"></p>',
-      (i===0 ? '<button type="button" class="btn" data-act="skip-setup">'+tr("skipSetup")+'</button>' : backBtn()) +
+      (i===0 ? '<button type="button" class="btn" data-act="skip-setup">'+(setupEditing ? tr("done") : tr("skipSetup"))+'</button>' : backBtn()) +
       nextBtn(i===list.length-1 ? "Ready" : "Next"));
   }
   else if(view.name === "ready"){
@@ -1752,6 +1911,7 @@ function render(){
       '</div>' +
       '<p class="note">'+esc(hfSupportNote())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
+      '<p class="note">'+esc(profileStatusLine())+'</p>' +
       '<div class="toggles" role="group" aria-label="Start options">' +
         '<button type="button" data-act="start" data-how="Voice">'+tr("byVoice")+'</button>' +
         '<button type="button" data-act="start" data-how="Bluetooth button">Bluetooth</button>' +
@@ -2085,8 +2245,9 @@ function render(){
         'ML Kit, same enrollment. That is the only way to get reliable hands-free on iPhone and ' +
         'real speaker separation.</span></div>' +
       '<div><b>Firebase</b><span>Sign-in now (Google + Email). Recording chunks upload to ' +
-        'Firebase Storage only if you pick upload and are signed in. Later: Firestore for ' +
-        'profiles and incidents, App Check.</span></div>' +
+        'Firebase Storage only if you pick upload and are signed in. Your profile is saved on ' +
+        'this phone and, once Firestore is created in the console, syncs to your account ' +
+        '(users/{uid}/profile/main, owner-only rules). App Check later.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div>',
       '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
@@ -3468,7 +3629,8 @@ document.addEventListener("click", function(e){
   }
   else if(act === "continue-no-signin"){
     authMsg = ""; authPassword = "";
-    if(authReturn === "ready" || savedRecording) go("ready");
+    setupEditing = false;
+    if(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete)) go("ready");
     else go("setup", {id:"state"});
   }
   else if(act === "sign-in-open"){ authReturn = "ready"; authMsg = ""; go("signin"); }
@@ -3489,8 +3651,8 @@ document.addEventListener("click", function(e){
     if(profile.handsFree !== "on") hfStopListening("off");
     render();
   }
-  else if(act === "skip-setup"){ go("ready"); }
-  else if(act === "edit-setup"){ go("setup", {id:"state"}); }
+  else if(act === "skip-setup"){ finishSetup(); }
+  else if(act === "edit-setup"){ setupEditing = true; go("setup", {id:"state"}); }
   else if(act === "next"){
     if(view.name === "setup"){
       var list = visibleSteps(), i = stepIndex(view.id);
@@ -3499,13 +3661,14 @@ document.addEventListener("click", function(e){
         return;
       }
       if(i < list.length-1) go("setup", {id:list[i+1].id});
-      else go("ready");
+      else finishSetup();
     } else if(view.name === "said"){ saidIndex++; render(); }
   }
   else if(act === "back"){
     if(view.name === "setup"){
       var list2 = visibleSteps(), i2 = stepIndex(view.id);
       if(i2 > 0) go("setup", {id:list2[i2-1].id});
+      else if(setupEditing) go("ready");
     }
     else if(view.name === "triggers") go("groups");
     else if(view.name === "write") go("tell");
@@ -3630,6 +3793,7 @@ document.addEventListener("click", function(e){
   else if(act === "voice-prev"){ voicePage--; render(); }
   else if(act === "voice-next"){ voicePage++; render(); }
   else if(act === "voice-refresh"){ allVoices(); render(); }
+  if(["opt","handsfree-toggle","voice-pick","voice-auto","confirm-firearm","preset-note"].indexOf(act) !== -1) markProfileDirty();
 });
 if("speechSynthesis" in window){
   try{

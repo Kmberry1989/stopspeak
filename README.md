@@ -16,9 +16,30 @@ attorney to vet it before any real use.
 
 ## Local prototype (local storage only)
 
-There is a local-storage-only prototype in `local-prototype/` — same v10 app,
+There is a local-storage-only prototype in `local-prototype/` — same v11 app,
 no sign-in, no upload, recordings stay in IndexedDB on the device:
 https://stopspeak.netlify.app/local-prototype/
+
+## Profile persistence (v11)
+
+Your setup profile is now saved, so signing in with Google (or reloading)
+no longer resets Setup. It is saved on every change and when you finish
+Setup, and loaded back on page load and on sign-in:
+
+- **Primary store: `localStorage` key `stopspeak-profile-v1`** — always works,
+  signed in or not, survives reload. A saved profile that was finished goes
+  straight to Ready; a half-finished one reopens Setup with your answers
+  pre-filled.
+- **Cloud sync: Firestore document `users/{uid}/profile/main`** — written
+  only when signed in. If the cloud copy is newer it wins; if the local
+  copy is newer it is pushed up. Nothing is ever overwritten with defaults.
+- **"Edit profile"** on the Ready screen reopens Setup in edit mode with
+  all current values pre-filled — change one thing and it saves, no need to
+  redo every step. Back on the first step in edit mode returns to Ready.
+
+One honest note: profiles saved before v11 were never stored anywhere, so
+the first run after v11 asks for Setup **one last time** — after that it
+sticks.
 
 ## What it does
 
@@ -112,9 +133,28 @@ https://stopspeak.netlify.app/local-prototype/
   created Dec 9, 2026, opt-in, signed-in only). Owner-only Storage rules
   are published: a signed-in user can only read/write their own
   `users/{uid}/**` path.
-- No Firestore database is created yet — the code is structured so
-  profiles/incidents (Firestore) can plug in later, with security rules
-  to be written with counsel.
+- **Firestore: database creation is still owed in the console.** The app
+  code (v11) already loads the Firestore SDK and reads/writes
+  `users/{uid}/profile/main` when signed in, but no Firestore database
+  exists yet, so cloud sync currently reports "not connected yet" and the
+  localStorage copy is the store. To finish it, in the Firebase Console
+  for `just-genius-423911-r8`: Firestore Database → Create database →
+  Production mode → pick a region → Create. Then publish these
+  owner-only rules (Firestore Database → Rules) — a signed-in user can
+  only read/write their own profile document, nothing public:
+  ```
+  rules_version = '2';
+  service cloud.firestore {
+    match /databases/{database}/documents {
+      match /users/{userId}/profile/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+  }
+  ```
+  Do not enable billing for this — Firestore on Blaze is pay-as-you-go
+  for use above the free quota, and a single small profile document per
+  user is far inside it.
 
 Note on the Firebase config: the `firebaseConfig` embedded in `index.html`
 (apiKey, authDomain, projectId, etc.) is the **client-side web config**.
