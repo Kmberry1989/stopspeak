@@ -27,10 +27,10 @@ body{margin:0;background:var(--navy);color:var(--ink);overflow:hidden;
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.app{max-width:680px;margin:0 auto;height:100dvh;background:var(--bg);
+.app{max-width:680px;margin:0 auto;height:100vh;height:100dvh;height:100svh;background:var(--bg);
   display:flex;flex-direction:column;box-shadow:0 0 60px rgba(0,0,0,.45)}
 header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  min-height:52px;padding:8px 18px;background:var(--navy);color:#fff}
+  min-height:52px;padding:max(8px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) 8px max(18px,env(safe-area-inset-left,0px));background:var(--navy);color:#fff}
 header .where{font-weight:700;font-size:16px}
 .rec{display:none;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#ff8a8a;
   border:1px solid rgba(255,138,138,.6);border-radius:999px;padding:3px 11px;font-size:13px}
@@ -41,7 +41,9 @@ header .where{font-weight:700;font-size:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .progress{flex:none;height:6px;background:var(--line)}
 .progress i{display:block;height:100%;background:var(--amber);width:0;transition:width .25s}
-main{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 18px 10px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 18px 14px;
+  padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px));
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-gutter:stable}
 h1{font-size:clamp(27px,6vw,36px);line-height:1.15;margin:0 0 14px}
 h1:focus{outline:none}
 .sub{color:var(--muted);margin:-6px 0 14px}
@@ -62,8 +64,9 @@ h1:focus{outline:none}
 .chips button{min-height:48px;border-radius:999px;border:2px solid var(--line);
   background:var(--panel);font-weight:700;padding:6px 10px}
 .msg{min-height:24px;color:var(--rec);font-weight:700;margin-top:10px}
-footer{flex:none;display:flex;gap:10px;padding:10px 18px
-  calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+footer{flex:none;display:flex;gap:10px;padding:10px max(18px,env(safe-area-inset-right,0px))
+  calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) max(18px,env(safe-area-inset-left,0px));
+  background:var(--bg);border-top:1px solid var(--line)}
 .btn{min-height:58px;border-radius:14px;border:2px solid var(--navy2);padding:10px 18px;
   font-weight:700;font-size:18px;background:var(--panel)}
 .btn.primary{background:var(--navy2);color:#fff;flex:1}
@@ -90,7 +93,7 @@ body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32
 .toggles button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
   background:var(--panel);font-weight:700;font-size:16px;padding:4px 6px}
 .toggles button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
-.menu{display:grid;gap:9px;margin-top:auto}
+.menu{display:grid;gap:9px;margin-top:auto;padding-top:10px}
 .menu.compact{gap:7px}
 .menu.compact .menu-btn{min-height:46px;padding:6px 14px}
 .sub{overflow-wrap:anywhere}
@@ -177,13 +180,31 @@ a.menu-btn{text-decoration:none;color:inherit}
 .hf-match{font-size:14.5px;color:#b9e6c3;margin-top:3px;overflow-wrap:anywhere}
 .hf-note{font-size:13.5px;color:#9db8a8;margin-top:5px;line-height:1.4}
 .hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
+.amb-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:12px 14px;margin:10px 0}
+.amb-q{font-size:16.5px;font-weight:700;color:#dbeafe;line-height:1.4;margin-bottom:8px}
+.amb-opt{display:block;width:100%;text-align:left;margin-bottom:8px;line-height:1.4}
+.amb-note{font-size:13.5px;color:var(--muted)}
 .dash-status{font-size:15.5px;color:var(--muted);margin:8px 2px 0;min-height:22px}
 .dash-status b{color:var(--ink)}
 .perm-rows{display:grid;gap:0;font-size:16px}
 .perm-rows div{padding:9px 2px;border-bottom:1px solid var(--line)}
 .perm-rows b{display:block}
 .perm-rows span{color:var(--muted)}
+
+/* Fit v12: collapsible reference sections, so core actions stay reachable. */
+details.collapse{border:1px solid var(--line);border-radius:14px;background:var(--panel);
+  margin:12px 0 0;overflow:hidden;flex:none}
+details.collapse summary{list-style:none;cursor:pointer;font-weight:700;min-height:52px;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px}
+details.collapse summary::-webkit-details-marker{display:none}
+details.collapse summary::after{content:"\203A";font-size:24px;color:var(--muted);
+  transform:rotate(90deg);flex:none}
+details.collapse[open ] summary::after{transform:rotate(-90deg)}
+details.collapse .collapse-body{padding:0 16px 14px}
+details.collapse .about-rows div{padding:7px 0}
+details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 @media (max-height:740px){
+
   main{padding-top:12px}
   h1{font-size:26px;margin-bottom:10px}
   .opt,.menu-btn{min-height:50px;padding:9px 14px;font-size:16.5px}
@@ -213,6 +234,47 @@ a.menu-btn{text-decoration:none;color:inherit}
   .ready-opening{font-size:15.5px}
   .perm-rows{font-size:14.5px}
   .perm-rows div{padding:6px 2px}
+}
+/* Landscape / short screens: the whole app is only ~390px tall, so shrink
+   everything that is not the spoken line, and let main scroll internally.
+   NOTE: this block must stay AFTER the max-height:740px block below, or
+   the 740px rules win the cascade on equal specificity. */
+@media (max-height:520px){
+  main{padding-top:10px;padding-bottom:8px}
+  header{min-height:44px}
+  h1{font-size:22px;margin-bottom:8px}
+  .sub{margin:-4px 0 8px}
+  .opt,.menu-btn{min-height:46px;padding:8px 12px;font-size:16px}
+  .opts{gap:7px}
+  .btn{min-height:48px;font-size:16px}
+  .field textarea{min-height:72px}
+  .timer{font-size:24px}
+  .says-box{padding:10px 12px}
+  .says{font-size:clamp(19px,4.5vw,24px)}
+  .says.long{font-size:clamp(17px,4vw,21px)}
+  .says.xlong{font-size:clamp(16px,3.8vw,19px)}
+  body.largetext .says{font-size:clamp(24px,6vw,30px)}
+  body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(20px,5vw,25px)}
+  .toggles{margin:8px 0}
+  .toggles button{min-height:40px}
+  .menu{gap:7px}
+  .menu.compact .menu-btn{min-height:42px}
+  .speed-num{font-size:48px}
+  #map{min-height:110px}
+  .drive-status{margin-top:6px}
+  .dash-preview,.preview-empty{height:96px}
+  .live-preview{width:72px;height:40px}
+  .hf-box{padding:8px 12px;margin-bottom:8px}
+  .note{margin-top:6px}
+  details.collapse summary{min-height:44px;padding:8px 12px}
+  .voice-pick,.voice-test{min-height:44px}
+}
+@media (max-height:520px) and (min-width:600px){
+  /* Wide-but-short: two columns, so button lists fit instead of scrolling. */
+  .opts{grid-template-columns:1fr 1fr}
+  .menu{grid-template-columns:1fr 1fr}
+  .menu.compact{grid-template-columns:1fr 1fr}
+  .menu .saved-row{grid-column:1 / -1}
 }
 </style>
 </head>
@@ -377,7 +439,7 @@ var profile = {
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:"", handsFree:"off"
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", handsFree:"off", customTriggers:[]
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -397,7 +459,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
-  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","handsFree"];
+  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","handsFree","customTriggers"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
@@ -951,40 +1013,55 @@ var hf = {rec:null, want:false, active:false, speaking:false, denied:false,
   confirmTimer:null, restartTimer:null, restarts:[], speakingToken:0};
 /* Keyword phrases per trigger. Single distinctive words count (weight 2);
    multi-word phrases count more (weight 3). Best score wins, threshold 2.
-   Triggers with no distinct spoken phrase (B2, B4, G1, G2, G3, G4, F4)
-   are deliberately left out — the app must not guess them from a vague
-   transcript. A1 (opening, already spoken) and C4 (firearm gate) are
-   also left out. */
+   v12 conversational expansion: B2, B4, G2 and G7 are now included, with
+   distinctive phrases only ("answer the question", "just one more
+   question", "listen to me", "if you don't cooperate"). G1, G3 and G4
+   still have no distinct spoken phrase (tone / contradiction, not words)
+   and are deliberately left out — the app must not guess them from a
+   vague transcript. A1 (opening, already spoken) and C4 (firearm gate)
+   are also left out. Combined phrases (e.g. "hands behind your back
+   you're under arrest" under F3) score over their parts so an arrest
+   line is not misread as a movement order.
+   v12b: B1 and B4 have no keywords here any more — their fishing
+   small-talk and speed phrases are handled by AMBIGUOUS, which shows
+   the driver 2–3 replies to choose from instead of firing one line.
+   Custom triggers (profile.customTriggers) are scored in hfBestMatch
+   and win ties, because they are the driver's own wording. */
 var HF_KEYWORDS = {
-  A2:["license and registration","license","registration","licencia","registro","driver's license","drivers license"],
-  A3:["proof of insurance","insurance","seguro","insurance card"],
-  A4:["what is your name","your name","date of birth","your address","name and date of birth","nombre","fecha de nacimiento","direccion","dirección"],
-  A5:["do you know why i stopped you","why i stopped you","why did i pull you over","why i pulled you over","do you know why i pulled you over","sabes por que te detuve","sabes por qué te detuve"],
-  A6:["turn that off","turn it off","talk to me","stop using that","apaga eso","apaga el telefono","apaga el teléfono"],
-  B1:["where are you coming from","where are you going","where are you headed","de donde vienes","de dónde vienes","a donde vas","a dónde vas"],
-  B3:["anything illegal","anything illegal in the car","algo ilegal","do you have drugs","any drugs","any weapons","tienes drogas"],
-  B5:["nothing to hide","if you have nothing to hide","nada que ocultar"],
-  C1:["step out","step out of the vehicle","get out of the car","step out of the car","sal del vehiculo","sal del vehículo","bajate","bájate"],
-  C2:["hands where i can see them","hands up","hands on the wheel","manos donde pueda verlas","manos arriba","manos en el volante"],
-  C3:["pat down","frisk","pat you down","i'm going to pat you down","cacheo"],
-  C5:["wait here","wait in my patrol car","wait in the car","espera aqui","espera aquí"],
-  D1:["mind if i search","can i search","search your car","search the car","puedo registrar","registrar tu auto","registrar el vehiculo","registrar el vehículo","search the vehicle"],
-  D2:["while you're detained","before i search","consult an attorney"],
-  D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea"],
-  D4:["i'm going to search anyway","search anyway","voy a registrar de todos modos"],
-  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog"],
-  D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording"],
-  E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste"],
-  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises"],
-  E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla"],
-  E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química"],
-  F1:["sign here","sign this","firma aqui","firma aquí"],
-  F2:["free to go","you are free to go","you're free to go","puedes irte","here are your documents","here's your license back"],
-  F3:["you are under arrest","you're under arrest","estas arrestado","estás arrestado","under arrest"],
-  F5:["vehicle to be towed","towing your car","tow your car","inventory","remolcar","inventario"],
-  F6:["medical emergency","call an ambulance","emergencia medica","emergencia médica","llama a una ambulancia"],
-  G5:["interpreter","interprete","intérprete","no entiendo","i don't understand","i dont understand"],
-  G6:["supervisor","un supervisor"]
+  A2:["license and registration","license","registration","licencia","registro","driver's license","drivers license","can i see your license","show me your license","let me see your license","hand me your license","do you have your license","license please","your license please","can i see your id","let me see your id","do you have id","can i see some id","show me your id"],
+  A3:["proof of insurance","insurance","seguro","insurance card","insurance please","do you have insurance","can i see your insurance","insurance card please"],
+  A4:["what is your name","your name","date of birth","your address","name and date of birth","nombre","fecha de nacimiento","direccion","dirección","what's your name","whats your name","can i get your name","tell me your name","how old are you","when were you born","where do you live","what is your address","whats your address","i need id from everyone","id from everyone"],
+  A5:["do you know why i stopped you","why i stopped you","why did i pull you over","why i pulled you over","do you know why i pulled you over","sabes por que te detuve","sabes por qué te detuve","any idea why i stopped you","do you know why you are being stopped","do you know why you're being stopped","do you know what you did","what do you think you did","why do you think i pulled you over"],
+  A6:["turn that off","turn it off","talk to me","stop using that","apaga eso","apaga el telefono","apaga el teléfono","put the phone down","who are you talking to"],
+  B2:["i'm going to ask you again","im going to ask you again","answer the question","just answer me","why won't you answer","are you refusing to answer","i asked you a question"],
+  B3:["anything illegal","anything illegal in the car","algo ilegal","do you have drugs","any drugs","any weapons","tienes drogas","is there anything in the car","anything i should know about","do you have anything illegal on you","any guns in the car","do you have any weapons","is there a gun in the vehicle","do you have a gun","any drugs in the car","what's in the trunk","whats in the trunk","what's in the bag","i smell marijuana","smell marijuana","i smell weed","smell weed","anything in the car i should know about","anything i should know about","is there anything in the car"],
+  B5:["nothing to hide","if you have nothing to hide","nada que ocultar","if you have nothing to hide why not","why not let me look"],
+  C1:["step out","step out of the vehicle","get out of the car","step out of the car","sal del vehiculo","sal del vehículo","bajate","bájate","get out of the vehicle","please step out","come out of the car","exit the vehicle","i need you to step out","mind stepping out","step out for me","get out now"],
+  C2:["hands where i can see them","hands up","hands on the wheel","manos donde pueda verlas","manos arriba","manos en el volante","keep your hands up","don't move","do not move","stay still"],
+  C3:["pat down","frisk","pat you down","i'm going to pat you down","cacheo","i'm going to search you","im going to search you","i need to pat you down"],
+  C5:["wait here","wait in my patrol car","wait in the car","espera aqui","espera aquí","sit tight","i'll be right back","ill be right back","stay here while i run your plates","stay put","don't go anywhere","do not go anywhere","stay in the car","stay in your vehicle","do not exit the vehicle","stay in the vehicle","wait in your car"],
+  C6:["roll down your window","roll your window down","roll the window down","window all the way down","turn off the engine","turn the engine off","turn your car off","shut off the engine","put the car in park","turn on your interior light","turn on the dome light","baja la ventana","apaga el motor"],
+  C7:["turn around","face away from me","walk backwards","walk back to me","walk back toward me","walk backwards to the sound of my voice","hands behind your back","put your hands behind your back","get on the ground","kneel down","get down on your knees","lock your hands on your head","manos atras","manos atrás","date la vuelta"],
+  D1:["mind if i search","can i search","search your car","search the car","puedo registrar","registrar tu auto","registrar el vehiculo","registrar el vehículo","search the vehicle","do you mind if i take a look","mind if i take a look","can i take a look","let me take a look","let me take a quick look","take a quick look","you don't mind if i look","you dont mind if i look","mind if i look","can i look in the trunk","can i look inside","let me look in your car","let me look inside","do you have a problem if i search","can i just look inside","pop the trunk","open the trunk","open the glovebox","open the glove box","can you open the trunk","mind if i check","can i check the trunk","look in the back seat","take a look in your car","take a look inside"],
+  D2:["while you're detained","before i search","consult an attorney","sign this consent","sign the consent form","sign here to consent","sign a consent form"],
+  D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea","hand over your phone","give me the phone","i need your phone"],
+  D4:["i'm going to search anyway","search anyway","voy a registrar de todos modos","i can get a warrant","i'll get a warrant","ill get a warrant","i have probable cause","we have probable cause","i'm searching anyway","im searching anyway","i don't need your permission","i dont need your permission","i have a warrant","we have a warrant"],
+  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit"],
+  D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording","stop recording me","put that phone away","turn off your phone","put your phone away","stop filming me","are you recording me","turn that camera off"],
+  E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste","have you had anything to drink","have you had anything to drink tonight","did you have anything to drink","how much have you had to drink","you been drinking","have you been drinking tonight","i smell alcohol","smell alcohol","have you taken anything","are you on anything","have you used any drugs","have you taken any drugs"],
+  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes"],
+  E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla","blow into this","blow into the tube","blow into the device","preliminary breath test","take a breath test","breathe into this","blow into the breathalyzer"],
+  E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química","submit to a breathalyzer","you need to submit to a test","will you take a chemical test","blood draw","we need a blood sample","submit to a chemical test","take a blood test"],
+  F1:["sign here","sign this","firma aqui","firma aquí","sign the ticket","sign for the citation","sign on the line","here's your ticket","heres your ticket","sign the citation"],
+  F2:["free to go","you are free to go","you're free to go","puedes irte","here are your documents","here's your license back","you can go now","here's your warning","heres your warning","here are your documents back","have a nice day","drive safe"],
+  F3:["you are under arrest","you're under arrest","estas arrestado","estás arrestado","under arrest","you're under arrest for","you are under arrest for","hands behind your back you're under arrest","turn around you're under arrest"],
+  F4:["you have the right to remain silent","anything you say can and will be used against you","you have the right to an attorney","miranda"],
+  F5:["vehicle to be towed","towing your car","tow your car","inventory","remolcar","inventario","we're going to tow your car","were going to tow your car","your car is being impounded","your car is being towed","i'm calling a tow truck","im calling a tow truck","we need to inventory your vehicle","inventory your vehicle","your vehicle will be towed"],
+  F6:["medical emergency","call an ambulance","emergencia medica","emergencia médica","llama a una ambulancia","are you okay","are you hurt","do you need medical attention","are you injured","do you need an ambulance","are you alright"],
+  G2:["i'm not going to repeat myself","im not going to repeat myself","listen to me","do you hear me","are you listening to me","i said listen"],
+  G5:["interpreter","interprete","intérprete","no entiendo","i don't understand","i dont understand","do you speak english","do you understand english","habla espanol","habla español","do you understand what i'm saying","do you understand what im saying"],
+  G6:["supervisor","un supervisor","supervisor is on the way","i'm calling my supervisor","im calling my supervisor","my supervisor is coming"],
+  G7:["if you don't cooperate","if you dont cooperate","i'll arrest you","ill arrest you","you'll go to jail","youll go to jail","i'll take you in","ill take you in","do you want to go to jail","i can arrest you for that","cooperate or i'll arrest you","cooperate or ill arrest you"]
 };
 function hfNormalize(text){
   return String(text || "").toLowerCase()
@@ -1003,6 +1080,13 @@ function hfBestMatch(text){
     var r = hfScore(norm, HF_KEYWORDS[id]);
     if(r.score >= 2 && (!best || r.score > best.score))
       best = {id:id, score:r.score, hits:r.hits};
+  });
+  (profile.customTriggers || []).forEach(function(c, i){
+    var p = hfNormalize(c.hear || "");
+    if(!p) return;
+    var s = p.indexOf(" ") >= 0 ? 3 : 2;
+    if(norm.indexOf(p) >= 0 && (!best || s >= best.score))
+      best = {id:"X" + (i + 1), score:s, hits:[p]};
   });
   return best;
 }
@@ -1162,6 +1246,12 @@ function hfHandleUserCommand(text){
   /* text here is already wake-stripped, normalised. Returns true if it
      was a user command (so it must NOT be matched as an officer line). */
   var t = text;
+  var opt = t.match(/^option (1|2|3|one|two|three)$/);
+  if(opt){
+    if(!pendingAmb){ hf.lastMatch = "No options are showing right now."; hfUpdateDom(); return true; }
+    chooseAmbOption(Number({one:1, two:2, three:3}[opt[1]] || opt[1]) - 1);
+    return true;
+  }
   if(hf.confirmEnd){
     if(/^(yes|yeah|si|sí)[ ,]*(end( the)? stop|terminar|termina)?/.test(t) ||
        t === "yes" || t === "si" || t === "sí"){
@@ -1252,6 +1342,15 @@ function hfHandleTranscript(raw){
     hfUpdateDom();
     return;
   }
+  /* 1b. Ambiguous conversational pieces: show options, do not fire
+     one line. The driver picks — tap, or 'StopSpeak, option 1/2/3'. */
+  var amb = ambBestMatch(norm);
+  if(amb){
+    hf.lastMatch = "Not one fixed answer — pick the reply you'd give if you were calm and collected.";
+    showAmbOptions(amb);
+    hfUpdateDom();
+    return;
+  }
   /* 2. Officer trigger matching. Do not re-fire the same trigger
      within 8 seconds (echo / repeated hearing of one line). */
   var best = hfBestMatch(norm);
@@ -1267,6 +1366,7 @@ function hfHandleTranscript(raw){
     return;
   }
   var trig = TRIGGERS.filter(function(x){ return x.id === best.id; })[0];
+  if(!trig && best.id.charAt(0) === "X") trig = customPseudo(best.id);
   if(!trig) return;
   hf.lastTriggerId = best.id; hf.lastTriggerAt = now;
   hf.lastMatch = "Matched " + best.id + " (" + trig.officer + ") — heard “" + text + "”";
@@ -1326,7 +1426,7 @@ var TRIGGERS = [
  {
   "id": "B1",
   "group": "Questions",
-  "officer": "“Where are you coming from / going?”",
+  "officer": "“How fast were you going?” / “Where are you coming from / going?”",
   "says": "I am invoking my right to remain silent on questions beyond identification and required documents.",
   "does": "Hands visible. No nodding, no head-shaking answers — gesture answers count as answers."
  },
@@ -1392,6 +1492,20 @@ var TRIGGERS = [
   "officer": "“Wait here / in my patrol car.”",
   "says": "I will wait as instructed. Am I being detained?",
   "does": "Wait where directed."
+ },
+ {
+  "id": "C6",
+  "group": "Orders",
+  "officer": "“Roll down your window / turn off the engine.”",
+  "says": "I am complying.",
+  "does": "Roll the window down / turn the engine off, hands visible. NEW in v12 — attorney review owed: physical-compliance order, no legal claim in the line."
+ },
+ {
+  "id": "C7",
+  "group": "Orders",
+  "officer": "“Turn around / walk backwards / hands behind your back.”",
+  "says": "I am complying. I will not resist.",
+  "does": "Obey slowly, hands visible; do not reach for anything. High-risk-stop orders — compliance only, no argument. NEW in v12 — attorney review owed."
  },
  {
   "id": "D1",
@@ -1556,6 +1670,131 @@ var TRIGGERS = [
  }
 ];
 
+
+/* ---------- ambiguous conversational pieces (v12) ----------
+   Some officer lines have no single safe answer — fishing small talk,
+   "is there a reason…", "you seem nervous", "just a couple questions",
+   "how fast were you going". For these the app must NOT decide for the
+   driver. It shows 2–3 calm, collected replies (the replies the driver
+   would give if calm enough to speak them properly) and lets the driver
+   pick — tap, or say "StopSpeak, option 1 / 2 / 3". Every option is
+   short, gives nothing away, admits nothing, and volunteers nothing.
+   No generative AI: every option line is frozen here in advance.
+   ATTORNEY REVIEW OWED: the option lines are new wording, not in the
+   Dec 8 matrix. The "I was not watching my speed closely" option (AMB5)
+   is only safe if true — the app labels it that way, and the driver
+   chooses it, the app never asserts it on its own. */
+var pendingAmb = null;
+var AMBIGUOUS = [
+ {id:"AMB1", officer:"\u201cWhere are you headed / coming from?\u201d",
+  question:"Small talk or fishing — there is no single safe answer. Pick the reply you would give if you were calm and collected.",
+  keywords:["where are you headed","where are you going","where are you coming from","where you headed tonight","where are you headed tonight","where you coming from tonight","where are you going tonight","de donde vienes","de dónde vienes","a donde vas","a dónde vas","where do you work","what do you do for a living","do you live around here","how long have you lived here","is this your car","whose car is this","who owns this car","what brings you out here"],
+  options:[
+   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no confrontation."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection. Can read as uncooperative."},
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching."}
+  ]},
+ {id:"AMB2", officer:"\u201cYou seem nervous / why are you shaking?\u201d",
+  question:"The officer is commenting on how you look or sound. Pick how you want to answer.",
+  keywords:["you seem nervous","you look nervous","why are you shaking","you're shaking","you are shaking","you seem anxious","are you nervous","calm down","relax","why are you so nervous"],
+  options:[
+   {label:"Name it, calmly", line:"I am nervous, Officer. I am using a communication aid so I can keep my hands on the wheel.", note:"Explains the nerves without apologising for them."},
+   {label:"Ask for one instruction at a time", line:"Please give me one instruction at a time. That helps me comply safely.", note:"Turns the moment into a practical request."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Says nothing about how you feel."}
+  ]},
+ {id:"AMB3", officer:"\u201cJust a couple questions / mind if I ask…\u201d",
+  question:"The stop is stretching past its purpose. Pick how you want to answer.",
+  keywords:["just a couple questions","just a few questions","mind if i ask","can i ask you a question","can i ask you something","just one more question","one more question","before you go","while i'm here","while im here","can i ask you something else"],
+  options:[
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"The direct question. Use it once, calmly."},
+   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Keeps the door open without giving anything away."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."}
+  ]},
+ {id:"AMB4", officer:"\u201cIs there a reason…?\u201d",
+  question:"\u201cIs there a reason\u201d is fishing for an explanation. Do not guess at one.",
+  keywords:["is there a reason","is there any reason","any reason you were","any particular reason","is there a reason you're in a hurry","is there a reason you were speeding"],
+  options:[
+   {label:"Do not guess", line:"I do not know, Officer. Please tell me.", note:"Puts the reason back on the officer to state."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing."}
+  ]},
+ {id:"AMB5", officer:"\u201cHow fast were you going?\u201d",
+  question:"Never guess at a speed — a number in your voice is an admission. Pick how you want to answer.",
+  keywords:["how fast were you going","do you know how fast","how fast do you think you were going","what speed were you doing","do you know what the speed limit is","what's the speed limit","whats the speed limit","what is the speed limit","a que velocidad ibas","a qué velocidad ibas","sabes a que velocidad ibas"],
+  options:[
+   {label:"I do not know", line:"I do not know, Officer.", note:"True, brief, and not a number."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
+   {label:"I was not watching closely", line:"I was not watching my speed closely.", note:"Only pick this if it is true for you. It is not an admission of a number."}
+  ]}
+];
+function ambBestMatch(text){
+  var norm = hfNormalize(text), best = null;
+  AMBIGUOUS.forEach(function(a){
+    var r = hfScore(norm, a.keywords);
+    if(r.score >= 2 && (!best || r.score > best.score))
+      best = {amb:a, score:r.score, hits:r.hits};
+  });
+  return best ? best.amb : null;
+}
+function ambOptionsHtml(){
+  if(!pendingAmb) return "";
+  return '<div class="amb-box"><div class="amb-q">'+esc(pendingAmb.question)+'</div>' +
+    pendingAmb.options.map(function(o, i){
+      return '<button type="button" class="menu-btn amb-opt" data-act="amb-opt" data-i="'+i+'">' +
+        '<b>Option '+(i+1)+': '+esc(o.label)+'</b><br><span class="amb-note">'+esc(o.note)+'</span></button>';
+    }).join("") +
+    '<p class="hf-note">Your choice, not the app\u2019s — these are the calm, collected replies you would give yourself. Say \u201cStopSpeak, option 1\u201d, \u201coption 2\u201d or \u201coption 3\u201d.</p></div>';
+}
+function showAmbOptions(a){
+  pendingAmb = a;
+  /* The app has NOT spoken yet — it is waiting for the driver's pick,
+     so the says-box must stay "(Silent.)", not quote the question. */
+  response = {line:"", does:"Choose one — tap it, or say \u201cStopSpeak, option 1, 2 or 3\u201d."};
+  if(view.name === "live") render();
+  else if(stop && !stop.endedAt) go("live");
+}
+function chooseAmbOption(i){
+  if(!pendingAmb || !pendingAmb.options[i]) return;
+  var amb = pendingAmb, o = amb.options[i];
+  pendingAmb = null;
+  sayOwn(amb.id + "-opt" + (i + 1), amb.officer, o.line,
+    "Your choice: " + o.label + ". " + o.note);
+}
+
+/* ---------- user custom triggers (v12) ----------
+   "When the officer says [___], I want the app to say [___]." Saved
+   with the profile (localStorage + Firestore, same as v11), editable
+   and deletable in Setup, max 10. Labelled user-written, NOT
+   attorney-reviewed, in Setup and in the log. Matched by the same
+   hands-free fuzzy matcher as built-in triggers; on a tie a custom
+   trigger wins, because it is the driver's own wording. */
+function customList(){ return profile.customTriggers || []; }
+function customPseudo(id){
+  var i = parseInt(String(id).slice(1), 10) - 1;
+  var c = customList()[i];
+  if(!c) return null;
+  return {id:id, group:"Yours", officer:"\u201c" + c.hear + "\u201d (yours)",
+    says:c.say, does:"Your own line — user-written, not attorney-reviewed.", custom:true};
+}
+function customStepHtml(){
+  var list = customList();
+  var rows = list.map(function(c, i){
+    return '<div class="box" style="margin-bottom:8px"><b>When the officer says:</b> \u201c'+esc(c.hear)+'\u201d<br>' +
+      '<b>App says:</b> \u201c'+esc(c.say)+'\u201d<br>' +
+      '<button type="button" class="menu-btn" data-act="custom-del" data-i="'+i+'">Delete this trigger</button></div>';
+  }).join("");
+  return '<p class="note">Your words, your rules — the calm, collected reply you would give yourself. ' +
+    'When the officer says your trigger phrase, the app says your line, the same way it handles built-in triggers. ' +
+    'Custom triggers are yours, not attorney-reviewed, and they are labelled that way in the log. Up to 10.</p>' +
+    rows +
+    (list.length >= 10 ? '<p class="note">You have 10 custom triggers — delete one to add another.</p>' :
+    '<div class="field"><label for="f-customHear">When the officer says…</label>' +
+    '<input id="f-customHear" type="text" autocomplete="off" maxlength="120" placeholder="e.g. Can I see your fishing license?"></div>' +
+    '<div class="field"><label for="f-customSay">The app says…</label>' +
+    '<textarea id="f-customSay" maxlength="400" placeholder="e.g. Officer, I do not have a fishing license with me."></textarea></div>' +
+    '<button type="button" class="btn amber" data-act="custom-add">Add this trigger</button>');
+}
+
 var PASSENGER_ID = "Officer, I am a passenger, not the driver. I am not providing identification. " +
   "I will keep my hands visible and comply with your instructions.";
 var PASSENGER = {
@@ -1654,7 +1893,7 @@ var LADDER = [
   {title:"Ask for a supervisor", g:"G6"},
   {title:"Go silent and comply", g:null}
 ];
-var GROUPS = ["Opening","Questions","Orders","Search","OWI testing","Close","Breakdown"];
+var GROUPS = ["Opening","Questions","Orders","Search","OWI testing","Close","Breakdown","Choose a reply","Yours"];
 
 /* ---------- state ---------- */
 var view = {name:"signin"};
@@ -1802,6 +2041,7 @@ var steps = [
     return opts("officerNoteTiming",[["opening","In the opening"],
       ["tap","Only when I tap"],["never","Never"]]);
   }},
+ {id:"custom", title:"Your own triggers?", body:function(){ return customStepHtml(); }},
  {id:"opening", title:"Your opening line", body:function(){
     return '<div class="box opening">“'+esc(openingLine())+'”</div>' +
       '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button></div>';
@@ -1822,6 +2062,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
   $("bar").style.width = pct + "%";
   $("main").innerHTML = mainHtml;
   $("footer").innerHTML = footerHtml;
+  $("main").scrollTop = 0;
   updateRecPill();
   attachPreview();
   document.querySelectorAll("[data-bind]").forEach(function(el){
@@ -1909,9 +2150,10 @@ function render(){
               (profile.recordVideo === "on" ? " · video" : " · audio")
             : "Off")+'</button>' +
       '</div>' +
+      '<details class="collapse"><summary>Details</summary><div class="collapse-body">' +
       '<p class="note">'+esc(hfSupportNote())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
-      '<p class="note">'+esc(profileStatusLine())+'</p>' +
+      '<p class="note">'+esc(profileStatusLine())+'</p></div></details>' +
       '<div class="toggles" role="group" aria-label="Start options">' +
         '<button type="button" data-act="start" data-how="Voice">'+tr("byVoice")+'</button>' +
         '<button type="button" data-act="start" data-how="Bluetooth button">Bluetooth</button>' +
@@ -1936,6 +2178,7 @@ function render(){
       hfLiveHtml() +
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
       '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
+      (pendingAmb ? ambOptionsHtml() : "") +
       (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
@@ -1968,11 +2211,23 @@ function render(){
   }
   else if(view.name === "triggers"){
     var list2 = TRIGGERS.filter(function(t){ return t.group === view.group; });
+    var extra = "";
+    if(view.group === "Choose a reply"){
+      extra = AMBIGUOUS.map(function(a){
+        return '<button type="button" class="menu-btn" data-act="amb" data-id="'+a.id+'">'+esc(a.officer)+'</button>';
+      }).join("");
+    }
+    if(view.group === "Yours"){
+      var customs = profile.customTriggers || [];
+      extra = customs.length ? customs.map(function(c, i){
+        return '<button type="button" class="menu-btn" data-act="custom-trigger" data-i="'+i+'">\u201c'+esc(c.hear)+'\u201d \u2192 \u201c'+esc(c.say)+'\u201d</button>';
+      }).join("") : '<p class="note">No custom triggers yet. Add them in Setup \u2014 \u201cYour own triggers?\u201d.</p>';
+    }
     setScreen(groupLabel(view.group), 100,
       "<h1>"+esc(groupLabel(view.group))+"</h1><div class='opts'>" +
       list2.map(function(t){
         return '<button type="button" class="menu-btn" data-act="trigger" data-tid="'+t.id+'">'+esc(t.officer)+'</button>';
-      }).join("") + "</div>",
+      }).join("") + extra + "</div>",
       backBtn());
   }
   else if(view.name === "tell"){
@@ -2056,7 +2311,7 @@ function render(){
   }
   else if(view.name === "log"){
     setScreen(tr("log"), 100,
-          "<h1>"+tr("log")+"</h1><div class='rows compact'>" +
+          "<h1>"+tr("log")+"</h1><details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
       "<div><span>Status</span><b>"+(stop.interrupted ? "Interrupted" : "Ended normally")+"</b></div>" +
       "<div><span>Role</span><b>"+(stop.passenger ? "Passenger" : "Driver")+"</b></div>" +
       "<div><span>Account</span><b>"+esc(stop.account || "Not signed in")+"</b></div>" +
@@ -2080,7 +2335,7 @@ function render(){
         ? "<div><span>Contact</span><b>"+esc(contactText())+"</b></div>" : "") +
       (stop.uploadEnabled
         ? "<div><span>Upload</span><b>"+esc(uploadText())+"</b></div>" : "") +
-      "</div>" +
+      "</div></div></details>" +
       (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
         (stop.route && stop.route.points.length
@@ -2227,7 +2482,7 @@ function render(){
   else if(view.name === "about"){
     setScreen(tr("futureOptions"), 100,
       "<h1>"+tr("futureOptions")+"</h1>" +
-      '<div class="about-rows">' +
+      '<details class="collapse"><summary>About StopSpeak — tap to expand</summary><div class="collapse-body"><div class="about-rows">' +
       '<div><b>StopSpeak</b><span>Hands-free app that speaks for a driver during a traffic stop. Working name — trademark check pending.</span></div>' +
       '<div><b>Maps now</b><span>Leaflet + OpenStreetMap — free, no API key.</span></div>' +
       '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
@@ -2246,10 +2501,15 @@ function render(){
         'real speaker separation.</span></div>' +
       '<div><b>Firebase</b><span>Sign-in now (Google + Email). Recording chunks upload to ' +
         'Firebase Storage only if you pick upload and are signed in. Your profile is saved on ' +
-        'this phone and, once Firestore is created in the console, syncs to your account ' +
-        '(users/{uid}/profile/main, owner-only rules). App Check later.</span></div>' +
+        'this phone and syncs to your account (users/{uid}/profile/main, owner-only rules). ' +
+        'App Check later.</span></div>' +
+      '<div><b>Recordings (v12)</b><span>MP4 (H.264/AAC) when the browser supports it, ' +
+        'WebM fallback otherwise. Video is capped at 720p / 24 fps, about 1 Mbps, so a ' +
+        '4-minute stop is about 30 MB instead of about 60 MB. Downloads are named ' +
+        'stopspeak-YYYY-MM-DD-HHMM-recording.mp4 (or .webm) and stopspeak-YYYY-MM-DD-HHMM-log.txt. ' +
+        'On iPhone, MP4 opens in Files/Photos; WebM does not reliably open there.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
-      '</div>',
+      '</div></div></details>',
       '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
   }
 }
@@ -2266,6 +2526,7 @@ function applyLine(id, officer, line, does){
   if(line) speak(line);
 }
 function fireTrigger(t){
+  pendingAmb = null;
   var line = lineFor(t);
   silentMode = false;
   if(profile.commStyle === "text") document.body.classList.add("largetext");
@@ -2285,6 +2546,20 @@ function sayOwn(id, label, line, does){
    stop if dashcam is off. Dashcam loop chunks use the same 6-second
    chunk + IndexedDB pipeline as the stop, in a separate rolling store. */
 var CHUNK_MS = 6000;
+/* Timestamped download names, local time, from the stop start time:
+   stopspeak-2026-12-09-0859-recording.mp4 / stopspeak-2026-12-09-0859-log.txt */
+function fileStamp(ms){
+  var d = new Date(ms || Date.now());
+  function p(n){ return ("0" + n).slice(-2); }
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    "-" + p(d.getHours()) + p(d.getMinutes());
+}
+function recordingFileName(startMs, ext){
+  return "stopspeak-" + fileStamp(startMs) + "-recording." + (ext || "mp4");
+}
+function logFileName(startMs){
+  return "stopspeak-" + fileStamp(startMs) + "-log.txt";
+}
 function fmtBytes(n){
   n = Number(n) || 0;
   if(n < 1024) return n + " B";
@@ -2446,7 +2721,10 @@ function recordingText(){
   var t = chunkWord(n) + " \u00b7 " + kind + " \u00b7 " + fmtBytes(stop.bytes || 0);
   if(stop.preStopCount && !stop.preStopDiscarded)
     t += " \u00b7 " + stop.preStopCount + " pre-stop + " + stopChunkCount(stop) + " stop";
-  if(stop.persistFailed) t += " \u00b7 some not saved";
+  if(stop.persistFailed) t += " \u00b7 some not saved (" + (stop.persistFailedCount || 0) +
+    " chunk" + ((stop.persistFailedCount || 0) === 1 ? "" : "s") +
+    ", kept in memory \u2014 download before closing" +
+    (stop.persistError ? ", last error: " + stop.persistError : "") + ")";
   t += stop.uploadEnabled ? " \u00b7 " + uploadText() : " \u00b7 phone only";
   return t;
 }
@@ -2571,7 +2849,8 @@ function pruneDashcam(now){
   updateDashcamDom();
 }
 /* ---------- Firebase Storage upload (opt-in + signed in only) ----------
-   Path: users/{uid}/incidents/{incidentId}/chunk-000001.webm
+   Path: users/{uid}/incidents/{incidentId}/chunk-000001.mp4 (or .webm if the
+   browser cannot record MP4)
    The dashcam loop itself is never uploaded; only chunks preserved into
    an incident (pre-stop + stop) upload, and only when opted in. */
 function chunkExt(type){
@@ -2670,12 +2949,12 @@ function incidentMeta(s){
     bytes:s.bytes || 0};
 }
 function updateSavedRecording(s){
-  savedRecording = {incidentId:s.incidentId, mime:s.mime,
+  savedRecording = {incidentId:s.incidentId, mime:s.mime, createdAt:s.createdAt,
     startedClock:s.startedClock, chunks:s.persistedChunks,
     preStopCount:s.preStopCount || 0, preStopKept:!s.preStopDiscarded,
     hasVideo:!!s.hasVideo};
 }
-function persistChunk(s, seq, blob, isPre){
+function persistChunkOnce(s, seq, blob, isPre){
   var type = (blob && blob.type) || s.mime;
   var size = blob && blob.size != null ? blob.size
     : (blob && blob.byteLength != null ? blob.byteLength : 0);
@@ -2711,6 +2990,17 @@ function persistChunk(s, seq, blob, isPre){
     });
   }).then(function(){ return countPersisted(s.incidentId); });
 }
+/* One retry: a single IndexedDB write can fail under load (large video
+   chunks + the dashcam loop writing to the same database), and the first
+   attempt is often the one that trips. The chunk stays in memory
+   (fallbackChunks) if both attempts fail, so the download still includes
+   it — but only until the page closes. */
+function persistChunk(s, seq, blob, isPre){
+  return persistChunkOnce(s, seq, blob, isPre).catch(function(err){
+    return new Promise(function(resolve){ setTimeout(resolve, 400); })
+      .then(function(){ return persistChunkOnce(s, seq, blob, isPre); });
+  });
+}
 function updateIncidentMeta(s){
   return openDb().then(function(db){
     return new Promise(function(resolve, reject){
@@ -2730,8 +3020,10 @@ function saveChunk(s, blob){
     updateSavedRecording(s);
     refreshLiveMeta();
     if(view.name === "log" || view.name === "prestop") render();
-  }).catch(function(){
+  }).catch(function(err){
     s.persistFailed = true;
+    s.persistFailedCount = (s.persistFailedCount || 0) + 1;
+    s.persistError = (err && err.name) ? err.name : String(err || "save failed");
     s.fallbackChunks.push({seq:seq, data:blob, type:blob.type || s.mime});
     s.chunks = totalChunks(s);
     refreshLiveMeta();
@@ -2760,8 +3052,10 @@ function copyPreStopIntoIncident(s, rows, fallback){
         s.chunks = totalChunks(s);
         updateSavedRecording(s);
         refreshLiveMeta();
-      }).catch(function(){
+      }).catch(function(err){
         s.persistFailed = true;
+        s.persistFailedCount = (s.persistFailedCount || 0) + 1;
+        s.persistError = (err && err.name) ? err.name : String(err || "save failed");
         s.fallbackChunks.push({seq:job.seq, data:blob, type:job.type || s.mime});
         s.chunks = totalChunks(s);
         refreshLiveMeta();
@@ -2773,7 +3067,7 @@ function copyPreStopIntoIncident(s, rows, fallback){
   });
   return chain.then(function(){ return clearDashcamStore(); });
 }
-function downloadRecording(incidentId, mime, fallback){
+function downloadRecording(incidentId, mime, fallback, startMs){
   var wait = (stop && stop.incidentId === incidentId && stop.preCopyPromise)
     ? stop.preCopyPromise.catch(function(){}) : Promise.resolve();
   wait.then(function(){
@@ -2794,9 +3088,13 @@ function downloadRecording(incidentId, mime, fallback){
       return;
     }
     var type = mime || parts[0].type || "audio/webm";
+    /* Trust the recorder's actual mimeType, not the requested one: a
+       browser can report MP4 as supported and still hand back WebM bytes,
+       and vice versa. The extension must match the bytes, or iOS Files /
+       Photos will refuse the file. */
     var ext = type.indexOf("mp4") >= 0 ? "mp4" : (type.indexOf("ogg") >= 0 ? "ogg" : "webm");
     saveBlob(new Blob(parts.map(function(part){ return part.data; }), {type:type}),
-      "stopspeak-recording." + ext);
+      recordingFileName(startMs, ext));
   });
 }
 function deleteSavedRecording(){
@@ -2843,6 +3141,7 @@ function restoreSavedRecording(){
     return countPersisted(latest.id).then(function(count){
       if(count > 0 && !(stop && stop.persistedChunks > 0)){
         savedRecording = {incidentId:latest.id, mime:latest.mime || "",
+          createdAt:latest.createdAt || 0,
           startedClock:latest.startedClock || "", chunks:count,
           preStopCount:latest.preStopCount || 0,
           preStopKept:latest.preStopKept !== false,
@@ -2879,14 +3178,36 @@ function simulatedRecording(s){
   refreshLiveMeta();
 }
 function pickMime(hasVideo){
+  /* MP4 (H.264/AAC) first: Safari records it natively since 14.1 and it
+     opens in iOS Files/Photos; Chrome 130+ records it too. WebM (VP8/VP9 +
+     Opus) is the fallback — iOS Safari only plays WebM from 17.4, older
+     iPhones and the Files app refuse it, and MediaRecorder WebM has no
+     duration/seek index, so some players reject the file outright. */
   var types = hasVideo
-    ? ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"]
-    : ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+    ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4",
+       "video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]
+    : ["audio/mp4;codecs=mp4a.40.2","audio/mp4",
+       "audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/ogg"];
   if(window.MediaRecorder && MediaRecorder.isTypeSupported){
     for(var i=0;i<types.length;i++)
       if(MediaRecorder.isTypeSupported(types[i])) return types[i];
   }
   return "";
+}
+/* Compression: cap video at 720p / 24 fps and ~1 Mbps video + 64 kbps
+   audio. Kyle's test log was 58.8 MB for 3:52 of video+audio (~2 Mbps);
+   at this cap the same stop is ~30 MB, and each 6-second chunk is ~0.8 MB
+   instead of ~1.5 MB, which also eases the IndexedDB writes that were
+   failing ("some not saved"). 720p is enough to read faces and plates at
+   stop distance; bitrates are hints — some browsers ignore them. */
+var REC_VIDEO_BITS = 1000000, REC_AUDIO_BITS = 64000;
+function makeRecorder(stream, mime){
+  var opts = {};
+  if(mime) opts.mimeType = mime;
+  opts.videoBitsPerSecond = REC_VIDEO_BITS;
+  opts.audioBitsPerSecond = REC_AUDIO_BITS;
+  try{ return new MediaRecorder(stream, opts); }
+  catch(e){ return new MediaRecorder(stream, mime ? {mimeType:mime} : undefined); }
 }
 /* Ask for mic (+ camera if video is on). If camera is denied but the mic
    works, fall back to audio only and say so. */
@@ -2895,7 +3216,11 @@ function requestStream(wantVideo){
      !window.MediaRecorder)
     return Promise.reject(new Error("Recording unavailable"));
   var first = wantVideo
-    ? navigator.mediaDevices.getUserMedia({audio:true, video:true})
+    ? navigator.mediaDevices.getUserMedia({audio:true, video:{
+        width:{ideal:1280, max:1280}, height:{ideal:720, max:720},
+        frameRate:{ideal:24, max:30}}}).catch(function(){
+        return navigator.mediaDevices.getUserMedia({audio:true, video:true});
+      })
     : navigator.mediaDevices.getUserMedia({audio:true});
   return first.then(function(stream){
     return {stream:stream, video:!!(wantVideo && stream.getVideoTracks().length),
@@ -2916,9 +3241,9 @@ function startRecording(s){
     }
     try{
       var mime = pickMime(got.video);
-      var rec = new MediaRecorder(got.stream, mime ? {mimeType:mime} : undefined);
+      var rec = makeRecorder(got.stream, mime);
       s.recorder = rec; s.stream = got.stream;
-      s.mime = mime || rec.mimeType || (got.video ? "video/webm" : "audio/webm");
+      s.mime = mime || rec.mimeType || (got.video ? "video/mp4" : "audio/mp4");
       s.hasVideo = got.video; s.recNote = got.note;
       s.recMode = "real"; s.chunks = totalChunks(s);
       rec.ondataavailable = function(ev){
@@ -2993,9 +3318,9 @@ function startDashcam(){
     }
     try{
       var mime = pickMime(got.video);
-      var rec = new MediaRecorder(got.stream, mime ? {mimeType:mime} : undefined);
+      var rec = makeRecorder(got.stream, mime);
       dashcam.recorder = rec; dashcam.stream = got.stream;
-      dashcam.mime = mime || rec.mimeType || (got.video ? "video/webm" : "audio/webm");
+      dashcam.mime = mime || rec.mimeType || (got.video ? "video/mp4" : "audio/mp4");
       dashcam.videoActive = got.video; dashcam.recNote = got.note;
       dashcam.mode = "real"; dashcam.active = true;
       dashcam.startedAt = Date.now();
@@ -3310,7 +3635,7 @@ function startStop(how){
     recNote: fromDashcam ? dashcam.recNote : "",
     incidentId:Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
     createdAt:Date.now(), nextSeq:preCount, persistedChunks:0, fallbackChunks:[],
-    persistFailed:false, bytes:preBytes, cleanedOld:false,
+    persistFailed:false, persistFailedCount:0, persistError:"", bytes:preBytes, cleanedOld:false,
     preStopCount:preCount, preStopBytes:preBytes,
     preStopLoopMinutes:Number(profile.dashcamLoop),
     preStopDiscarded:false, preStopSimulated:preSimulated, preCopyPromise:null,
@@ -3480,6 +3805,7 @@ function saveBlob(blob, name){
 }
 function logText(){
   var lines = ["TRAFFIC STOP LOG",
+    "Date: " + fileStamp(stop.createdAt).slice(0, 10),
     "Status: " + (stop.interrupted ? "Interrupted" : "Ended normally"),
     "Started: " + stop.startedClock + "  Ended: " + stop.endedClock + "  Length: " + stop.duration,
     "Role: " + (stop.passenger ? "Passenger" : "Driver"),
@@ -3684,6 +4010,30 @@ document.addEventListener("click", function(e){
     var t = TRIGGERS.filter(function(x){ return x.id === b.dataset.tid; })[0];
     if(t) fireTrigger(t);
   }
+  else if(act === "amb"){
+    var a = AMBIGUOUS.filter(function(x){ return x.id === b.dataset.id; })[0];
+    if(a){ hf.lastMatch = "Not one fixed answer — pick the reply you'd give if you were calm and collected."; showAmbOptions(a); }
+  }
+  else if(act === "amb-opt"){ chooseAmbOption(Number(b.dataset.i) || 0); }
+  else if(act === "custom-trigger"){
+    var ct = customPseudo("X" + (Number(b.dataset.i) + 1));
+    if(ct) fireTrigger(ct);
+  }
+  else if(act === "custom-add"){
+    var hearEl = $("f-customHear"), sayEl = $("f-customSay");
+    var hear = hearEl ? hearEl.value.trim() : "", say = sayEl ? sayEl.value.trim() : "";
+    var cmsg = $("msg");
+    if(!hear || !say){ if(cmsg) cmsg.textContent = "Write both parts first — what the officer says, and what the app should say."; return; }
+    if((profile.customTriggers || []).length >= 10){ if(cmsg) cmsg.textContent = "You already have 10 custom triggers — delete one first."; return; }
+    profile.customTriggers = (profile.customTriggers || []).concat([{hear:hear, say:say}]);
+    markProfileDirty();
+    render();
+  }
+  else if(act === "custom-del"){
+    (profile.customTriggers || []).splice(Number(b.dataset.i) || 0, 1);
+    markProfileDirty();
+    render();
+  }
   else if(act === "custom"){
     var c = CUSTOM.concat(PASSENGER_CUSTOM).filter(function(x){ return x.key === b.dataset.key; })[0];
     if(c) sayOwn(c.key, c.label,
@@ -3740,13 +4090,13 @@ document.addEventListener("click", function(e){
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
   else if(act === "again"){ go("ready"); }
   else if(act === "download"){
-    saveBlob(new Blob([logText()], {type:"text/plain"}), "stopspeak-log.txt");
+    saveBlob(new Blob([logText()], {type:"text/plain"}), logFileName(stop.createdAt));
   }
   else if(act === "download-recording"){
-    if(stop) downloadRecording(stop.incidentId, stop.mime, stop.fallbackChunks);
+    if(stop) downloadRecording(stop.incidentId, stop.mime, stop.fallbackChunks, stop.createdAt);
   }
   else if(act === "download-saved"){
-    if(savedRecording) downloadRecording(savedRecording.incidentId, savedRecording.mime, []);
+    if(savedRecording) downloadRecording(savedRecording.incidentId, savedRecording.mime, [], savedRecording.createdAt);
   }
   else if(act === "delete-saved"){ deleteSavedRecording(); }
   else if(act === "copy"){ copyText(logText(), "Copied."); }

@@ -41,6 +41,37 @@ One honest note: profiles saved before v11 were never stored anywhere, so
 the first run after v11 asks for Setup **one last time** — after that it
 sticks.
 
+## Recording files (v12)
+
+Kyle could not open a downloaded `.webm` recording on iPhone. Cause:
+the recorder preferred WebM (VP9/VP8 + Opus) first and MP4 last, so
+Chrome recorded WebM — and iOS Safari / Files only plays WebM from
+iOS 17.4, older iPhones refuse it, and MediaRecorder WebM has no
+duration/seek index, so some players reject the file outright.
+
+- **Format now: MP4 (H.264/AAC) first** — Safari records it natively
+  since 14.1 and it opens in iOS Files/Photos; Chrome 130+ records it
+  too. WebM is the fallback when a browser cannot record MP4, and the
+  download extension always matches the recorder's actual mimeType.
+- **Compression: video capped at 720p / 24 fps, ~1 Mbps video +
+  64 kbps audio.** Kyle's test log was 58.8 MB for 3:52 of video+audio
+  (~2 Mbps); at this cap the same stop is ~30 MB, and each 6-second
+  chunk is ~0.8 MB instead of ~1.5 MB.
+- **Timestamped filenames:** `stopspeak-2026-12-09-0859-recording.mp4`
+  (or `.webm`) and `stopspeak-2026-12-09-0859-log.txt`, local time from
+  the stop start time. The log itself also now has a Date line.
+- **"Some not saved":** no single smoking gun in the code — no error
+  was logged or stored, so the exact failure is unknown. Most likely
+  cause is IndexedDB write pressure from large uncompressed video
+  chunks plus the dashcam loop writing to the same database. This
+  version halves chunk size and retries each failed chunk write once
+  after 400 ms; a chunk that still fails stays in memory and is
+  included in the download, and the log now says how many were not
+  saved and the last error name, instead of just "some not saved".
+
+Phone test still owed: can Kyle open the downloaded MP4 in Files /
+Photos on his iPhone, and does a real stop still show "some not saved"?
+
 ## What it does
 
 - **Dashcam (v9)** — always-on rolling loop, recording before any stop so
@@ -133,15 +164,10 @@ sticks.
   created Dec 9, 2026, opt-in, signed-in only). Owner-only Storage rules
   are published: a signed-in user can only read/write their own
   `users/{uid}/**` path.
-- **Firestore: database creation is still owed in the console.** The app
-  code (v11) already loads the Firestore SDK and reads/writes
-  `users/{uid}/profile/main` when signed in, but no Firestore database
-  exists yet, so cloud sync currently reports "not connected yet" and the
-  localStorage copy is the store. To finish it, in the Firebase Console
-  for `just-genius-423911-r8`: Firestore Database → Create database →
-  Production mode → pick a region → Create. Then publish these
-  owner-only rules (Firestore Database → Rules) — a signed-in user can
-  only read/write their own profile document, nothing public:
+- **Firestore: database created Dec 9, 2026, 9:00 AM EST** — (default),
+  Production mode, us-east1, with the owner-only rules below published
+  (a signed-in user can only read/write their own profile document,
+  nothing public):
   ```
   rules_version = '2';
   service cloud.firestore {
