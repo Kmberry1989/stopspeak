@@ -1,0 +1,3243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#102a3d">
+<link rel="icon" href="data:,">
+<title>Traffic Stop Assistant — LOCAL PROTOTYPE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --bg:#e8edf1; --panel:#fff; --panel2:#eef3f6; --ink:#14232f; --muted:#526674;
+  --navy:#102a3d; --navy2:#173d57; --amber:#e8a90c; --amber-ink:#3a2a00;
+  --line:#c7d2da; --rec:#c81e1e; --focus:#0b6bcb;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0b1620;--panel:#122433;--panel2:#0f1f2d;--ink:#edf4f8;--muted:#a9bcc8;
+    --navy:#0a1c2b;--navy2:#1b4766;--line:#2b4558}
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--navy);color:var(--ink);overflow:hidden;
+  font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.4}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.app{max-width:680px;margin:0 auto;height:100dvh;background:var(--bg);
+  display:flex;flex-direction:column;box-shadow:0 0 60px rgba(0,0,0,.45)}
+header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  min-height:52px;padding:8px 18px;background:var(--navy);color:#fff}
+header .where{font-weight:700;font-size:16px}
+.rec{display:none;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#ff8a8a;
+  border:1px solid rgba(255,138,138,.6);border-radius:999px;padding:3px 11px;font-size:13px}
+.rec.on{display:block}
+.rec i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rec);
+  margin-right:6px;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.progress{flex:none;height:6px;background:var(--line)}
+.progress i{display:block;height:100%;background:var(--amber);width:0;transition:width .25s}
+main{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 18px 10px}
+h1{font-size:clamp(27px,6vw,36px);line-height:1.15;margin:0 0 14px}
+h1:focus{outline:none}
+.sub{color:var(--muted);margin:-6px 0 14px}
+.opts{display:grid;gap:10px}
+.opts.two{grid-template-columns:1fr 1fr}
+.opt,.menu-btn{text-align:left;border:2px solid var(--line);background:var(--panel);
+  border-radius:14px;padding:12px 16px;min-height:58px;font-weight:700;font-size:18px;width:100%}
+.opt[aria-pressed="true"]{background:var(--navy2);border-color:var(--navy2);color:#fff;
+  box-shadow:inset 0 0 0 2px var(--amber)}
+.menu-btn{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.menu-btn::after{content:"›";font-size:26px;color:var(--muted)}
+.field{margin-top:12px}
+.field label{display:block;font-weight:700;margin-bottom:5px}
+.field input,.field textarea{width:100%;border:2px solid var(--line);border-radius:12px;
+  padding:11px 13px;background:var(--panel);min-height:52px}
+.field textarea{min-height:130px;resize:none;line-height:1.45}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.chips button{min-height:48px;border-radius:999px;border:2px solid var(--line);
+  background:var(--panel);font-weight:700;padding:6px 10px}
+.msg{min-height:24px;color:var(--rec);font-weight:700;margin-top:10px}
+footer{flex:none;display:flex;gap:10px;padding:10px 18px
+  calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.btn{min-height:58px;border-radius:14px;border:2px solid var(--navy2);padding:10px 18px;
+  font-weight:700;font-size:18px;background:var(--panel)}
+.btn.primary{background:var(--navy2);color:#fff;flex:1}
+.btn.amber{background:var(--amber);border-color:var(--amber);color:var(--amber-ink);flex:1}
+.btn.danger{border-color:var(--rec);color:var(--rec);flex:1}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.opening{font-size:19px;line-height:1.4}
+.box.opening{padding:13px 15px}
+.ready-opening{font-size:17.5px}
+.timer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.timer{font-family:"IBM Plex Mono",monospace;font-size:32px;font-weight:700;line-height:1}
+.timer-row .meta{color:var(--muted);font-size:13.5px;text-align:right}
+.says-box{background:var(--navy);color:#fff;border-radius:18px;padding:13px 16px}
+.says-box .who{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b9cfdd;font-weight:700}
+.says{font-size:clamp(23px,5.6vw,31px);line-height:1.28;font-weight:700;margin:8px 0 0}
+.says.long{font-size:clamp(20px,4.8vw,25px)}
+.says.xlong{font-size:clamp(18px,4.2vw,21px)}
+body.largetext .says{font-size:clamp(30px,7.5vw,40px)}
+body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32px)}
+.does{margin:7px 2px 0;font-size:15px;color:var(--muted)}
+.does b{color:var(--ink)}
+.toggles{display:flex;gap:8px;margin:12px 0}
+.toggles button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
+  background:var(--panel);font-weight:700;font-size:16px;padding:4px 6px}
+.toggles button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.menu{display:grid;gap:9px;margin-top:auto}
+.menu.compact{gap:7px}
+.menu.compact .menu-btn{min-height:46px;padding:6px 14px}
+.sub{overflow-wrap:anywhere}
+.rows{display:grid;gap:0}
+.rows{font-size:16.5px}
+.rows div{display:flex;justify-content:space-between;gap:18px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.rows span{color:var(--muted)}
+.rows b{text-align:right;overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.pair .menu-btn{font-size:16px;padding:10px 12px}
+.pair .menu-btn::after{content:""}
+.saved-row{display:grid;grid-template-columns:1fr auto;gap:9px}
+.saved-row .menu-btn{min-height:52px;font-size:16px;padding:10px 12px}
+.saved-row .menu-btn::after{content:""}
+.big-note{font-size:21px;line-height:1.4}
+a.menu-btn{text-decoration:none;color:inherit}
+.rows.compact{font-size:15.5px}
+.rows.compact div{padding:5px 2px}
+.share-msg{font-size:18px;line-height:1.45;overflow-wrap:anywhere}
+.google-btn{display:flex;align-items:center;justify-content:center;gap:12px;text-align:center}
+.google-btn:disabled,.btn:disabled{opacity:.55}
+.g-mark{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#14232f;
+  border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.or{text-align:center;color:var(--muted);margin:12px 0 0;font-weight:700}
+.auth-switch{display:block;margin:2px auto 0;min-height:44px;background:none;border:none;
+  color:inherit;font-weight:700;text-decoration:underline;padding:8px 12px}
+.note{font-size:14.5px;color:var(--muted);line-height:1.4;margin:10px 2px 0}
+.draft-note{font-size:14.5px;font-weight:700;color:var(--amber-ink);background:var(--amber);
+  border-radius:10px;padding:8px 12px;margin:12px 0 0}
+@media (prefers-color-scheme:dark){.draft-note{color:#1c1400}}
+.voice-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 2px 8px}
+.voice-head .chosen{font-weight:700;overflow-wrap:anywhere}
+.voice-head .page{color:var(--muted);font-size:14px;white-space:nowrap}
+.voice-group{font-size:12.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--muted);margin:8px 2px 4px}
+.voice-group:first-child{margin-top:0}
+.voice-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}
+.voice-pick{text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:12px;
+  padding:8px 12px;min-height:54px;width:100%}
+.voice-pick[aria-pressed="true"]{background:var(--navy2);border-color:var(--navy2);color:#fff;
+  box-shadow:inset 0 0 0 2px var(--amber)}
+.voice-pick .vname{font-weight:700;font-size:16.5px;overflow-wrap:anywhere}
+.voice-pick .vmeta{font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
+.voice-pick[aria-pressed="true"] .vmeta{color:#cfe0ec}
+.voice-test{border:2px solid var(--line);background:var(--panel);border-radius:12px;
+  padding:8px 14px;font-weight:700;min-height:54px}
+.badge{display:inline-block;background:var(--amber);color:var(--amber-ink);border-radius:999px;
+  padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
+.pager{display:flex;gap:8px;margin-top:4px}
+.pager button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
+  background:var(--panel);font-weight:700;font-size:15.5px;padding:4px 6px}
+.pager button:disabled{opacity:.4}
+.speed-row{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 2px 10px}
+.speed-num{font-family:"IBM Plex Mono",monospace;font-weight:700;line-height:.95;
+  font-size:clamp(64px,18vw,92px)}
+.speed-unit{font-size:20px;font-weight:700;color:var(--muted);margin-left:6px}
+.drive-stats{text-align:right;font-size:15px;color:var(--muted);line-height:1.45}
+.drive-stats b{color:var(--ink);font-family:"IBM Plex Mono",monospace;font-size:17px}
+#map{flex:1;min-height:170px;border:1px solid var(--line);border-radius:16px;
+  background:var(--panel2);z-index:0;font-family:inherit}
+#map .map-fallback{padding:18px;font-size:16px;color:var(--muted)}
+.leaflet-container{font-family:inherit}
+.drive-status{font-size:15px;color:var(--muted);margin:10px 2px 0;min-height:22px}
+.drive-status b{color:var(--ink)}
+.about-rows{display:grid;gap:0;font-size:15.5px}
+.about-rows div{padding:8px 2px;border-bottom:1px solid var(--line)}
+.about-rows b{display:block}
+.about-rows span{color:var(--muted)}
+.menu-btn[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.dash-preview{width:100%;height:min(30dvh,210px);object-fit:cover;background:#000;
+  border-radius:16px;border:1px solid var(--line);display:block}
+.preview-empty{height:min(30dvh,210px);display:flex;align-items:center;justify-content:center;
+  text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:16px;
+  color:var(--muted);font-weight:700;padding:16px}
+.live-preview{width:112px;height:62px;object-fit:cover;background:#000;border-radius:10px;
+  border:1px solid var(--line);flex:none}
+.dash-status{font-size:15.5px;color:var(--muted);margin:8px 2px 0;min-height:22px}
+.dash-status b{color:var(--ink)}
+.perm-rows{display:grid;gap:0;font-size:16px}
+.perm-rows div{padding:9px 2px;border-bottom:1px solid var(--line)}
+.perm-rows b{display:block}
+.perm-rows span{color:var(--muted)}
+@media (max-height:740px){
+  main{padding-top:12px}
+  h1{font-size:26px;margin-bottom:10px}
+  .opt,.menu-btn{min-height:50px;padding:9px 14px;font-size:16.5px}
+  .opts{gap:8px}
+  .btn{min-height:52px}
+  .field textarea{min-height:96px}
+  .timer{font-size:26px}
+  .says-box{padding:12px 15px}
+  .toggles{margin:9px 0}
+  .toggles button{min-height:42px}
+  .opening{font-size:18px}
+  .menu.compact .menu-btn{min-height:44px}
+  .voice-pick,.voice-test{min-height:46px;padding:6px 10px}
+  .voice-row{margin-bottom:6px}
+  .voice-group{margin:5px 2px 3px}
+  .note{font-size:13px;margin-top:6px;line-height:1.35}
+  .pager button{min-height:40px}
+  .speed-num{font-size:56px}
+  #map{min-height:130px}
+  .drive-status{font-size:14px;margin-top:7px}
+  .rows.compact{font-size:14.5px}
+  .rows.compact div{padding:4px 2px}
+  .about-rows{font-size:14.5px}
+  .about-rows div{padding:6px 2px}
+  .dash-preview,.preview-empty{height:118px}
+  .live-preview{width:88px;height:50px}
+  .ready-opening{font-size:15.5px}
+  .perm-rows{font-size:14.5px}
+  .perm-rows div{padding:6px 2px}
+}
+</style>
+</head>
+<body>
+<div style="background:#b45309;color:#fff;font:600 14px/1.35 system-ui,sans-serif;text-align:center;padding:8px 10px;position:sticky;top:0;z-index:99">LOCAL PROTOTYPE &mdash; local storage only &mdash; recordings stay on this device, nothing is uploaded</div>
+<div class="app">
+  <header>
+    <span class="where" id="where">Setup</span>
+    <span class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></span>
+  </header>
+  <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+  <main id="main"></main>
+  <footer id="footer"></footer>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- LOCAL PROTOTYPE: Firebase SDKs removed. No sign-in, no cloud upload. Storage is IndexedDB on this device only. -->
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+function esc(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* ---------- LOCAL PROTOTYPE: local storage only ----------
+   No Firebase Auth, no Firebase Storage, no upload of any kind.
+   Recordings live in IndexedDB on this device only; download/share
+   from the device. uploadEnabled is never true here. */
+
+var currentUser = null, firebaseAuth = null, firebaseStorage = null;
+var authMode = "signin", authMsg = "", authBusy = false;
+var authEmail = "", authPassword = "", authReturn = "setup";
+function accountLabel(){
+  if(!currentUser) return "";
+  return currentUser.email || currentUser.displayName || "";
+}
+function authErrorMessage(err){
+  var code = err && err.code ? err.code : "";
+  if(code === "auth/invalid-email") return "That email doesn’t look right.";
+  if(code === "auth/user-not-found" || code === "auth/wrong-password" ||
+     code === "auth/invalid-credential" || code === "auth/invalid-login-credentials")
+    return "Email or password is wrong.";
+  if(code === "auth/email-already-in-use")
+    return "That email already has an account. Sign in instead.";
+  if(code === "auth/weak-password") return "Password needs at least 6 characters.";
+  if(code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")
+    return "Google sign-in was closed. Try again, or continue without signing in.";
+  if(code === "auth/unauthorized-domain")
+    return "Google sign-in isn’t allowed from this address yet. Continue without signing in for now.";
+  if(code === "auth/network-request-failed")
+    return "No connection. Try again, or continue without signing in.";
+  if(code === "auth/too-many-requests")
+    return "Too many tries. Wait a bit, then try again.";
+  if(code === "auth/operation-not-allowed")
+    return "That sign-in method isn’t turned on. Continue without signing in for now.";
+  return "Sign-in didn’t work. Try again, or continue without signing in.";
+}
+function readAuthInputs(){
+  var e = $("authEmail"), p = $("authPassword");
+  if(e) authEmail = e.value;
+  if(p) authPassword = p.value;
+}
+function afterSignIn(){
+  authMsg = ""; authPassword = "";
+  if(authReturn === "ready" || savedRecording) go("ready");
+  else go("setup", {id:"state"});
+}
+function initAuth(){
+  try{
+    if(!window.firebase || !firebase.initializeApp || !firebase.auth){
+      authMsg = "Sign-in unavailable. Continue without signing in.";
+      if(view.name === "signin") render();
+      return;
+    }
+    var firebaseConfig = {
+      apiKey: "AIzaSyBmlcnF0q6w8AcHaeRwnOY8RSXrboa1uRo",
+      authDomain: "just-genius-423911-r8.firebaseapp.com",
+      projectId: "just-genius-423911-r8",
+      storageBucket: "just-genius-423911-r8.firebasestorage.app",
+      messagingSenderId: "983849907639",
+      appId: "1:983849907639:web:e5f77c074f8cc461196432",
+      measurementId: "G-HCFT6CPCR6"
+    };
+    if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    firebaseAuth = firebase.auth();
+    try{ if(firebase.storage) firebaseStorage = firebase.storage(); }catch(e){ firebaseStorage = null; }
+    firebaseAuth.getRedirectResult().catch(function(err){
+      authBusy = false;
+      authMsg = authErrorMessage(err);
+      if(view.name === "signin") render();
+    });
+    firebaseAuth.onAuthStateChanged(function(user){
+      currentUser = user || null;
+      authBusy = false;
+      if(currentUser && stop && stop.uploadEnabled && stop.recMode === "real")
+        retryUploads(stop);
+      if(currentUser && view.name === "signin") afterSignIn();
+      else if(view.name === "ready" || view.name === "signin") render();
+    });
+  }catch(e){
+    authMsg = "Sign-in unavailable. Continue without signing in.";
+    if(view.name === "signin") render();
+  }
+}
+function signInGoogle(){
+  if(authBusy) return;
+  if(!firebaseAuth){
+    authMsg = "Sign-in unavailable. Continue without signing in.";
+    render();
+    return;
+  }
+  authBusy = true; authMsg = ""; render();
+  var provider = new firebase.auth.GoogleAuthProvider();
+  firebaseAuth.signInWithPopup(provider).catch(function(err){
+    if(err && err.code === "auth/popup-blocked")
+      return firebaseAuth.signInWithRedirect(provider);
+    authBusy = false;
+    authMsg = authErrorMessage(err);
+    if(view.name === "signin") render();
+  }).catch(function(err){
+    authBusy = false;
+    authMsg = authErrorMessage(err);
+    if(view.name === "signin") render();
+  });
+}
+function submitEmailAuth(){
+  if(authBusy) return;
+  readAuthInputs();
+  var email = authEmail.trim();
+  if(!email || !authPassword){
+    authMsg = "Enter your email and password.";
+    render();
+    return;
+  }
+  if(authMode === "create" && authPassword.length < 6){
+    authMsg = "Password needs at least 6 characters.";
+    render();
+    return;
+  }
+  if(!firebaseAuth){
+    authMsg = "Sign-in unavailable. Continue without signing in.";
+    render();
+    return;
+  }
+  authBusy = true; authMsg = ""; render();
+  var attempt = authMode === "create"
+    ? firebaseAuth.createUserWithEmailAndPassword(email, authPassword)
+    : firebaseAuth.signInWithEmailAndPassword(email, authPassword);
+  attempt.catch(function(err){
+    authBusy = false;
+    authMsg = authErrorMessage(err);
+    if(view.name === "signin") render();
+  });
+}
+
+var profile = {
+  jurisdiction:"Indiana", jurisdictionOther:"", audio:"Car speakers",
+  licenseStatus:"have", licenseLoc:"my wallet", licenseLocOther:"",
+  regStatus:"in", regLoc:"the glove box", regLocOther:"",
+  medicalShare:"never", medicalWhat:"", medicalOther:"",
+  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never",
+  locationPerm:"precise", shareLocation:"no", storage:"local",
+  dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
+  firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
+  officerNote:"", officerNoteTiming:"opening",
+  language:"en", voiceURI:"", voiceName:"", voiceLang:""
+};
+var passengerMode = false;
+function licensePlace(){ return profile.licenseLoc==="other" ? profile.licenseLocOther : profile.licenseLoc; }
+function regPlace(){ return profile.regLoc==="other" ? profile.regLocOther : profile.regLoc; }
+function medicalWording(){ return profile.medicalOther || profile.medicalWhat; }
+function firearmPlace(){ return profile.firearmLoc==="other" ? profile.firearmLocOther : profile.firearmLoc; }
+function readySub(){
+  var parts = [profile.jurisdictionOther || profile.jurisdiction];
+  if(profile.contactName.trim()) parts.push("Alert: " + profile.contactName.trim());
+  parts.push("Local storage only — recordings stay on this device");
+  if(profile.dashcamMode === "on")
+    parts.push("Dashcam " + profile.dashcamLoop + " min" +
+      (profile.recordVideo === "on" ? " + video" : ""));
+  return parts.join(" \u00b7 ");
+}
+
+function openingLine(){
+  if(profile.language === "es") return openingLineEs();
+  var line;
+  if(passengerMode){
+    line = "Officer, I am a passenger, not the driver. " +
+      ((profile.medicalShare === "opening" && medicalWording())
+        ? "I have " + medicalWording() + ", which can affect how I speak and move. " : "") +
+      "I am using a communication aid and will keep my hands visible. " +
+      "I am invoking my right to remain silent, and I do not consent to any search of my person or belongings. " +
+      "Please tell me what you need me to do.";
+  } else if(profile.medicalShare === "opening" && medicalWording()){
+    line = "Officer, I have " + medicalWording() + ", which can affect how I speak and move. " +
+      "I am using a communication aid so I can keep my hands on the wheel. I will provide my license and registration. " +
+      "Beyond identification and required documents, I am invoking my right to remain silent, and I do not consent to any search. " +
+      "Please give me one instruction at a time.";
+  } else {
+    line = "Officer, I am using a communication aid so I can keep my hands on the wheel. " +
+      "I will provide my license and registration. Beyond identification and required documents, " +
+      "I am invoking my right to remain silent, and I do not consent to any search. Please tell me what you need me to do.";
+  }
+  if(profile.officerNote && profile.officerNoteTiming === "opening"){
+    var note = profile.officerNote.trim();
+    if(note && !/[.!?]$/.test(note)) note += ".";
+    line += " " + note;
+  }
+  return line;
+}
+
+/* ---------- language, voices, speech ----------
+   Spanish lines are bundled draft translations, flagged for attorney
+   review. Legal lines are never machine-translated on the fly; any line
+   without a bundled Spanish version falls back to English. */
+var STR = {
+  setup:{en:"Setup", es:"Configuración"}, signin:{en:"Sign in", es:"Iniciar sesión"},
+  ready:{en:"Ready", es:"Listo"}, next:{en:"Next", es:"Siguiente"}, back:{en:"Back", es:"Atrás"},
+  skipSetup:{en:"Skip setup", es:"Omitir configuración"},
+  hearIt:{en:"▶ Hear it", es:"▶ Escucharlo"},
+  passenger:{en:"I’m a passenger", es:"Soy pasajero"},
+  signOut:{en:"Sign out", es:"Cerrar sesión"},
+  signedIn:{en:"Signed in: ", es:"Sesión iniciada: "},
+  notSignedIn:{en:"Not signed in", es:"Sin sesión iniciada"},
+  startVoice:{en:"Start by voice", es:"Iniciar por voz"},
+  startBluetooth:{en:"Start by Bluetooth button", es:"Iniciar con botón Bluetooth"},
+  startLock:{en:"Start from lock screen", es:"Iniciar desde la pantalla de bloqueo"},
+  byVoice:{en:"By voice", es:"Por voz"}, byLock:{en:"Lock screen", es:"Bloqueo"},
+  editSetup:{en:"Edit setup", es:"Editar configuración"},
+  startStop:{en:"Start stop", es:"Iniciar detención"},
+  mapSpeed:{en:"Map & speed", es:"Mapa y velocidad"},
+  liveStop:{en:"Live stop", es:"Detención en vivo"},
+  appSays:{en:"App says", es:"La aplicación dice"},
+  youDo:{en:"You do:", es:"Usted hace:"},
+  speechOn:{en:"Speech on", es:"Voz activada"}, speechOff:{en:"Speech off", es:"Voz desactivada"},
+  largeText:{en:"Large text", es:"Texto grande"}, repeat:{en:"↻ Repeat", es:"↻ Repetir"},
+  officerSaid:{en:"Officer said…", es:"El oficial dijo…"},
+  tellOfficer:{en:"Tell the officer…", es:"Decirle al oficial…"},
+  breakingDown:{en:"Conversation breaking down", es:"La conversación está fallando"},
+  endStop:{en:"End stop", es:"Terminar detención"},
+  alertContact:{en:"Alert contact", es:"Alertar al contacto"},
+  backToStop:{en:"Back to stop", es:"Volver a la detención"},
+  distance:{en:"Distance", es:"Distancia"}, time:{en:"Time", es:"Tiempo"},
+  startTracking:{en:"Start tracking", es:"Iniciar seguimiento"},
+  stopTracking:{en:"Stop tracking", es:"Detener seguimiento"},
+  clearRoute:{en:"Clear route", es:"Borrar ruta"},
+  futureOptions:{en:"Future options", es:"Opciones futuras"},
+  route:{en:"Route", es:"Ruta"}, viewRoute:{en:"View route map", es:"Ver mapa de la ruta"},
+  backToLog:{en:"Back to log", es:"Volver al registro"},
+  log:{en:"Log", es:"Registro"}, share:{en:"Share", es:"Compartir"},
+  readyAgain:{en:"Ready again", es:"Listo otra vez"},
+  whatSaid:{en:"What was said", es:"Lo que se dijo"},
+  writeOwn:{en:"Write my own", es:"Escribir lo mío"},
+  savedNote:{en:"My saved note", es:"Mi nota guardada"}
+};
+function tr(key){
+  var s = STR[key];
+  if(!s) return key;
+  return (profile.language === "es" && s.es) ? s.es : s.en;
+}
+var GROUP_ES = {"Opening":"Inicio","Questions":"Preguntas","Orders":"Órdenes",
+  "Search":"Registro","OWI testing":"Pruebas de alcohol","Close":"Cierre",
+  "Breakdown":"Problemas de comunicación"};
+function groupLabel(g){ return profile.language === "es" && GROUP_ES[g] ? GROUP_ES[g] : g; }
+var STEP_ES = {
+  state:"¿Dónde conduce?", language:"Language / Idioma", voice:"Elige una voz",
+  audio:"¿Dónde debe sonar la voz?", license:"¿Su licencia?",
+  licenseLoc:"¿Dónde está su licencia?", reg:"¿Registro y seguro?",
+  regLoc:"¿Dónde está el registro?",
+  medical:"¿Algo médico que el oficial deba saber?", medicalWhat:"¿Qué debe decir?",
+  comm:"¿Cómo debe hablar la aplicación?", contact:"¿Contacto de emergencia?",
+  alert:"¿Cuándo alertarlo?", location:"¿Usar su ubicación durante una detención?",
+  share:"¿Compartir ubicación en vivo con su contacto?",
+  storage:"¿Dónde guardar la grabación?", dashcam:"¿Dashcam mientras conduce?",
+  dashcamLoop:"¿Cuánto tiempo guardar?", video:"¿Grabar video también?",
+  firearm:"¿Mencionar un arma de fuego en su auto?",
+  firearmLoc:"¿Decir dónde está?",
+  note:"¿Algo más que el oficial deba saber?", noteWhen:"¿Cuándo debe decirlo la aplicación?",
+  opening:"Su frase inicial"
+};
+function stepTitle(s){
+  return profile.language === "es" && STEP_ES[s.id] ? STEP_ES[s.id] : s.title;
+}
+
+function openingLineEs(){
+  var line;
+  if(passengerMode){
+    line = "Oficial, soy pasajero, no el conductor. " +
+      ((profile.medicalShare === "opening" && medicalWording())
+        ? "Tengo " + medicalWording() + ", lo que puede afectar cómo hablo y me muevo. " : "") +
+      "Estoy usando una ayuda de comunicación y mantendré las manos visibles. " +
+      "Invoco mi derecho a guardar silencio y no doy mi consentimiento para que registren mi persona ni mis pertenencias. " +
+      "Por favor, dígame qué necesita que haga.";
+  } else if(profile.medicalShare === "opening" && medicalWording()){
+    line = "Oficial, tengo " + medicalWording() + ", lo que puede afectar cómo hablo y me muevo. " +
+      "Estoy usando una ayuda de comunicación para poder mantener las manos en el volante. " +
+      "Le entregaré mi licencia y el registro. Más allá de la identificación y los documentos requeridos, " +
+      "invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro. " +
+      "Por favor, déme una instrucción a la vez.";
+  } else {
+    line = "Oficial, estoy usando una ayuda de comunicación para poder mantener las manos en el volante. " +
+      "Le entregaré mi licencia y el registro. Más allá de la identificación y los documentos requeridos, " +
+      "invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro. " +
+      "Por favor, dígame qué necesita que haga.";
+  }
+  if(profile.officerNote && profile.officerNoteTiming === "opening"){
+    var note = profile.officerNote.trim();
+    if(note && !/[.!?]$/.test(note)) note += ".";
+    line += " " + note;
+  }
+  return line;
+}
+
+/* Bundled draft Spanish for the main matrix lines, by trigger id. */
+var ES_LINES = {
+  A3:"Aquí está la información de mi seguro.",
+  A4:"Mi nombre es [de su perfil]. Mi fecha de nacimiento es [de su perfil]. Mi dirección es [de su perfil].",
+  A5:"No lo sé, oficial. Por favor, dígamelo.",
+  A6:"Tengo dificultad para hablar bajo presión, oficial. Este dispositivo habla por mí. Cumpliré sus instrucciones.",
+  B1:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.",
+  B2:"Entiendo, oficial. Sigo invocando mi derecho a guardar silencio. Cumpliré sus instrucciones.",
+  B3:"Invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro.",
+  B4:"Oficial, ¿soy libre de irme o estoy detenido?",
+  B5:"Entiendo, oficial. Invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro.",
+  C1:"Estoy saliendo como se me indicó. No doy mi consentimiento para ningún registro.",
+  C2:"Estoy cumpliendo.",
+  C3:"No doy mi consentimiento para ningún registro, pero no me resistiré.",
+  C5:"Esperaré como se me indicó. ¿Estoy detenido?",
+  D1:"No doy mi consentimiento para que registren mi vehículo, mi persona ni mis pertenencias.",
+  D2:"No doy mi consentimiento para ningún registro. Quiero consultar a un abogado antes de decidir sobre cualquier registro.",
+  D3:"No doy mi consentimiento para que registren mi teléfono y no lo desbloquearé.",
+  D4:"No doy mi consentimiento, pero no me resistiré. Por favor, tome nota de mi objeción.",
+  D5:"No doy mi consentimiento para ningún registro. ¿Soy libre de irme o estoy detenido?",
+  D6:"Estoy grabando esta detención por seguridad. Cumpliré sus instrucciones.",
+  E1:"Invoco mi derecho a guardar silencio.",
+  E2:"Rechazo los ejercicios en la carretera. Cumpliré sus demás instrucciones.",
+  E3:"Rechazo la prueba de aliento en la carretera. Cumpliré sus demás instrucciones.",
+  F1:"Estoy firmando para confirmar que recibí el documento.",
+  F2:"Oficial, ¿soy libre de irme?",
+  F3:"Invoco mi derecho a guardar silencio. Quiero un abogado. No me resistiré.",
+  F4:"Invoco mi derecho a guardar silencio. Quiero un abogado.",
+  F5:"No doy mi consentimiento para ningún registro. Entiendo que puede hacer un inventario del vehículo y no me resistiré.",
+  G1:"Oficial, quiero cumplir. Escuché más de una instrucción. Por favor, déme una instrucción a la vez.",
+  G2:"Cumpliré. Por favor, hable despacio. Una instrucción a la vez me ayuda a cumplir de forma segura.",
+  G3:"Este dispositivo habla por mí. Las mismas palabras están en la pantalla. Cumpliré sus instrucciones.",
+  G4:"Estoy entregando mi identificación y los documentos requeridos. Estoy rechazando preguntas más allá de la identificación.",
+  G5:"Necesito un intérprete o comunicación escrita para entender y cumplir. Por favor, dígame cómo prefiere comunicarse.",
+  G6:"Oficial, ¿podría un supervisor ayudarnos a comunicarnos? Esperaré aquí y cumpliré mientras esperamos.",
+  G7:"Entiendo, oficial. No me resistiré. Estoy entregando mi identificación y cumpliré sus instrucciones físicas."
+};
+var PASSENGER_ID_ES = "Oficial, soy pasajero, no el conductor. No voy a proporcionar identificación. " +
+  "Mantendré las manos visibles y cumpliré sus instrucciones.";
+var PASSENGER_ES = {
+  A2:PASSENGER_ID_ES, A4:PASSENGER_ID_ES,
+  A3:"Oficial, soy pasajero, no el conductor. No tengo la información del seguro del vehículo.",
+  D1:"No doy mi consentimiento para que registren mi persona ni mis pertenencias.",
+  E4:"Oficial, soy pasajero, no el conductor. Rechazo las pruebas en la carretera. Cumpliré sus demás instrucciones.",
+  G4:"Soy pasajero, no el conductor. Estoy rechazando preguntas e identificación. Cumpliré sus instrucciones físicas.",
+  G7:"Entiendo, oficial. No me resistiré. Soy pasajero y cumpliré sus instrucciones físicas."
+};
+var PLACE_ES = {"my wallet":"mi billetera","the center console":"la consola central",
+  "the glove box":"la guantera","my purse":"mi bolso","the sun visor":"la visera"};
+function placeEs(place){ return PLACE_ES[place] || place; }
+function spanishLineFor(t){
+  if(t.id === "A1") return openingLineEs();
+  if(passengerMode && PASSENGER_ES[t.id]) return PASSENGER_ES[t.id];
+  if(t.id === "A2"){
+    var parts = [];
+    if(profile.licenseStatus === "have")
+      parts.push(licensePlace() ? "Mi licencia está en " + placeEs(licensePlace()) + "." : "Tengo mi licencia conmigo.");
+    else parts.push("Oficial, no tengo mi licencia de conducir conmigo. Puedo dar mi nombre, fecha de nacimiento y dirección.");
+    if(profile.regStatus === "in")
+      parts.push(regPlace() ? "El registro está en " + placeEs(regPlace()) + "." : "Tengo el registro conmigo.");
+    else if(profile.regStatus === "borrowed")
+      parts.push("Este no es mi vehículo y no tengo su registro conmigo.");
+    else parts.push("No tengo el registro conmigo.");
+    if(profile.licenseStatus === "have" || profile.regStatus === "in") parts.push("Voy a buscarlos ahora.");
+    else parts.push("Mantendré las manos en el volante. Por favor, dígame qué necesita.");
+    return parts.join(" ");
+  }
+  if(t.id === "C4"){
+    if(profile.firearm === "opening"){
+      var where = {"the center console":" en la consola central",
+        "the glove box":" en la guantera",
+        "a holster on my hip":" en una funda en mi cadera"}[profile.firearmLoc];
+      if(!where && firearmPlace()) where = " en " + firearmPlace();
+      return "Oficial, tengo un arma de fuego" + (where || "") +
+        ". No voy a tocarla. Por favor, dígame qué hacer.";
+    }
+    return null;
+  }
+  if(t.id === "E4") return "Esta es la prueba certificada. Rechazarla suspende su licencia por un año, " +
+    "o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea " +
+    "un sí claro puede contar como rechazo. Usted debe responder personalmente.";
+  if(t.id === "F6"){
+    var c = profile.contactName ? (" Mi contacto de emergencia es " + profile.contactName +
+      (profile.contactPhone ? ", " + profile.contactPhone : "") + ".") : "";
+    return "Oficial, esto es una emergencia médica. Por favor, llame a una ambulancia." + c;
+  }
+  return ES_LINES[t.id] || null;
+}
+
+/* voices: every voice the device offers, via speechSynthesis.getVoices() */
+var voicePage = 0, lastVoiceList = [];
+function allVoices(){
+  var list = [];
+  try{
+    if("speechSynthesis" in window) list = window.speechSynthesis.getVoices() || [];
+  }catch(e){ list = []; }
+  list = list.slice().sort(function(a, b){
+    var la = (a.lang || "").toLowerCase(), lb = (b.lang || "").toLowerCase();
+    if(la !== lb) return la < lb ? -1 : 1;
+    return String(a.name).localeCompare(String(b.name));
+  });
+  lastVoiceList = list;
+  return list;
+}
+function isPersonalVoice(v){ return /personal voice/i.test(v && v.name ? v.name : ""); }
+function bestVoiceFor(lang){
+  var list = allVoices(), best = null, bestScore = -1;
+  list.forEach(function(v){
+    var vl = (v.lang || "").toLowerCase();
+    if(vl.indexOf(lang) !== 0) return;
+    var score = 0;
+    if(v.default) score += 4;
+    if(v.localService) score += 2;
+    if(isPersonalVoice(v)) score += 8;
+    if(score > bestScore){ bestScore = score; best = v; }
+  });
+  return best;
+}
+function chosenVoice(){
+  if(profile.voiceURI || profile.voiceName){
+    var list = allVoices();
+    for(var i=0;i<list.length;i++){
+      if((profile.voiceURI && list[i].voiceURI === profile.voiceURI) ||
+         (list[i].name === profile.voiceName && list[i].lang === profile.voiceLang))
+        return list[i];
+    }
+  }
+  return bestVoiceFor(profile.language);
+}
+function setLanguage(lang){
+  profile.language = lang;
+  /* Pick a matching voice automatically: a hand-picked voice in the old
+     language is cleared so the matching voice for the new language is used. */
+  if((profile.voiceURI || profile.voiceName) &&
+     (profile.voiceLang || "").toLowerCase().indexOf(lang) !== 0){
+    profile.voiceURI = ""; profile.voiceName = ""; profile.voiceLang = "";
+  }
+  voicePage = 0;
+}
+function langDisplay(lang){
+  try{
+    if(window.Intl && Intl.DisplayNames){
+      var name = new Intl.DisplayNames([profile.language === "es" ? "es" : "en"],
+        {type:"language"}).of(lang);
+      if(name) return name;
+    }
+  }catch(e){}
+  return lang;
+}
+var VOICES_PER_PAGE = 4;
+function voicePickerHtml(){
+  var list = allVoices();
+  var chosen = chosenVoice();
+  var auto = !(profile.voiceURI || profile.voiceName);
+  var items = [{auto:true}].concat(list.map(function(v, i){ return {voice:v, index:i}; }));
+  var pages = Math.max(1, Math.ceil(items.length / VOICES_PER_PAGE));
+  if(voicePage >= pages) voicePage = pages - 1;
+  if(voicePage < 0) voicePage = 0;
+  var start = voicePage * VOICES_PER_PAGE;
+  var slice = items.slice(start, start + VOICES_PER_PAGE);
+  var html = '<div class="voice-head"><span class="chosen">Chosen: ' +
+    esc(chosen ? chosen.name + " (" + chosen.lang + ")" + (auto ? " · automatic" : "") : "automatic") +
+    '</span><span class="page">' + (list.length ? list.length + " voices" : "") + '</span></div>';
+  if(!list.length){
+    html += '<p class="note">No voices found yet. They can take a moment to load.</p>' +
+      '<div class="pager"><button type="button" data-act="voice-refresh">Refresh voices</button></div>';
+  } else {
+    var lastLang = null;
+    slice.forEach(function(item){
+      if(item.auto){
+        html += '<div class="voice-group">Automatic</div>' +
+          '<div class="voice-row"><button type="button" class="voice-pick" data-act="voice-auto" ' +
+          'aria-pressed="'+auto+'"><span class="vname">Match my language</span><br>' +
+          '<span class="vmeta">Picks a ' + (profile.language === "es" ? "Spanish" : "English") +
+          ' voice for you</span></button>' +
+          '<button type="button" class="voice-test" data-act="voice-test-auto">Test</button></div>';
+        lastLang = null;
+        return;
+      }
+      var v = item.voice;
+      if(v.lang !== lastLang){
+        html += '<div class="voice-group">' + esc(langDisplay(v.lang)) + " · " + esc(v.lang) + '</div>';
+        lastLang = v.lang;
+      }
+      var picked = !auto && chosen && v.voiceURI === chosen.voiceURI && v.name === chosen.name;
+      var meta = [v.lang, v.localService ? "On device" : "Network"];
+      if(v.quality) meta.push(String(v.quality));
+      if(v.default) meta.push("Default");
+      html += '<div class="voice-row"><button type="button" class="voice-pick" data-act="voice-pick" ' +
+        'data-idx="'+item.index+'" aria-pressed="'+!!picked+'">' +
+        '<span class="vname">' + esc(v.name) +
+        (isPersonalVoice(v) ? '<span class="badge">Personal Voice</span>' : "") + '</span><br>' +
+        '<span class="vmeta">' + esc(meta.join(" · ")) + '</span></button>' +
+        '<button type="button" class="voice-test" data-act="voice-test" data-idx="'+item.index+'">Test</button></div>';
+    });
+    html += '<div class="pager">' +
+      '<button type="button" data-act="voice-prev"'+(voicePage===0?" disabled":"")+'>‹ Previous voices</button>' +
+      '<button type="button" data-act="voice-next"'+(voicePage>=pages-1?" disabled":"")+'>More voices ›</button></div>' +
+      '<p class="note" style="text-align:center">Page ' + (voicePage+1) + " of " + pages + '</p>';
+  }
+  html += '<p class="note">On iPhone, your Personal Voice appears here if you created one in ' +
+    'Settings &gt; Accessibility &gt; Personal Voice. Live Speech is an iPhone system feature — ' +
+    'type in any app and it speaks with your voice. On Android, this list shows the Google TTS ' +
+    'voices installed on the device.</p>';
+  return html;
+}
+
+/* speech */
+var speechOn = true, speechRate = 0.96, silentMode = false, lastLine = "";
+function speakWith(text, voice){
+  if(!("speechSynthesis" in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = speechRate;
+    if(voice){ u.voice = voice; u.lang = voice.lang; }
+    else u.lang = profile.language === "es" ? "es-ES" : "en-US";
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function speak(text, force){
+  lastLine = text;
+  if(!force && (profile.commStyle !== "speak")) return;
+  if(!speechOn || silentMode) return;
+  speakWith(text, chosenVoice());
+}
+function testVoice(voice){
+  var lang = voice && voice.lang ? voice.lang.toLowerCase() : profile.language;
+  speakWith(lang.indexOf("es") === 0
+    ? "Oficial, estoy usando una ayuda de comunicación."
+    : "Officer, I am using a communication aid.", voice);
+}
+function stopSpeech(){ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+
+var TRIGGERS = [
+ {
+  "id": "A1",
+  "group": "Opening",
+  "officer": "First contact at window",
+  "says": null,
+  "does": "Hands on wheel, window down, interior light on at night."
+ },
+ {
+  "id": "A2",
+  "group": "Opening",
+  "officer": "“License and registration.”",
+  "says": null,
+  "does": "Announce, then reach slowly; hand documents over."
+ },
+ {
+  "id": "A3",
+  "group": "Opening",
+  "officer": "“Proof of insurance.”",
+  "says": "Here is my insurance information.",
+  "does": "Show card or app screen; do not hand over an unlocked phone."
+ },
+ {
+  "id": "A4",
+  "group": "Opening",
+  "officer": "“What is your name / date of birth / address?”",
+  "says": "My name is [from your profile]. My date of birth is [from your profile]. My address is [from your profile].",
+  "does": "Stay seated, hands visible."
+ },
+ {
+  "id": "A5",
+  "group": "Opening",
+  "officer": "“Do you know why I stopped you?”",
+  "says": "I do not know, Officer. Please tell me.",
+  "does": "Nothing. Do not speculate — guessing supplies an admission."
+ },
+ {
+  "id": "A6",
+  "group": "Opening",
+  "officer": "“Turn that off and talk to me.”",
+  "says": "I have difficulty speaking under stress, Officer. This device speaks for me. I will comply with your instructions.",
+  "does": "Plays once. If ordered again, comply physically; identification only. App keeps recording."
+ },
+ {
+  "id": "B1",
+  "group": "Questions",
+  "officer": "“Where are you coming from / going?”",
+  "says": "I am invoking my right to remain silent on questions beyond identification and required documents.",
+  "does": "Hands visible. No nodding, no head-shaking answers — gesture answers count as answers."
+ },
+ {
+  "id": "B2",
+  "group": "Questions",
+  "officer": "Repeat / pressured questioning",
+  "says": "I understand, Officer. I am still invoking my right to remain silent. I will comply with your instructions.",
+  "does": "Same. Do not fill silence. Repeats are capped, then the app goes silent except compliance rows."
+ },
+ {
+  "id": "B3",
+  "group": "Questions",
+  "officer": "“Anything illegal in the car?”",
+  "says": "I am invoking my right to remain silent, and I do not consent to any search.",
+  "does": "Hands visible; do not reach toward anything mentioned."
+ },
+ {
+  "id": "B4",
+  "group": "Questions",
+  "officer": "Small talk extending the stop",
+  "says": "Officer, am I free to leave, or am I being detained?",
+  "does": "Wait for the answer. If detained, stay. Ask once; do not drive off on ambiguity."
+ },
+ {
+  "id": "B5",
+  "group": "Questions",
+  "officer": "“If you have nothing to hide, just answer.”",
+  "says": "I understand, Officer. I am invoking my right to remain silent, and I do not consent to any search.",
+  "does": "Nothing."
+ },
+ {
+  "id": "C1",
+  "group": "Orders",
+  "officer": "“Step out of the vehicle.”",
+  "says": "I am stepping out as instructed. I do not consent to any search.",
+  "does": "Exit slowly, hands visible, leave door as directed."
+ },
+ {
+  "id": "C2",
+  "group": "Orders",
+  "officer": "“Hands where I can see them.”",
+  "says": "I am complying.",
+  "does": "Obey immediately, even mid-sentence. App speech never delays a hands order."
+ },
+ {
+  "id": "C3",
+  "group": "Orders",
+  "officer": "Pat-down / frisk",
+  "says": "I do not consent to any search, but I will not resist.",
+  "does": "Stand still; do not pull away."
+ },
+ {
+  "id": "C4",
+  "group": "Orders",
+  "officer": "Firearm in vehicle",
+  "says": null,
+  "does": "Hands on wheel; never touch the firearm."
+ },
+ {
+  "id": "C5",
+  "group": "Orders",
+  "officer": "“Wait here / in my patrol car.”",
+  "says": "I will wait as instructed. Am I being detained?",
+  "does": "Wait where directed."
+ },
+ {
+  "id": "D1",
+  "group": "Search",
+  "officer": "“Do you mind if I search your car?”",
+  "says": "I do not consent to any search of my vehicle, my person, or my belongings.",
+  "does": "Hands visible; do not open doors or compartments."
+ },
+ {
+  "id": "D2",
+  "group": "Search",
+  "officer": "Consent request while detained",
+  "says": "I do not consent to any search. I want to consult an attorney before deciding about any search.",
+  "does": "Nothing; do not sign a consent form."
+ },
+ {
+  "id": "D3",
+  "group": "Search",
+  "officer": "“Give me your phone / unlock it.”",
+  "says": "I do not consent to a search of my phone, and I will not unlock it.",
+  "does": "Leave phone mounted; hands on wheel. Comply physically if it is taken — do not resist, do not unlock, no passcode."
+ },
+ {
+  "id": "D4",
+  "group": "Search",
+  "officer": "“I'm going to search anyway.”",
+  "says": "I do not consent, but I will not resist. Please note my objection.",
+  "does": "Step where directed; observe; do not touch anything."
+ },
+ {
+  "id": "D5",
+  "group": "Search",
+  "officer": "K-9 unit called / dog sniff",
+  "says": "I do not consent to any search. Am I free to leave, or am I being detained?",
+  "does": "Wait as directed."
+ },
+ {
+  "id": "D6",
+  "group": "Search",
+  "officer": "“Stop recording.”",
+  "says": "I am recording this stop for safety. I will comply with your instructions.",
+  "does": "Do not reach for the phone; let it record mounted."
+ },
+ {
+  "id": "E1",
+  "group": "OWI testing",
+  "officer": "“Have you been drinking?”",
+  "says": "I am invoking my right to remain silent.",
+  "does": "Hands visible. Any quantity admitted becomes the probable-cause spine."
+ },
+ {
+  "id": "E2",
+  "group": "OWI testing",
+  "officer": "Field sobriety exercises",
+  "says": "I decline roadside exercises. I will comply with your other instructions.",
+  "does": "Stand where directed; do not attempt partial exercises."
+ },
+ {
+  "id": "E3",
+  "group": "OWI testing",
+  "officer": "Roadside portable breath test",
+  "says": "I decline the roadside breath test. I will comply with your other instructions.",
+  "does": "Nothing."
+ },
+ {
+  "id": "E4",
+  "group": "OWI testing",
+  "officer": "Certified chemical test offered",
+  "says": null,
+  "does": "You personally answer yes or no, clearly. The app never answers this one."
+ },
+ {
+  "id": "F1",
+  "group": "Close",
+  "officer": "“Sign here.” (ticket)",
+  "says": "I am signing to acknowledge receipt.",
+  "does": "Sign; take the copy; photograph it after the stop."
+ },
+ {
+  "id": "F2",
+  "group": "Close",
+  "officer": "Documents returned",
+  "says": "Officer, am I free to leave?",
+  "does": "Leave only on a clear yes."
+ },
+ {
+  "id": "F3",
+  "group": "Close",
+  "officer": "“You are under arrest.”",
+  "says": "I am invoking my right to remain silent. I want an attorney. I will not resist.",
+  "does": "Comply with handcuffing and transport."
+ },
+ {
+  "id": "F4",
+  "group": "Close",
+  "officer": "Post-arrest questioning",
+  "says": "I am invoking my right to remain silent. I want an attorney.",
+  "does": "No conversation, including “off the record” talk. Booking identification is separate."
+ },
+ {
+  "id": "F5",
+  "group": "Close",
+  "officer": "Vehicle to be towed / inventory",
+  "says": "I do not consent to any search. I understand you may inventory the vehicle, and I will not resist.",
+  "does": "Take phone, wallet, medication if permitted."
+ },
+ {
+  "id": "F6",
+  "group": "Close",
+  "officer": "Medical emergency",
+  "says": null,
+  "does": "Follow officer and medic instructions. Safety overrides script."
+ },
+ {
+  "id": "G1",
+  "group": "Breakdown",
+  "officer": "Conflicting or stacked orders",
+  "says": "Officer, I want to comply. I heard more than one instruction. Please give me one instruction at a time.",
+  "does": "Hands visible, wait, then repeat back and obey the single instruction given."
+ },
+ {
+  "id": "G2",
+  "group": "Breakdown",
+  "officer": "Officer shouting / talking over app",
+  "says": "I will comply. Please speak slowly. One instruction at a time helps me comply safely.",
+  "does": "Do not match volume. App volume stays capped; text mode offered on screen."
+ },
+ {
+  "id": "G3",
+  "group": "Breakdown",
+  "officer": "Officer rejects the device",
+  "says": "This device speaks for me. The same words are on the screen. I will comply with your instructions.",
+  "does": "If ordered again, comply physically; identification only. Recording continues."
+ },
+ {
+  "id": "G4",
+  "group": "Breakdown",
+  "officer": "Invocation misheard as refusal",
+  "says": "I am providing my identification and required documents. I am declining questions beyond identification.",
+  "does": "Produce license / registration (A2, A4)."
+ },
+ {
+  "id": "G5",
+  "group": "Breakdown",
+  "officer": "Language / hearing / speech barrier",
+  "says": "I need an interpreter / written communication to understand and comply. Please tell me how you would like to communicate.",
+  "does": "Point to visor / wallet card."
+ },
+ {
+  "id": "G6",
+  "group": "Breakdown",
+  "officer": "Communication still failing",
+  "says": "Officer, would a supervisor be able to help us communicate? I will wait here and comply while we wait.",
+  "does": "Ask once. If refused or ignored: silence plus compliance. No right to a supervisor on scene — it's a request, logged either way."
+ },
+ {
+  "id": "G7",
+  "group": "Breakdown",
+  "officer": "Threat of arrest for silence / recording",
+  "says": "I understand, Officer. I will not resist. I am providing identification and will comply with your physical instructions.",
+  "does": "No statute is quoted back. Objection is already on the record."
+ }
+];
+
+var PASSENGER_ID = "Officer, I am a passenger, not the driver. I am not providing identification. " +
+  "I will keep my hands visible and comply with your instructions.";
+var PASSENGER = {
+  A2:{line:PASSENGER_ID, does:"Hands visible. Stay seated unless told to get out."},
+  A3:{line:"Officer, I am a passenger, not the driver. I do not have the vehicle’s insurance information.",
+      does:"Hands visible."},
+  A4:{line:PASSENGER_ID, does:"Hands visible. Stay seated unless told to get out."},
+  D1:{line:"I do not consent to any search of my person or my belongings.",
+      does:"Hands visible; do not open doors or compartments."},
+  E4:{line:"Officer, I am a passenger, not the driver. I decline roadside testing. I will comply with your other instructions.",
+      does:"Stay where directed; hands visible."},
+  G4:{line:"I am a passenger, not the driver. I am declining questions and identification. I will comply with your physical instructions.",
+      does:"Hands visible."},
+  G7:{line:"I understand, Officer. I will not resist. I am a passenger, and I will comply with your physical instructions.",
+      does:"No statute is quoted back. Objection is already on the record."}
+};
+function doesFor(t){
+  if(passengerMode && PASSENGER[t.id]) return PASSENGER[t.id].does;
+  return t.does;
+}
+function lineFor(t){
+  if(profile.language === "es"){
+    var es = spanishLineFor(t);
+    if(es) return es;
+    /* No bundled Spanish for this line: fall back to English. */
+  }
+  if(t.id === "A1") return openingLine();
+  if(passengerMode && PASSENGER[t.id]) return PASSENGER[t.id].line;
+  if(t.id === "A2"){
+    var parts = [];
+    if(profile.licenseStatus === "have") parts.push(licensePlace() ? "My license is in " + licensePlace() + "." : "I have my license with me.");
+    else parts.push("Officer, I do not have my driver's license on me. I can provide my name, date of birth, and address.");
+    if(profile.regStatus === "in") parts.push(regPlace() ? "My registration is in " + regPlace() + "." : "I have my registration with me.");
+    else if(profile.regStatus === "borrowed") parts.push("This is not my vehicle, and I do not have its registration with me.");
+    else parts.push("I do not have the registration with me.");
+    if(profile.licenseStatus === "have" || profile.regStatus === "in") parts.push("I am reaching for them now.");
+    else parts.push("I will keep my hands on the wheel. Please tell me what you need.");
+    return parts.join(" ");
+  }
+  if(t.id === "C4"){
+    if(profile.firearm === "opening"){
+      return "Officer, I have a firearm" + (firearmPlace() ? " at " + firearmPlace() : "") +
+        ". I will not reach for it. Please tell me what to do.";
+    }
+    return null;
+  }
+  if(t.id === "E4") return "This is the certified test. Refusing suspends your license for one year, " +
+    "or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.";
+  if(t.id === "F6"){
+    var c = profile.contactName ? (" My emergency contact is " + profile.contactName +
+      (profile.contactPhone ? ", " + profile.contactPhone : "") + ".") : "";
+    return "Officer, this is a medical emergency. Please call an ambulance." + c;
+  }
+  return t.says;
+}
+
+var CUSTOM = [
+  {key:"no-license", label:"I don’t have my license on me",
+   line:"Officer, I do not have my driver's license on me. I can provide my name, date of birth, and address. I will keep my hands on the wheel — please tell me what you need.",
+   lineEs:"Oficial, no tengo mi licencia de conducir conmigo. Puedo dar mi nombre, fecha de nacimiento y dirección. Mantendré las manos en el volante; por favor, dígame qué necesita.",
+   does:"Hands on the wheel. Give your name, date of birth, and address when asked."},
+  {key:"no-registration", label:"I don’t have the registration",
+   line:"Officer, I do not have the registration with me. I will keep my hands on the wheel — please tell me what you need.",
+   lineEs:"Oficial, no tengo el registro conmigo. Mantendré las manos en el volante; por favor, dígame qué necesita.",
+   does:"Hands on the wheel."},
+  {key:"no-insurance", label:"I don’t have insurance proof",
+   line:"Officer, I do not have proof of insurance with me. I will keep my hands on the wheel — please tell me what you need.",
+   lineEs:"Oficial, no tengo prueba de seguro conmigo. Mantendré las manos en el volante; por favor, dígame qué necesita.",
+   does:"Hands on the wheel. Do not hand over an unlocked phone."},
+  {key:"borrowed", label:"This isn’t my vehicle",
+   line:"Officer, this is not my vehicle. I do not have its registration with me. I will keep my hands on the wheel — please tell me what you need.",
+   lineEs:"Oficial, este no es mi vehículo. No tengo su registro conmigo. Mantendré las manos en el volante; por favor, dígame qué necesita.",
+   does:"Hands on the wheel."}
+];
+var PASSENGER_CUSTOM = [
+  {key:"passenger-id", label:"I’m a passenger, not the driver", line:PASSENGER_ID,
+   lineEs:PASSENGER_ID_ES,
+   does:"Hands visible. Stay seated unless told to get out."},
+  {key:"passenger-search", label:"I don’t consent to a search",
+   line:"I do not consent to any search of my person or my belongings.", lineEs:"No doy mi consentimiento para que registren mi persona ni mis pertenencias.",
+   does:"Hands visible."},
+  {key:"passenger-leave", label:"Am I free to leave?",
+   line:"Officer, am I free to leave, or am I being detained?",
+   lineEs:"Oficial, ¿soy libre de irme o estoy detenido?",
+   does:"Wait for the answer. Do not walk away on ambiguity."},
+  {key:"passenger-medical", label:"I need medical help",
+   line:"Officer, this is a medical emergency. Please call an ambulance.",
+   lineEs:"Oficial, esto es una emergencia médica. Por favor, llame a una ambulancia.",
+   does:"Follow officer and medic instructions."}
+];
+var LADDER = [
+  {title:"Slow down", g:"G2"},
+  {title:"One instruction at a time", g:"G1"},
+  {title:"Switch to large text", g:"G3"},
+  {title:"Identification only", g:"G4"},
+  {title:"Ask for a supervisor", g:"G6"},
+  {title:"Go silent and comply", g:null}
+];
+var GROUPS = ["Opening","Questions","Orders","Search","OWI testing","Close","Breakdown"];
+
+/* ---------- state ---------- */
+var view = {name:"signin"};
+var stop = null, ladderStep = 0, breakdownLine = "";
+var response = {line:"", does:""};
+var logMsg = "", saidIndex = 0;
+
+function fmtElapsed(s){ var m = Math.floor(s/60), r = s%60;
+  return (m<10?"0":"")+m+":"+(r<10?"0":"")+r; }
+function fmtClock(d){ return d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
+function elapsed(){ return stop ? (stop.tick || 0) : 0; }
+
+/* ---------- setup steps: one question per screen ---------- */
+function opts(field, list, two){
+  return '<div class="opts'+(two?" two":"")+'">' + list.map(function(o){
+    return '<button type="button" class="opt" data-act="opt" data-field="'+field+
+      '" data-value="'+esc(o[0])+'" aria-pressed="'+(profile[field]===o[0])+'">'+esc(o[1])+'</button>';
+  }).join("") + '</div>';
+}
+function textField(key, label, placeholder, type){
+  return '<div class="field"><label for="f-'+key+'">'+label+'</label>'+
+    '<input id="f-'+key+'" data-bind="'+key+'" type="'+(type||"text")+'" autocomplete="off" placeholder="'+
+    esc(placeholder||"")+'" value="'+esc(profile[key])+'"></div>';
+}
+var steps = [
+ {id:"state", title:"Where do you drive?", body:function(){
+    return opts("jurisdiction",[["Indiana","Indiana"],["Another state","Another state"]]) +
+      (profile.jurisdiction==="Another state" ? textField("jurisdictionOther","Which state?","e.g. Ohio") : "");
+  }},
+ {id:"language", title:"Language / Idioma", body:function(){
+    return opts("language",[["en","English"],["es","Español"]]) +
+      '<p class="draft-note">Spanish lines are draft translations. They need attorney review before real use.</p>' +
+      '<p class="note">Las líneas en español son traducciones en borrador. Necesitan revisión de un abogado antes de su uso real. ' +
+      'Any line not yet translated is spoken in English.</p>';
+  }},
+ {id:"voice", title:"Choose a voice", body:function(){ return voicePickerHtml(); }},
+ {id:"audio", title:"Where should the voice play?", body:function(){
+    return opts("audio",[["Car speakers","Car speakers"],["Phone speaker","Phone speaker"]]);
+  }},
+ {id:"license", title:"Your license?", body:function(){
+    return opts("licenseStatus",[["have","I have it with me"],
+      ["no","I don’t have it on me"],["none","I don’t have a license"]]);
+  }},
+ {id:"licenseLoc", title:"Where is your license?", when:function(){ return profile.licenseStatus==="have"; },
+  body:function(){
+    return opts("licenseLoc",[["my wallet","Wallet"],["the center console","Center console"],
+      ["the glove box","Glove box"],["my purse","Purse"],["other","Somewhere else"]]) +
+      (profile.licenseLoc==="other" ? textField("licenseLocOther","Where?","e.g. my jacket pocket") : "");
+  }},
+ {id:"reg", title:"Registration and insurance?", body:function(){
+    return opts("regStatus",[["in","In the vehicle"],["not","Not with me"],["borrowed","Not my vehicle"]]);
+  }},
+ {id:"regLoc", title:"Where is the registration?", when:function(){ return profile.regStatus==="in"; },
+  body:function(){
+    return opts("regLoc",[["the glove box","Glove box"],["the center console","Center console"],
+      ["my wallet","Wallet"],["the sun visor","Sun visor"],["other","Somewhere else"]]) +
+      (profile.regLoc==="other" ? textField("regLocOther","Where?","e.g. a folder under the seat") : "");
+  }},
+ {id:"medical", title:"Anything medical the officer should know?", body:function(){
+    return opts("medicalShare",[["never","Nothing to share"],["opening","Say it in the opening"],
+      ["tap","Only when I tap"],["screen","Show on screen only"]]);
+  }},
+ {id:"medicalWhat", title:"What should it say?", when:function(){ return profile.medicalShare!=="never"; },
+  body:function(){
+    return opts("medicalWhat",[["autism","Autism"],["a speech disability","Speech disability"],
+      ["a tremor","Tremor"],["hearing loss","Hearing loss"],["anxiety","Anxiety"],
+      ["a mobility disability","Mobility disability"]], true) +
+      textField("medicalOther","Or your own words","e.g. a condition that makes my hands shake");
+  }},
+ {id:"comm", title:"How should the app speak?", body:function(){
+    return opts("commStyle",[["speak","Speak for me"],["tap","Only when I tap"],["text","Text on screen only"]]);
+  }},
+ {id:"contact", title:"Emergency contact?", body:function(){
+    return '<p class="sub">Optional. Leave blank for none.</p>' +
+      textField("contactName","Name","") + textField("contactPhone","Mobile","", "tel");
+  }},
+ {id:"alert", when:function(){ return !!profile.contactName.trim(); }, title:"Alert them when?", body:function(){
+    return opts("alertWhen",[["never","Never"],["start","A stop starts"],
+      ["stopped","Recording stops"],["long","Stop lasts over 15 minutes"]]);
+  }},
+ {id:"location", title:"Use your location during a stop?", body:function(){
+    return opts("locationPerm",[["precise","Yes, precise"],["approx","Approximate only"],["off","No"]]);
+  }},
+ {id:"share", when:function(){ return !!profile.contactName.trim(); }, title:"Share live location with your contact?", body:function(){
+    return opts("shareLocation",[["no","No"],["yes","Yes, during a stop"]]);
+  }},
+ {id:"storage", title:"Where is the recording saved?", body:function(){
+    profile.storage = "local";
+    return '<p class="note">Local storage only — recordings stay on this device. ' +
+      'Nothing is uploaded. You can download the recording or share the log from this device.</p>';
+  }},
+ {id:"dashcam", title:"Dashcam while you drive?", body:function(){
+    return opts("dashcamMode",[["off","Off"],["on","On — record a loop"]]) +
+      '<p class="note">' + esc(dashcamStatusText()) + '</p>' +
+      '<p class="note">Only while this app is open. It keeps the last few minutes and ' +
+      'overwrites older parts by itself. The loop stays on this phone — nothing is uploaded. ' +
+      'Turning it on uses more battery.</p>';
+  }},
+ {id:"dashcamLoop", title:"How long should the loop keep?", body:function(){
+    return opts("dashcamLoop",[["2","Last 2 minutes"],["5","Last 5 minutes"],
+      ["10","Last 10 minutes"]]) +
+      '<p class="note">Longer loops use more storage. Video loops are much larger than audio.</p>';
+  }},
+ {id:"video", title:"Record video too?", body:function(){
+    return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) +
+      '<p class="note">Audio only is the default. Video uses the camera, much more battery, ' +
+      'and much more storage than audio.</p>';
+  }},
+ {id:"firearm", title:"Mention a firearm in your car?", body:function(){
+    return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
+      ["opening","Mention it in the opening"]]) +
+      (profile.firearm==="opening"
+        ? '<div class="opts" style="margin-top:10px"><button type="button" class="opt" data-act="confirm-firearm" aria-pressed="'+
+          profile.firearmConfirmed+'">I understand this choice</button></div>' : "");
+  }},
+ {id:"firearmLoc", title:"Say where it is?", when:function(){ return profile.firearm!=="never"; },
+  body:function(){
+    return opts("firearmLoc",[["","Don’t say where"],["the center console","Center console"],
+      ["the glove box","Glove box"],["a holster on my hip","Holster"],["other","Somewhere else"]]) +
+      (profile.firearmLoc==="other" ? textField("firearmLocOther","Where?","e.g. a locked case in the trunk") : "");
+  }},
+ {id:"note", title:"Anything else the officer should know?", body:function(){
+    return '<div class="chips">' +
+      [["No license on me","Officer, I do not have my driver’s license on me. I can provide my name, date of birth, and address."],
+       ["Child in the car","Officer, there is a child in the back seat."],
+       ["Not my vehicle","Officer, this is not my vehicle. It belongs to a family member."],
+       ["Medical appointment","Officer, I am on my way to a medical appointment and may need to leave as soon as possible."]
+      ].map(function(p){
+        return '<button type="button" data-act="preset-note" data-note="'+esc(p[1])+'">'+esc(p[0])+'</button>';
+      }).join("") + '</div>' +
+      '<div class="field"><label for="f-officerNote">Your words (optional)</label>'+
+      '<textarea id="f-officerNote" data-bind="officerNote" maxlength="400" '+
+      'placeholder="Write it the way you want it said.">'+esc(profile.officerNote)+'</textarea></div>';
+  }},
+ {id:"noteWhen", when:function(){ return !!profile.officerNote.trim(); }, title:"When should the app say that?", body:function(){
+    return opts("officerNoteTiming",[["opening","In the opening"],
+      ["tap","Only when I tap"],["never","Never"]]);
+  }},
+ {id:"opening", title:"Your opening line", body:function(){
+    return '<div class="box opening">“'+esc(openingLine())+'”</div>' +
+      '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button></div>';
+  }}
+];
+function visibleSteps(){ return steps.filter(function(s){ return !s.when || s.when(); }); }
+function stepIndex(id){
+  var list = visibleSteps();
+  for(var i=0;i<list.length;i++) if(list[i].id===id) return i;
+  return 0;
+}
+
+/* ---------- render ---------- */
+function setScreen(where, pct, mainHtml, footerHtml){
+  if(leafletMap){ try{ leafletMap.remove(); }catch(e){} leafletMap = null;
+    routeLine = null; posMarker = null; }
+  $("where").textContent = where;
+  $("bar").style.width = pct + "%";
+  $("main").innerHTML = mainHtml;
+  $("footer").innerHTML = footerHtml;
+  updateRecPill();
+  attachPreview();
+  document.querySelectorAll("[data-bind]").forEach(function(el){
+    el.addEventListener("input", function(){ profile[el.dataset.bind] = el.value; });
+  });
+  document.querySelectorAll("[data-auth]").forEach(function(el){
+    el.addEventListener("input", function(){
+      if(el.dataset.auth === "email") authEmail = el.value;
+      else authPassword = el.value;
+    });
+  });
+  var h = $("main").querySelector("h1");
+  if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}); }
+}
+var LABEL_ES = {"Back":"Atrás","Next":"Siguiente","Back to stop":"Volver a la detención",
+  "Back to log":"Volver al registro","Done":"Listo","Ready":"Listo"};
+function trLabel(label){
+  return profile.language === "es" && LABEL_ES[label] ? LABEL_ES[label] : label;
+}
+function backBtn(label){ return '<button type="button" class="btn" data-act="back">'+trLabel(label||"Back")+'</button>'; }
+function nextBtn(label){ return '<button type="button" class="btn primary" data-act="next">'+trLabel(label||"Next")+'</button>'; }
+
+function render(){
+  if(view.name === "signin"){
+    var creating = authMode === "create";
+    setScreen("Sign in", 0,
+      "<h1>Sign in</h1>" +
+      '<button type="button" class="opt google-btn" data-act="google-signin"'+
+        (authBusy ? " disabled" : "")+
+        '><span class="g-mark" aria-hidden="true">G</span>Sign in with Google</button>' +
+      '<p class="or">or with email</p>' +
+      '<form id="authForm" novalidate>' +
+        '<div class="field"><label for="authEmail">Email</label>' +
+        '<input id="authEmail" data-auth="email" type="email" inputmode="email" ' +
+        'autocomplete="email" value="'+esc(authEmail)+'"></div>' +
+        '<div class="field"><label for="authPassword">Password</label>' +
+        '<input id="authPassword" data-auth="password" type="password" ' +
+        'autocomplete="'+(creating ? "new-password" : "current-password")+'" value="'+esc(authPassword)+'"></div>' +
+      '</form>' +
+      '<p class="msg" role="alert">'+esc(authMsg)+'</p>' +
+      '<button type="button" class="auth-switch" data-act="auth-toggle">'+
+        (creating ? "Already have an account? Sign in" : "New here? Create account")+'</button>' +
+      '<div class="menu">' +
+        '<button type="button" class="menu-btn" data-act="about-open" data-from="signin">'+tr("futureOptions")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="continue-no-signin">Continue without signing in</button>' +
+      '</div>',
+      '<button type="submit" form="authForm" class="btn primary"'+(authBusy ? " disabled" : "")+'>'+
+        (authBusy ? "Signing in…" : creating ? "Create account" : "Sign in with email")+'</button>');
+  }
+  else if(view.name === "setup"){
+    var list = visibleSteps(), i = stepIndex(view.id), s = list[i];
+    setScreen(tr("setup") + " " + (i+1) + " of " + list.length, (i+1)/list.length*100,
+      "<h1>"+esc(stepTitle(s))+"</h1>" + s.body() + '<p class="msg" id="msg"></p>',
+      (i===0 ? '<button type="button" class="btn" data-act="skip-setup">'+tr("skipSetup")+'</button>' : backBtn()) +
+      nextBtn(i===list.length-1 ? "Ready" : "Next"));
+  }
+  else if(view.name === "ready"){
+    setScreen(tr("ready"), 100,
+      "<h1>"+tr("ready")+"</h1>" +
+      '<p class="sub">'+esc(readySub())+'<br>'+
+        (currentUser ? tr("signedIn")+esc(accountLabel()) : tr("notSignedIn"))+
+        (profile.language === "es" ? '<br>Spanish: draft — attorney review needed.' : "")+'</p>' +
+      '<div class="box opening ready-opening">“'+esc(openingLine())+'”</div>' +
+      '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button>' +
+      '<button type="button" data-act="toggle-passenger" aria-pressed="'+passengerMode+'">'+tr("passenger")+'</button>' +
+      (currentUser
+        ? '<button type="button" data-act="sign-out">'+tr("signOut")+'</button>'
+        : '<button type="button" data-act="sign-in-open">'+tr("signin")+'</button>') +
+      '</div>' +
+      '<div class="menu compact">' +
+        (savedRecording
+          ? '<div class="saved-row"><button type="button" class="menu-btn" data-act="download-saved">Download saved recording (' +
+            savedRecording.chunks + ' chunk' + (savedRecording.chunks === 1 ? "" : "s") +
+            (savedRecording.preStopCount && savedRecording.preStopKept !== false
+              ? ", incl. pre-stop" : "") + ')</button>' +
+            '<button type="button" class="menu-btn" data-act="delete-saved">Delete</button></div>'
+          : "") +
+        '<button type="button" class="menu-btn" data-act="drive-open">'+tr("mapSpeed")+
+          (route.active ? " · tracking " + fmtMiles(route.distanceM) : "")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="dashcam-open" aria-pressed="'+
+          (profile.dashcamMode === "on")+'">Dashcam: '+
+          (profile.dashcamMode === "on"
+            ? "On · last " + profile.dashcamLoop + " min" +
+              (profile.recordVideo === "on" ? " · video" : " · audio")
+            : "Off")+'</button>' +
+      '</div>' +
+      '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
+      '<div class="toggles" role="group" aria-label="Start options">' +
+        '<button type="button" data-act="start" data-how="Voice">'+tr("byVoice")+'</button>' +
+        '<button type="button" data-act="start" data-how="Bluetooth button">Bluetooth</button>' +
+        '<button type="button" data-act="start" data-how="Lock screen">'+tr("byLock")+'</button>' +
+      '</div>',
+      '<button type="button" class="btn" data-act="edit-setup">'+tr("editSetup")+'</button>' +
+      '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
+  }
+  else if(view.name === "live"){
+    var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
+    setScreen(tr("liveStop"), 100,
+      '<div class="timer-row"><span class="timer" id="timer">'+fmtElapsed(elapsed())+'</span>' +
+      (stop.hasVideo && stop.stream
+        ? '<video class="live-preview" id="preview" muted playsinline autoplay ' +
+          'aria-label="Live camera preview"></video>' : "") +
+      '<span class="meta"><span id="locStatus">'+esc(locShort())+'</span>'+
+      '<br><span id="chunks">'+esc(chunkText())+'</span>' +
+      (stop.preStopCount ? '<br>Pre-stop kept: '+stop.preStopCount*6+' sec' : "") +
+      (stop.recNote && stop.recMode === "real" ? '<br>'+esc(stop.recNote) : "") +
+      (stop.uploadEnabled ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
+      '</span></div>' +
+      '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
+      '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
+      (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
+      (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
+        (stop.alertDue === "long" ? "over 15 minutes. " : "") +
+        'Tap Alert contact below.</p>' : "") +
+      '<div class="toggles">' +
+        '<button type="button" data-act="toggle-speech" aria-pressed="'+speechOn+'">'+(speechOn?tr("speechOn"):tr("speechOff"))+'</button>' +
+        '<button type="button" data-act="toggle-text" aria-pressed="'+document.body.classList.contains("largetext")+'">'+tr("largeText")+'</button>' +
+        '<button type="button" data-act="repeat">'+tr("repeat")+'</button>' +
+      '</div>' +
+      (view.gate ? '<div class="opts two">' +
+        '<button type="button" class="opt" data-act="gate" data-value="Driver said YES to certified test">I say yes</button>' +
+        '<button type="button" class="opt" data-act="gate" data-value="Driver said NO to certified test">I say no</button></div>' : "") +
+      (view.gate ? "" : '<div class="menu compact">' +
+        '<button type="button" class="menu-btn" data-act="go" data-view="groups">'+tr("officerSaid")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="go" data-view="tell">'+tr("tellOfficer")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="go" data-view="breakdown">'+tr("breakingDown")+'</button>' +
+      '</div>'),
+      (profile.contactName.trim()
+        ? '<button type="button" class="btn'+(stop.alertDue ? " amber" : "")+'" data-act="alert-open" data-from="live">'+tr("alertContact")+'</button>'
+        : "") +
+      '<button type="button" class="btn danger" data-act="go" data-view="end">'+tr("endStop")+'</button>');
+  }
+  else if(view.name === "groups"){
+    setScreen(tr("officerSaid"), 100,
+      "<h1>"+tr("officerSaid")+"</h1><div class='opts'>" +
+      GROUPS.map(function(g){
+        return '<button type="button" class="menu-btn" data-act="group" data-group="'+esc(g)+'">'+esc(groupLabel(g))+'</button>';
+      }).join("") + "</div>",
+      backBtn("Back to stop"));
+  }
+  else if(view.name === "triggers"){
+    var list2 = TRIGGERS.filter(function(t){ return t.group === view.group; });
+    setScreen(groupLabel(view.group), 100,
+      "<h1>"+esc(groupLabel(view.group))+"</h1><div class='opts'>" +
+      list2.map(function(t){
+        return '<button type="button" class="menu-btn" data-act="trigger" data-tid="'+t.id+'">'+esc(t.officer)+'</button>';
+      }).join("") + "</div>",
+      backBtn());
+  }
+  else if(view.name === "tell"){
+    setScreen(tr("tellOfficer"), 100,
+      "<h1>"+tr("tellOfficer")+"</h1><div class='opts'>" +
+      (passengerMode ? PASSENGER_CUSTOM : CUSTOM).map(function(c){
+        return '<button type="button" class="menu-btn" data-act="custom" data-key="'+c.key+'">'+esc(c.label)+'</button>';
+      }).join("") +
+      (profile.officerNote
+        ? '<button type="button" class="menu-btn" data-act="saved-note">'+tr("savedNote")+'</button>' : "") +
+      '<button type="button" class="menu-btn" data-act="go" data-view="write">'+tr("writeOwn")+'</button>' +
+      "</div>",
+      backBtn("Back to stop"));
+  }
+  else if(view.name === "write"){
+    setScreen("Your words", 100,
+      "<h1>Write it</h1>" +
+      '<div class="field"><label for="customText">Say exactly this</label>' +
+      '<textarea id="customText" maxlength="400" placeholder="Officer, …"></textarea></div>' +
+      '<p class="msg" id="msg"></p>',
+      backBtn() + '<button type="button" class="btn amber" data-act="say-custom">Say this</button>');
+    $("customText").focus({preventScroll:true});
+  }
+  else if(view.name === "breakdown"){
+    var done = ladderStep >= LADDER.length;
+    setScreen("Breaking down", ladderStep/LADDER.length*100,
+      "<h1>"+(ladderStep===0 ? "Conversation breaking down?" :
+        "Step "+ladderStep+" of "+LADDER.length+": "+esc(LADDER[ladderStep-1].title))+"</h1>" +
+      (breakdownLine
+        ? '<div class="says-box"><div class="who">'+tr("appSays")+'</div><p class="says long">“'+esc(breakdownLine)+'”</p></div>'
+        : '<p class="big-note">The app slows down, shortens, then stops talking. Recording keeps going.</p>') +
+      '<div class="menu">' +
+        (ladderStep>0 ? '<button type="button" class="menu-btn" data-act="ladder-reset">Start over</button>' : "") +
+      '</div>',
+      backBtn("Back to stop") +
+      '<button type="button" class="btn amber" data-act="ladder-next"'+(done?" disabled":"")+'>'+
+      (ladderStep===0 ? "Start" : done ? "Done" : "Next step")+'</button>');
+  }
+  else if(view.name === "end"){
+    setScreen("End stop", 100,
+      "<h1>End the stop?</h1><div class='opts'>" +
+      '<button type="button" class="menu-btn" data-act="end" data-how="normal">Ended normally</button>' +
+      '<button type="button" class="menu-btn" data-act="end" data-how="interrupted">Phone taken / shut off</button>' +
+      "</div>",
+      backBtn("Back to stop"));
+  }
+  else if(view.name === "alert"){
+    var from = view.from || "live";
+    setScreen("Alert contact", 100,
+      "<h1>Alert "+esc(profile.contactName.trim())+"</h1>" +
+      '<div class="box share-msg">'+esc(alertMessage())+'</div>' +
+      '<p class="sub" style="margin-top:12px">Opens your messages. Nothing sends on its own.' +
+      (profile.shareLocation === "yes" ? "" : " Location is not included \u2014 turned off in setup.") + '</p>' +
+      (logMsg ? '<p class="msg">'+esc(logMsg)+'</p>' : "") +
+      '<div class="menu">' +
+        (profile.contactPhone.trim()
+          ? '<a class="menu-btn" data-act="text-alert" href="'+esc(smsHref(profile.contactPhone, alertMessage()))+'">Text '+esc(profile.contactName.trim())+'</a>'
+          : "") +
+        '<button type="button" class="menu-btn" data-act="share-alert">Share alert</button>' +
+        '<button type="button" class="menu-btn" data-act="copy-alert">Copy alert</button>' +
+      '</div>',
+      '<button type="button" class="btn primary" data-act="alert-back" data-from="'+esc(from)+'">Back to '+(from === "live" ? "stop" : "log")+'</button>');
+  }
+  else if(view.name === "share"){
+    setScreen(tr("share"), 100,
+      "<h1>"+tr("share")+"</h1>" +
+      '<p class="sub">'+esc(stop.interrupted ? "Interrupted" : "Ended normally")+" \u00b7 "+
+        esc(stop.duration)+" \u00b7 "+esc(stop.locationText)+'</p>' +
+      (logMsg ? '<p class="msg">'+esc(logMsg)+'</p>' : "") +
+      '<div class="menu">' +
+        '<button type="button" class="menu-btn" data-act="share-summary">Share summary</button>' +
+        (profile.contactPhone.trim()
+          ? '<a class="menu-btn" data-act="text-summary" href="'+esc(smsHref(profile.contactPhone, summaryMessage()))+'">Text '+esc(profile.contactName.trim() || "contact")+' summary</a>'
+          : "") +
+        '<button type="button" class="menu-btn" data-act="copy">Copy summary</button>' +
+        '<button type="button" class="menu-btn" data-act="download">Download log</button>' +
+        (totalChunks(stop) > 0
+          ? '<button type="button" class="menu-btn" data-act="download-recording">Download recording</button>' : "") +
+      '</div>',
+      '<button type="button" class="btn primary" data-act="go" data-view="log">Back to log</button>');
+  }
+  else if(view.name === "log"){
+    setScreen(tr("log"), 100,
+          "<h1>"+tr("log")+"</h1><div class='rows compact'>" +
+      "<div><span>Status</span><b>"+(stop.interrupted ? "Interrupted" : "Ended normally")+"</b></div>" +
+      "<div><span>Role</span><b>"+(stop.passenger ? "Passenger" : "Driver")+"</b></div>" +
+      "<div><span>Account</span><b>"+esc(stop.account || "Not signed in")+"</b></div>" +
+      "<div><span>Time</span><b>"+esc(stop.startedClock)+" – "+esc(stop.endedClock)+"</b></div>" +
+      "<div><span>Length</span><b>"+esc(stop.duration)+"</b></div>" +
+      "<div><span>Location</span><b>"+esc(stop.locationText)+"</b></div>" +
+      (stop.route && stop.route.tracked
+        ? "<div><span>"+tr("route")+"</span><b>"+esc(stop.route.points.length
+            ? fmtMiles(stop.route.distanceM) + " · " + fmtDuration(stop.route.durationSec) +
+              " · " + stop.route.startedClock + " – " + stop.route.endedClock
+            : "No GPS points")+"</b></div>" : "") +
+      "<div><span>Recording</span><b>"+esc(recordingText())+"</b></div>" +
+      (stop.preStopCount
+        ? "<div><span>Pre-stop</span><b>"+esc(preStopLabel(stop))+" · "+
+          (stop.preStopDiscarded ? "discarded" : "kept")+" · "+
+          esc(fmtBytes(stop.preStopBytes || 0))+"</b></div>" : "") +
+      "<div><span>Camera</span><b>"+(stop.hasVideo ? "Video + audio" : "Audio only")+"</b></div>" +
+      (profile.dashcamMode === "on"
+        ? "<div><span>Dashcam</span><b>"+esc(dashcamStatusText())+"</b></div>" : "") +
+      (profile.contactName.trim()
+        ? "<div><span>Contact</span><b>"+esc(contactText())+"</b></div>" : "") +
+      (stop.uploadEnabled
+        ? "<div><span>Upload</span><b>"+esc(uploadText())+"</b></div>" : "") +
+      "</div>" +
+      (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
+      '<div class="menu">' +
+        (stop.route && stop.route.points.length
+          ? '<button type="button" class="menu-btn" data-act="route-open">'+tr("viewRoute")+'</button>' : "") +
+        '<button type="button" class="menu-btn" data-act="go" data-view="said">'+tr("whatSaid")+'</button>' +
+        (stop.uploadEnabled && stop.recMode === "real" &&
+         (stop.uploadFailed > 0 || !currentUser)
+          ? '<button type="button" class="menu-btn" data-act="retry-upload">Retry upload</button>' : "") +
+        '<button type="button" class="menu-btn" data-act="go" data-view="share">'+tr("share")+'</button>' +
+      '</div>',
+      '<button type="button" class="btn primary" data-act="again">'+tr("readyAgain")+'</button>');
+  }
+  else if(view.name === "said"){
+    var u = stop.used[saidIndex];
+    setScreen("What was said", stop.used.length ? (saidIndex+1)/stop.used.length*100 : 100,
+      u ? "<h1>"+esc(u.at)+"</h1>" +
+          '<p class="sub">'+esc(u.officer)+'</p>' +
+          '<div class="says-box"><div class="who">'+tr("appSays")+'</div><p class="says long">“'+esc(u.line)+'”</p></div>'
+        : "<h1>Nothing said</h1>",
+      backBtn(saidIndex===0 ? "Back to log" : "Back") +
+      (saidIndex < stop.used.length-1 ? nextBtn() : '<button type="button" class="btn primary" data-act="back">Done</button>'));
+  }
+  else if(view.name === "permissions"){
+    var wantVideo = pendingVideo || profile.recordVideo === "on";
+    setScreen("Permissions", 100,
+      "<h1>Before dashcam starts</h1>" +
+      '<div class="perm-rows">' +
+      '<div><b>Microphone</b><span>Records sound for the loop and the stop.</span></div>' +
+      (wantVideo
+        ? '<div><b>Camera</b><span>Records video too, with a small preview. ' +
+          'Video uses much more battery and storage.</span></div>'
+        : '<div><b>No camera</b><span>Audio only. You can turn video on later.</span></div>') +
+      '<div><b>Location</b><span>' +
+        (profile.locationPerm === "off"
+          ? "Off in setup, so it will not be asked."
+          : "Marks where the loop and stop happened.") + '</span></div>' +
+      '<div><b>If you say no</b><span>Dashcam falls back to audio only, or to a ' +
+        'clearly labelled simulated loop. It will not pretend it recorded.</span></div>' +
+      '</div>' +
+      '<p class="note">Only while this app is open. The loop overwrites itself and stays ' +
+      'on this phone. Nothing is uploaded — local storage only in this prototype.</p>',
+      '<button type="button" class="btn" data-act="perm-cancel">Not now</button>' +
+      '<button type="button" class="btn amber" data-act="perm-allow">Allow &amp; start dashcam</button>');
+  }
+  else if(view.name === "dashcam"){
+    var dcOn = profile.dashcamMode === "on";
+    setScreen("Dashcam", 100,
+      "<h1>Dashcam</h1>" +
+      (dashcam.videoActive && dashcam.stream
+        ? '<video class="dash-preview" id="preview" muted playsinline autoplay ' +
+          'aria-label="Live camera preview"></video>'
+        : '<div class="preview-empty">' +
+          (dcOn && profile.recordVideo === "on"
+            ? "No camera preview — audio only or simulated. See status below."
+            : "Audio only — no camera preview.") + '</div>') +
+      '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
+      '<div class="rows compact">' +
+      '<div><span>Loop keeps</span><b>Last '+esc(profile.dashcamLoop)+' minutes</b></div>' +
+      '<div><span>Storage used</span><b id="dashStorage">'+esc(fmtBytes(dashcam.bytes))+'</b></div>' +
+      '<div><span>Saved where</span><b>Phone only — loop is not uploaded</b></div>' +
+      '</div>' +
+      '<div class="toggles" role="group" aria-label="Loop length">' +
+        ["2","5","10"].map(function(m){
+          return '<button type="button" data-act="opt" data-field="dashcamLoop" data-value="'+m+
+            '" aria-pressed="'+(profile.dashcamLoop === m)+'">'+m+' min</button>';
+        }).join("") +
+      '</div>' +
+      '<div class="toggles" role="group" aria-label="Video">' +
+        '<button type="button" data-act="video-set" data-value="off" aria-pressed="'+
+          (profile.recordVideo === "off")+'">Audio only</button>' +
+        '<button type="button" data-act="video-set" data-value="on" aria-pressed="'+
+          (profile.recordVideo === "on")+'">Video too</button>' +
+      '</div>' +
+      '<p class="note">Only while this app is open. Older loop parts are deleted by themselves. ' +
+      'Video loops are much larger than audio and use more battery. Turning dashcam off, ' +
+      'or changing video, clears and restarts the loop.</p>',
+      '<button type="button" class="btn" data-act="dashcam-back">'+trLabel("Back")+'</button>' +
+      (dcOn
+        ? '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>'
+        : '<button type="button" class="btn amber" data-act="dashcam-toggle">Turn dashcam on</button>') +
+      (dcOn ? '<button type="button" class="btn danger" data-act="dashcam-toggle">Turn off</button>' : ""));
+  }
+  else if(view.name === "prestop"){
+    setScreen("Pre-stop", 100,
+      "<h1>Keep the pre-stop part?</h1>" +
+      '<div class="rows compact">' +
+      '<div><span>Pre-stop</span><b>'+esc(preStopLabel(stop))+'</b></div>' +
+      '<div><span>Pre-stop storage</span><b>'+esc(fmtBytes(stop.preStopBytes || 0))+
+        ' · '+chunkWord(stop.preStopCount)+'</b></div>' +
+      '<div><span>Stop storage</span><b>'+esc(fmtBytes(stopBytes(stop)))+
+        ' · '+chunkWord(stopChunkCount(stop))+'</b></div>' +
+      '<div><span>Camera</span><b>'+(stop.hasVideo ? "Video + audio" : "Audio only")+'</b></div>' +
+      '</div>' +
+      (stop.hasVideo
+        ? '<p class="draft-note">Video is much larger than audio. Keeping the pre-stop ' +
+          'video uses the storage shown above.</p>' : "") +
+      '<p class="note">Keep both as one saved recording, or discard the pre-stop loop ' +
+      'and keep only the stop.' +
+      (stop.uploadEnabled
+        ? ' Discarding also deletes any uploaded pre-stop chunks.' : "") + '</p>' +
+      '<div class="menu">' +
+        '<button type="button" class="menu-btn" data-act="prestop-keep">Keep pre-stop + stop</button>' +
+        '<button type="button" class="menu-btn" data-act="prestop-discard">Discard pre-stop, keep only stop</button>' +
+      '</div>',
+      "");
+  }
+  else if(view.name === "drive"){
+    setScreen(tr("mapSpeed"), 100,
+      "<h1>"+tr("mapSpeed")+"</h1>" +
+      '<div class="speed-row"><div><span class="speed-num" id="speedNum">' +
+        (route.speedMph == null ? "—" : Math.round(route.speedMph)) +
+        '</span><span class="speed-unit">mph</span></div>' +
+      '<div class="drive-stats">'+tr("distance")+'<br><b id="driveDist">'+fmtMiles(route.distanceM)+'</b>' +
+      '<br>'+tr("time")+'<br><b id="driveTime">'+fmtDuration(routeDurationSec())+'</b></div></div>' +
+      '<div id="map" role="img" aria-label="Map of your route"></div>' +
+      '<p class="drive-status" id="driveStatus">'+routeStatusText()+'</p>' +
+      '<div class="toggles">' +
+        '<button type="button" id="trackToggle" data-act="route-toggle" aria-pressed="'+route.active+'"'+
+          (profile.locationPerm === "off" ? " disabled" : "")+'>'+
+          (route.active ? tr("stopTracking") : tr("startTracking"))+'</button>' +
+        '<button type="button" data-act="route-clear">'+tr("clearRoute")+'</button>' +
+        '<button type="button" data-act="about-open" data-from="drive">'+tr("futureOptions")+'</button>' +
+      '</div>',
+      '<button type="button" class="btn" data-act="drive-back">'+trLabel("Back")+'</button>' +
+      '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
+    initMap(route.points, route.current);
+  }
+  else if(view.name === "route"){
+    var r = stop.route;
+    setScreen(tr("route"), 100,
+      "<h1>"+tr("route")+"</h1>" +
+      '<div class="speed-row"><div><span class="speed-num" style="font-size:clamp(40px,11vw,58px)">' +
+        esc(fmtMiles(r.distanceM).replace(" mi","")) +
+        '</span><span class="speed-unit">mi</span></div>' +
+      '<div class="drive-stats">'+tr("time")+'<br><b>'+fmtDuration(r.durationSec)+'</b>' +
+      (r.maxSpeedMph != null ? '<br>Top speed<br><b>'+Math.round(r.maxSpeedMph)+' mph</b>' : "") +
+      '</div></div>' +
+      '<div id="map" role="img" aria-label="Map of the recorded route"></div>' +
+      '<p class="drive-status"><b>'+esc(r.startedClock)+" – "+esc(r.endedClock)+'</b><br>' +
+        'Start '+esc(coordText(r.start))+'<br>End '+esc(coordText(r.end))+'</p>',
+      '<button type="button" class="btn primary" data-act="route-back">'+tr("backToLog")+'</button>');
+    initMap(r.points, r.end);
+  }
+  else if(view.name === "about"){
+    setScreen(tr("futureOptions"), 100,
+      "<h1>"+tr("futureOptions")+"</h1>" +
+      '<div class="about-rows">' +
+      '<div><b>Maps now</b><span>Leaflet + OpenStreetMap — free, no API key.</span></div>' +
+      '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
+        '(~10,000 free loads, then ~$7/1,000; billing required).</span></div>' +
+      '<div><b>Translation later</b><span>ML Kit Translate on Android and Apple Translation on iOS — ' +
+        'on-device, in a native app. Spanish here is bundled draft text.</span></div>' +
+      '<div><b>Voices</b><span>Device voices now, including Personal Voice when iPhone offers it. ' +
+        'A native iOS app can ask permission for Personal Voice.</span></div>' +
+      '<div><b>Local storage only</b><span>No sign-in, no cloud upload. Recordings stay in IndexedDB on ' +
+        'this device only. Later: Firestore for ' +
+        'profiles and incidents, App Check.</span></div>' +
+      '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
+      '</div>',
+      '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
+  }
+}
+
+/* ---------- actions ---------- */
+function go(name, extra){
+  view = {name:name};
+  if(extra) for(var k in extra) view[k] = extra[k];
+  render();
+}
+function applyLine(id, officer, line, does){
+  response = {line:line || "", does:does || ""};
+  stop.used.push({id:id, officer:officer, line:line || "(silent)", at:fmtElapsed(elapsed())});
+  if(line) speak(line);
+}
+function fireTrigger(t){
+  var line = lineFor(t);
+  silentMode = false;
+  if(profile.commStyle === "text") document.body.classList.add("largetext");
+  applyLine(t.id, t.officer, line, doesFor(t));
+  go("live", {gate: t.id === "E4" && !passengerMode});
+}
+function sayOwn(id, label, line, does){
+  line = String(line || "").trim();
+  if(!line) return;
+  silentMode = false;
+  if(profile.commStyle === "text") document.body.classList.add("largetext");
+  applyLine(id, label, line, does);
+  go("live");
+}
+/* ---------- real recording + location ----------
+   Mic/camera/location are asked when dashcam is turned on, or at Start
+   stop if dashcam is off. Dashcam loop chunks use the same 6-second
+   chunk + IndexedDB pipeline as the stop, in a separate rolling store. */
+var CHUNK_MS = 6000;
+function fmtBytes(n){
+  n = Number(n) || 0;
+  if(n < 1024) return n + " B";
+  if(n < 1024*1024) return (n/1024).toFixed(1) + " KB";
+  return (n/(1024*1024)).toFixed(1) + " MB";
+}
+function preStopLabel(s){
+  if(!s || !s.preStopCount) return "";
+  var secs = s.preStopCount * 6;
+  var amount = secs < 60 ? secs + " seconds"
+    : (Math.round(secs/6)/10) + " minutes";
+  return "Pre-stop \u2014 last " + amount + " before Start stop";
+}
+function stopChunkCount(s){
+  if(!s) return 0;
+  if(s.recMode === "simulated") return Math.max(0, (s.chunks || 0) - (s.preStopCount || 0));
+  return Math.max(0, totalChunks(s) - (s.preStopDiscarded ? 0 : (s.preStopCount || 0)));
+}
+function stopBytes(s){
+  if(!s) return 0;
+  return Math.max(0, (s.bytes || 0) - (s.preStopDiscarded ? 0 : (s.preStopBytes || 0)));
+}
+var dashcam = {active:false, mode:"off", videoActive:false, stream:null, recorder:null,
+  mime:"", seq:0, chunks:[], bytes:0, startedAt:null, simTimer:null, fallbackChunks:[],
+  persistFailed:false, locationText:"", locationState:"", recNote:"", inStop:false};
+var pendingVideo = false, permReturn = null;
+function dashcamKeptSecs(){
+  return dashcam.chunks.length * 6;
+}
+function dashcamStatusText(){
+  if(profile.dashcamMode !== "on") return "Dashcam is off.";
+  if(dashcam.inStop) return "Dashcam loop preserved into this stop.";
+  if(dashcam.mode === "asking") return "Dashcam: asking for permission\u2026";
+  if(!dashcam.active) return "Dashcam is on but not recording yet.";
+  var kept = fmtElapsed(Math.min(dashcamKeptSecs(), Number(profile.dashcamLoop)*60));
+  if(dashcam.mode === "simulated")
+    return "Dashcam simulated loop (no mic/camera): kept " + kept + " of " +
+      profile.dashcamLoop + " min \u00b7 " + chunkWord(dashcam.chunks.length) +
+      " \u00b7 phone only.";
+  return "Dashcam recording " + (dashcam.videoActive ? "video + audio" : "audio only") +
+    ": kept " + kept + " of " + profile.dashcamLoop + " min \u00b7 " +
+    chunkWord(dashcam.chunks.length) + " \u00b7 " + fmtBytes(dashcam.bytes) +
+    " \u00b7 phone only." + (dashcam.recNote ? " " + dashcam.recNote : "");
+}
+function dashcamStatusHtml(){ return esc(dashcamStatusText()); }
+function updateRecPill(){
+  var pill = $("rec"), t = $("recTime");
+  if(!pill) return;
+  var stopOn = !!(stop && !stop.endedAt);
+  var dashOn = profile.dashcamMode === "on" && dashcam.active;
+  pill.classList.toggle("on", stopOn || dashOn);
+  if(t) t.textContent = stopOn ? fmtElapsed(elapsed())
+    : dashOn ? fmtElapsed(dashcamKeptSecs()) : "00:00";
+  pill.childNodes[1].textContent = stopOn ? "REC " : "DASH ";
+}
+function attachPreview(){
+  var v = $("preview");
+  if(!v) return;
+  var stream = (stop && !stop.endedAt && stop.stream) ? stop.stream : dashcam.stream;
+  if(stream && v.srcObject !== stream){
+    try{ v.srcObject = stream; }catch(e){}
+  }
+  if(stream && v.play){ var p = v.play(); if(p && p.catch) p.catch(function(){}); }
+}
+function updateDashcamDom(){
+  updateRecPill();
+  var s = $("dashStatus"); if(s) s.innerHTML = dashcamStatusHtml();
+  var st = $("dashStorage"); if(st) st.textContent = fmtBytes(dashcam.bytes);
+}
+function totalChunks(s){
+  return (s.persistedChunks || 0) + (s.fallbackChunks ? s.fallbackChunks.length : 0);
+}
+function chunkWord(n){ return n + " chunk" + (n === 1 ? "" : "s"); }
+function chunkText(){
+  if(!stop) return "";
+  if(stop.recMode === "asking") return "Asking for mic…";
+  if(stop.recMode === "none") return "No recording";
+  if(stop.recMode === "simulated")
+    return chunkWord(stop.chunks) + " (simulated" +
+      (stop.preStopCount ? ", incl. pre-stop" : "") + ")";
+  if(stop.persistFailed) return chunkWord(totalChunks(stop)) + " · some not saved";
+  return chunkWord(stop.persistedChunks) + " saved" +
+    (stop.preStopCount && !stop.preStopDiscarded ? " (incl. pre-stop)" : "");
+}
+function uploadQueuedCount(s){
+  return Math.max(0, (s.uploadTotal || 0) - (s.uploadDone || 0) -
+    (s.uploadFailed || 0) - (s.uploadActive || 0));
+}
+function uploadShort(){
+  if(!stop || !stop.uploadEnabled) return "";
+  if(stop.recMode === "simulated") return "Not uploaded — simulated";
+  if(!currentUser) return "Phone only — sign in to upload";
+  if(!firebaseStorage) return "Phone only — upload unavailable";
+  var parts = [];
+  if(stop.uploadDone) parts.push(stop.uploadDone + " uploaded");
+  if(stop.uploadActive) parts.push(stop.uploadActive + " uploading");
+  var q = uploadQueuedCount(stop);
+  if(q) parts.push(q + " queued");
+  if(stop.uploadFailed) parts.push(stop.uploadFailed + " failed — kept on phone");
+  return parts.length ? parts.join(" \u00b7 ") : "Upload ready";
+}
+function contactText(){
+  var name = profile.contactName.trim();
+  if(stop.alertPreparedAt) return name + " \u00b7 alert prepared " + stop.alertPreparedAt;
+  if(stop.alertDue) return name + " \u00b7 alert due";
+  return name + " \u00b7 not alerted";
+}
+function uploadText(){
+  if(!stop.uploadEnabled) return "Local storage only — nothing uploaded";
+  if(stop.recMode === "simulated") return "Not uploaded \u2014 simulated recording";
+  if(!currentUser) return "Phone only \u2014 not signed in, nothing uploaded";
+  if(!firebaseStorage) return "Phone only \u2014 upload unavailable, nothing uploaded";
+  var t = (stop.uploadDone || 0) + " uploaded";
+  if(stop.uploadActive) t += " \u00b7 " + stop.uploadActive + " uploading";
+  var q = uploadQueuedCount(stop);
+  if(q) t += " \u00b7 " + q + " queued";
+  if(stop.uploadFailed) t += " \u00b7 " + stop.uploadFailed + " failed, kept on phone";
+  if(stop.lastUploadedAt) t += " \u00b7 last upload " + stop.lastUploadedAt;
+  return t;
+}
+function smsHref(phone, text){
+  return "sms:" + phone.replace(/[^+0-9]/g, "") + "?&body=" + encodeURIComponent(text);
+}
+function alertLocation(){
+  if(profile.shareLocation !== "yes") return "";
+  if(stop.lat != null && stop.lon != null)
+    return " Location: " + stop.lat.toFixed(5) + ", " + stop.lon.toFixed(5) +
+      " https://maps.google.com/?q=" + stop.lat.toFixed(5) + "," + stop.lon.toFixed(5);
+  return " Location: not available yet.";
+}
+function alertMessage(){
+  if(stop.endedAt)
+    return "My traffic stop " + (stop.interrupted ? "was interrupted" : "ended") +
+      ". Started " + stop.startedClock + ", length " + stop.duration + "." +
+      alertLocation() + " Please check on me.";
+  return "I am in a traffic stop" + (stop.alertDue === "long" ? " that has lasted over 15 minutes" : "") +
+    ". Started " + stop.startedClock + ". I am the " + (stop.passenger ? "passenger" : "driver") + "." +
+    alertLocation() + " Please check on me.";
+}
+function summaryMessage(){
+  var r = stop.route && stop.route.tracked && stop.route.points.length
+    ? " " + routeSummaryText(stop.route) : "";
+  return "Traffic stop log: " + (stop.interrupted ? "interrupted" : "ended normally") +
+    ", started " + stop.startedClock + ", length " + stop.duration +
+    ". Location: " + stop.locationText + "." + r + " Recording: " + recordingText() +
+    (stop.preStopCount && !stop.preStopDiscarded ? " " + preStopLabel(stop) + " kept." : "") +
+    (stop.uploadEnabled ? " Upload: " + uploadText() + "." : "") +
+    " I can send the full log.";
+}
+function recordingText(){
+  if(!stop || stop.recMode === "none" || stop.recMode === "asking") return "No recording";
+  var kind = stop.hasVideo ? "video + audio" : "audio only";
+  if(stop.recMode === "simulated")
+    return chunkWord(stop.chunks) + " (simulated, " + kind + ")" +
+      (stop.preStopCount && !stop.preStopDiscarded
+        ? " \u00b7 " + stop.preStopCount + " pre-stop + " + stopChunkCount(stop) + " stop" : "");
+  var n = totalChunks(stop);
+  if(!n) return "No recording";
+  var t = chunkWord(n) + " \u00b7 " + kind + " \u00b7 " + fmtBytes(stop.bytes || 0);
+  if(stop.preStopCount && !stop.preStopDiscarded)
+    t += " \u00b7 " + stop.preStopCount + " pre-stop + " + stopChunkCount(stop) + " stop";
+  if(stop.persistFailed) t += " \u00b7 some not saved";
+  t += stop.uploadEnabled ? " \u00b7 " + uploadText() : " \u00b7 phone only";
+  return t;
+}
+
+/* Recording chunks are written to IndexedDB as each one arrives, so they
+   survive the page closing or reloading. Counts and downloads read back
+   from that stored copy. Only the latest recording is kept on the phone. */
+var savedRecording = null;
+var dbPromise = null;
+function openDb(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise(function(resolve, reject){
+    if(!window.indexedDB){ reject(new Error("IndexedDB unavailable")); return; }
+    var req = window.indexedDB.open("traffic-stop-assistant", 2);
+    req.onupgradeneeded = function(){
+      var db = req.result;
+      if(!db.objectStoreNames.contains("chunks")){
+        var chunks = db.createObjectStore("chunks", {keyPath:["incidentId","seq"]});
+        chunks.createIndex("byIncident", "incidentId", {unique:false});
+      }
+      if(!db.objectStoreNames.contains("incidents"))
+        db.createObjectStore("incidents", {keyPath:"id"});
+      if(!db.objectStoreNames.contains("dashcamChunks"))
+        db.createObjectStore("dashcamChunks", {keyPath:"seq"});
+    };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+    req.onblocked = function(){ reject(new Error("IndexedDB blocked")); };
+  });
+  dbPromise.catch(function(){ dbPromise = null; });
+  return dbPromise;
+}
+function countPersisted(incidentId){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("chunks", "readonly").objectStore("chunks")
+        .index("byIncident").count(window.IDBKeyRange.only(incidentId));
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function loadPersistedChunks(incidentId){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("chunks", "readonly").objectStore("chunks")
+        .index("byIncident").getAll(window.IDBKeyRange.only(incidentId));
+      req.onsuccess = function(){
+        var rows = req.result || [];
+        rows.sort(function(a, b){ return a.seq - b.seq; });
+        resolve(rows);
+      };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function persistDashcamChunk(meta, blob){
+  var dataPromise = blob.arrayBuffer ? blob.arrayBuffer() : Promise.resolve(blob);
+  return dataPromise.then(function(data){
+    return openDb().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("dashcamChunks", "readwrite");
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ reject(tx.error); };
+        tx.onabort = function(){ reject(tx.error || new Error("Save aborted")); };
+        tx.objectStore("dashcamChunks").put({seq:meta.seq, data:data,
+          type:blob.type || dashcam.mime, savedAt:meta.savedAt, size:meta.size});
+      });
+    });
+  });
+}
+function loadDashcamChunks(){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("dashcamChunks", "readonly")
+        .objectStore("dashcamChunks").getAll();
+      req.onsuccess = function(){
+        var rows = req.result || [];
+        rows.sort(function(a, b){ return a.seq - b.seq; });
+        resolve(rows);
+      };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function deleteDashcamChunks(seqs){
+  if(!seqs.length) return Promise.resolve();
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("dashcamChunks", "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      var store = tx.objectStore("dashcamChunks");
+      seqs.forEach(function(seq){ store.delete(seq); });
+    });
+  }).catch(function(){});
+}
+function clearDashcamStore(){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("dashcamChunks", "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      tx.objectStore("dashcamChunks").clear();
+    });
+  }).catch(function(){});
+}
+/* Rolling loop: delete every chunk older than the chosen loop length. */
+function pruneDashcam(now){
+  now = now || Date.now();
+  var cutoff = now - Number(profile.dashcamLoop) * 60000;
+  var old = dashcam.chunks.filter(function(c){ return c.savedAt <= cutoff; });
+  if(!old.length) return;
+  var oldSeqs = {};
+  old.forEach(function(c){ oldSeqs[c.seq] = true; dashcam.bytes -= c.size || 0; });
+  dashcam.chunks = dashcam.chunks.filter(function(c){ return !oldSeqs[c.seq]; });
+  dashcam.fallbackChunks = dashcam.fallbackChunks.filter(function(c){
+    return !oldSeqs[c.seq];
+  });
+  if(dashcam.bytes < 0) dashcam.bytes = 0;
+  deleteDashcamChunks(old.map(function(c){ return c.seq; }));
+  updateDashcamDom();
+}
+/* ---------- Firebase Storage upload (opt-in + signed in only) ----------
+   Path: users/{uid}/incidents/{incidentId}/chunk-000001.webm
+   The dashcam loop itself is never uploaded; only chunks preserved into
+   an incident (pre-stop + stop) upload, and only when opted in. */
+function chunkExt(type){
+  type = String(type || "");
+  if(type.indexOf("mp4") >= 0) return "mp4";
+  if(type.indexOf("ogg") >= 0) return "ogg";
+  return "webm";
+}
+function uploadRef(s, seq, type){
+  var name = "chunk-" + ("000000" + seq).slice(-6) + "." + chunkExt(type);
+  return firebaseStorage.ref("users/" + currentUser.uid +
+    "/incidents/" + s.incidentId + "/" + name);
+}
+function canUpload(s){
+  /* LOCAL PROTOTYPE: upload disabled. Recordings stay on this device. */
+  return false;
+}
+function uploadChunk(s, seq, data, type, isPre){
+  /* LOCAL PROTOTYPE: no upload. Chunks are already in IndexedDB via persistChunk. */
+  return Promise.resolve(false);
+  if(s.uploadedSeqs && s.uploadedSeqs[seq]) return Promise.resolve(true);
+  s.uploadTotal = (s.uploadTotal || 0) + 1;
+  if(!canUpload(s)){ refreshLiveMeta(); return Promise.resolve(false); }
+  s.uploadActive = (s.uploadActive || 0) + 1;
+  refreshLiveMeta();
+  var ref;
+  try{ ref = uploadRef(s, seq, type); }
+  catch(e){
+    s.uploadActive--; s.uploadFailed = (s.uploadFailed || 0) + 1;
+    refreshLiveMeta();
+    return Promise.resolve(false);
+  }
+  return ref.put(data, {contentType:type || s.mime || "application/octet-stream",
+    customMetadata:{seq:String(seq), preStop:isPre ? "true" : "false",
+      incidentId:s.incidentId}}).then(function(){
+    s.uploadActive--;
+    s.uploadDone = (s.uploadDone || 0) + 1;
+    s.uploadedSeqs[seq] = true;
+    if(s.failedSeqs) delete s.failedSeqs[seq];
+    s.lastUploadedAt = fmtClock(new Date());
+    refreshLiveMeta();
+    if(view.name === "log" || view.name === "prestop") render();
+    return true;
+  }).catch(function(){
+    s.uploadActive--;
+    s.uploadFailed = (s.uploadFailed || 0) + 1;
+    s.failedSeqs[seq] = true;
+    refreshLiveMeta();
+    if(view.name === "log" || view.name === "prestop") render();
+    return false;
+  });
+}
+function retryUploads(s){
+  if(!s || !s.uploadEnabled || s.recMode !== "real" || s.uploadActive) return;
+  if(!currentUser || !firebaseStorage){
+    logMsg = "Sign in first — recording is still on this phone only.";
+    if(view.name === "log") render();
+    return;
+  }
+  /* Recount from scratch for chunks not yet uploaded. */
+  s.uploadFailed = 0; s.failedSeqs = {};
+  s.uploadTotal = s.uploadDone || 0;
+  loadPersistedChunks(s.incidentId).catch(function(){ return []; }).then(function(rows){
+    var seen = {};
+    rows.forEach(function(r){
+      seen[r.seq] = true;
+      if(!s.uploadedSeqs[r.seq])
+        uploadChunk(s, r.seq, r.data, r.type, r.seq < (s.preStopCount || 0) &&
+          !s.preStopDiscarded);
+    });
+    (s.fallbackChunks || []).forEach(function(f){
+      if(!seen[f.seq] && !s.uploadedSeqs[f.seq])
+        uploadChunk(s, f.seq, f.data, f.type, f.seq < (s.preStopCount || 0));
+    });
+    refreshLiveMeta();
+    if(view.name === "log") render();
+  });
+}
+function deleteUploadedChunks(s, seqs){
+  if(!canUpload(s) || !seqs.length) return Promise.resolve();
+  return Promise.all(seqs.map(function(seq){
+    if(!s.uploadedSeqs[seq]) return Promise.resolve();
+    return uploadRef(s, seq, s.mime).delete().then(function(){
+      delete s.uploadedSeqs[seq];
+      s.uploadDone = Math.max(0, (s.uploadDone || 0) - 1);
+      s.uploadTotal = Math.max(0, (s.uploadTotal || 0) - 1);
+    }).catch(function(){
+      logMsg = "Pre-stop discarded on phone. Deleting its uploaded copy failed.";
+    });
+  }));
+}
+function incidentMeta(s){
+  return {id:s.incidentId, mime:s.mime, startedClock:s.startedClock,
+    createdAt:s.createdAt, preStopCount:s.preStopCount || 0,
+    preStopLoopMinutes:s.preStopLoopMinutes || Number(profile.dashcamLoop),
+    preStopKept:!s.preStopDiscarded, hasVideo:!!s.hasVideo,
+    bytes:s.bytes || 0};
+}
+function updateSavedRecording(s){
+  savedRecording = {incidentId:s.incidentId, mime:s.mime,
+    startedClock:s.startedClock, chunks:s.persistedChunks,
+    preStopCount:s.preStopCount || 0, preStopKept:!s.preStopDiscarded,
+    hasVideo:!!s.hasVideo};
+}
+function persistChunk(s, seq, blob, isPre){
+  var type = (blob && blob.type) || s.mime;
+  var size = blob && blob.size != null ? blob.size
+    : (blob && blob.byteLength != null ? blob.byteLength : 0);
+  var dataPromise = blob && blob.arrayBuffer ? blob.arrayBuffer() : Promise.resolve(blob);
+  return dataPromise.then(function(data){
+    return openDb().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction(["chunks","incidents"], "readwrite");
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ reject(tx.error); };
+        tx.onabort = function(){ reject(tx.error || new Error("Save aborted")); };
+        var chunksStore = tx.objectStore("chunks");
+        var incidentsStore = tx.objectStore("incidents");
+        chunksStore.put({incidentId:s.incidentId, seq:seq, data:data,
+          type:type, savedAt:Date.now(), size:size, preStop:!!isPre});
+        incidentsStore.put(incidentMeta(s));
+        if(!s.cleanedOld){
+          s.cleanedOld = true;
+          var ck = chunksStore.getAllKeys();
+          ck.onsuccess = function(){
+            ck.result.forEach(function(k){
+              if(k[0] !== s.incidentId) chunksStore.delete(k);
+            });
+          };
+          var ik = incidentsStore.getAllKeys();
+          ik.onsuccess = function(){
+            ik.result.forEach(function(k){
+              if(k !== s.incidentId) incidentsStore.delete(k);
+            });
+          };
+        }
+      });
+    });
+  }).then(function(){ return countPersisted(s.incidentId); });
+}
+function updateIncidentMeta(s){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("incidents", "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      tx.objectStore("incidents").put(incidentMeta(s));
+    });
+  }).catch(function(){});
+}
+function saveChunk(s, blob){
+  var seq = s.nextSeq++;
+  s.bytes = (s.bytes || 0) + (blob.size || 0);
+  persistChunk(s, seq, blob, false).then(function(count){
+    s.persistedChunks = Math.max(s.persistedChunks, count);
+    s.chunks = totalChunks(s);
+    updateSavedRecording(s);
+    refreshLiveMeta();
+    if(view.name === "log" || view.name === "prestop") render();
+  }).catch(function(){
+    s.persistFailed = true;
+    s.fallbackChunks.push({seq:seq, data:blob, type:blob.type || s.mime});
+    s.chunks = totalChunks(s);
+    refreshLiveMeta();
+    if(view.name === "log" || view.name === "prestop") render();
+  });
+  uploadChunk(s, seq, blob, blob.type || s.mime, false);
+}
+/* Copy the preserved loop into the incident as its first chunks, so the
+   saved recording is pre-stop minutes followed by the stop itself. */
+function copyPreStopIntoIncident(s, rows, fallback){
+  var jobs = [];
+  rows.forEach(function(r, i){ jobs.push({seq:i, data:r.data, type:r.type}); });
+  (fallback || []).forEach(function(f){
+    if(!jobs.some(function(j){ return j.seq === f.seq; }))
+      jobs.push({seq:f.seq, data:f.data, type:f.type});
+  });
+  jobs.sort(function(a, b){ return a.seq - b.seq; });
+  var chain = Promise.resolve();
+  jobs.forEach(function(job){
+    chain = chain.then(function(){
+      if(s.preStopDiscarded) return null;
+      var blob = job.data instanceof Blob ? job.data
+        : new Blob([job.data], {type:job.type || s.mime});
+      return persistChunk(s, job.seq, blob, true).then(function(count){
+        s.persistedChunks = Math.max(s.persistedChunks, count);
+        s.chunks = totalChunks(s);
+        updateSavedRecording(s);
+        refreshLiveMeta();
+      }).catch(function(){
+        s.persistFailed = true;
+        s.fallbackChunks.push({seq:job.seq, data:blob, type:job.type || s.mime});
+        s.chunks = totalChunks(s);
+        refreshLiveMeta();
+      }).then(function(){
+        if(!s.preStopDiscarded)
+          return uploadChunk(s, job.seq, blob, job.type || s.mime, true);
+      });
+    });
+  });
+  return chain.then(function(){ return clearDashcamStore(); });
+}
+function downloadRecording(incidentId, mime, fallback){
+  var wait = (stop && stop.incidentId === incidentId && stop.preCopyPromise)
+    ? stop.preCopyPromise.catch(function(){}) : Promise.resolve();
+  wait.then(function(){
+    return loadPersistedChunks(incidentId).catch(function(){ return []; });
+  }).then(function(rows){
+    var seen = {}, parts = [];
+    rows.map(function(r){ return {seq:r.seq, data:r.data, type:r.type}; })
+      .concat(fallback || []).forEach(function(part){
+        if(seen[part.seq]) return;
+        seen[part.seq] = true;
+        parts.push(part);
+      });
+    parts.sort(function(a, b){ return a.seq - b.seq; });
+    if(!parts.length){
+      if(savedRecording && savedRecording.incidentId === incidentId) savedRecording = null;
+      logMsg = "No saved recording.";
+      render();
+      return;
+    }
+    var type = mime || parts[0].type || "audio/webm";
+    var ext = type.indexOf("mp4") >= 0 ? "mp4" : (type.indexOf("ogg") >= 0 ? "ogg" : "webm");
+    saveBlob(new Blob(parts.map(function(part){ return part.data; }), {type:type}),
+      "traffic-stop-recording." + ext);
+  });
+}
+function deleteSavedRecording(){
+  if(!savedRecording) return;
+  var id = savedRecording.incidentId;
+  /* LOCAL PROTOTYPE: nothing was ever uploaded, so there is no cloud copy to delete. */
+  openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction(["chunks","incidents"], "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      tx.onabort = function(){ reject(tx.error || new Error("Delete aborted")); };
+      var chunksStore = tx.objectStore("chunks");
+      var keys = chunksStore.index("byIncident").getAllKeys(window.IDBKeyRange.only(id));
+      keys.onsuccess = function(){
+        keys.result.forEach(function(k){ chunksStore.delete(k); });
+      };
+      tx.objectStore("incidents").delete(id);
+    });
+  }).then(function(){
+    if(savedRecording && savedRecording.incidentId === id) savedRecording = null;
+    if(stop && stop.incidentId === id){ stop.persistedChunks = 0; stop.chunks = totalChunks(stop); }
+    render();
+  }).catch(function(){ render(); });
+}
+function restoreSavedRecording(){
+  openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("incidents", "readonly").objectStore("incidents").getAll();
+      req.onsuccess = function(){ resolve(req.result || []); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }).then(function(incidents){
+    if(!incidents.length || (stop && stop.persistedChunks > 0)) return null;
+    incidents.sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
+    var latest = incidents[0];
+    return countPersisted(latest.id).then(function(count){
+      if(count > 0 && !(stop && stop.persistedChunks > 0)){
+        savedRecording = {incidentId:latest.id, mime:latest.mime || "",
+          startedClock:latest.startedClock || "", chunks:count,
+          preStopCount:latest.preStopCount || 0,
+          preStopKept:latest.preStopKept !== false,
+          hasVideo:!!latest.hasVideo};
+      }
+    });
+  }).then(function(){
+    if(!savedRecording) return;
+    if(view.name === "ready") render();
+    else if(view.name === "setup" && view.id === "state" && !stop) go("ready");
+  }).catch(function(){});
+}
+function locShort(){
+  if(!stop) return "";
+  var p = stop.passenger ? "Passenger · " : "";
+  var spd = (route.active && route.speedMph != null)
+    ? " · " + Math.round(route.speedMph) + " mph" : "";
+  if(stop.locationState === "finding") return p + "Finding location…" + spd;
+  if(stop.locationState === "real") return p + "Location saved" + spd;
+  if(stop.locationState === "off") return p + "Location off";
+  return p + "Simulated location" + spd;
+}
+function refreshLiveMeta(){
+  var c = $("chunks"), l = $("locStatus"), u = $("uploadStatus");
+  if(c) c.textContent = chunkText();
+  if(l) l.textContent = locShort();
+  if(u) u.textContent = uploadShort();
+}
+function simulatedRecording(s){
+  s.recMode = "simulated";
+  s.hasVideo = false;
+  s.chunks = (s.preStopCount || 0) + Math.floor((s.tick || 0) / 6);
+  refreshLiveMeta();
+}
+function pickMime(hasVideo){
+  var types = hasVideo
+    ? ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"]
+    : ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+  if(window.MediaRecorder && MediaRecorder.isTypeSupported){
+    for(var i=0;i<types.length;i++)
+      if(MediaRecorder.isTypeSupported(types[i])) return types[i];
+  }
+  return "";
+}
+/* Ask for mic (+ camera if video is on). If camera is denied but the mic
+   works, fall back to audio only and say so. */
+function requestStream(wantVideo){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
+     !window.MediaRecorder)
+    return Promise.reject(new Error("Recording unavailable"));
+  var first = wantVideo
+    ? navigator.mediaDevices.getUserMedia({audio:true, video:true})
+    : navigator.mediaDevices.getUserMedia({audio:true});
+  return first.then(function(stream){
+    return {stream:stream, video:!!(wantVideo && stream.getVideoTracks().length),
+      note:""};
+  }).catch(function(err){
+    if(!wantVideo) throw err;
+    return navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      return {stream:stream, video:false,
+        note:"Camera unavailable \u2014 audio only."};
+    });
+  });
+}
+function startRecording(s){
+  requestStream(profile.recordVideo === "on").then(function(got){
+    if(stop !== s || s.endedAt){
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      return;
+    }
+    try{
+      var mime = pickMime(got.video);
+      var rec = new MediaRecorder(got.stream, mime ? {mimeType:mime} : undefined);
+      s.recorder = rec; s.stream = got.stream;
+      s.mime = mime || rec.mimeType || (got.video ? "video/webm" : "audio/webm");
+      s.hasVideo = got.video; s.recNote = got.note;
+      s.recMode = "real"; s.chunks = totalChunks(s);
+      rec.ondataavailable = function(ev){
+        if(ev.data && ev.data.size > 0 && !s.discardFinal) saveChunk(s, ev.data);
+      };
+      rec.onstop = function(){
+        got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      };
+      rec.start(CHUNK_MS);
+    }catch(e){
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      simulatedRecording(s);
+    }
+    refreshLiveMeta();
+    if(view.name === "live") render();
+  }).catch(function(){
+    if(stop === s && !s.endedAt){
+      simulatedRecording(s);
+      if(view.name === "live") render();
+    }
+  });
+}
+/* ---------- dashcam loop ---------- */
+function requestDashcamLocation(){
+  if(profile.locationPerm === "off"){
+    dashcam.locationState = "off"; dashcam.locationText = "Location off";
+    return;
+  }
+  if(!navigator.geolocation){
+    dashcam.locationState = "simulated";
+    dashcam.locationText = "Simulated location";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    dashcam.locationState = "real";
+    dashcam.locationText = pos.coords.latitude.toFixed(5) + ", " +
+      pos.coords.longitude.toFixed(5);
+    updateDashcamDom();
+  }, function(){
+    dashcam.locationState = "simulated";
+    dashcam.locationText = "Simulated location";
+    updateDashcamDom();
+  }, {enableHighAccuracy: profile.locationPerm === "precise",
+      timeout:10000, maximumAge:0});
+}
+function addDashcamChunk(blob){
+  var meta = {seq:dashcam.seq++, savedAt:Date.now(),
+    size:blob ? (blob.size || 0) : 0};
+  dashcam.chunks.push(meta);
+  dashcam.bytes += meta.size;
+  pruneDashcam(meta.savedAt);
+  if(blob){
+    persistDashcamChunk(meta, blob).catch(function(){
+      dashcam.persistFailed = true;
+      dashcam.fallbackChunks.push({seq:meta.seq, data:blob,
+        type:blob.type || dashcam.mime});
+    });
+  }
+  updateDashcamDom();
+}
+function startDashcam(){
+  if(dashcam.active || dashcam.mode === "asking") return;
+  profile.dashcamMode = "on";
+  dashcam.mode = "asking"; dashcam.inStop = false; dashcam.recNote = "";
+  updateDashcamDom();
+  requestDashcamLocation();
+  requestStream(profile.recordVideo === "on").then(function(got){
+    if(profile.dashcamMode !== "on"){
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      dashcam.mode = "off";
+      return;
+    }
+    try{
+      var mime = pickMime(got.video);
+      var rec = new MediaRecorder(got.stream, mime ? {mimeType:mime} : undefined);
+      dashcam.recorder = rec; dashcam.stream = got.stream;
+      dashcam.mime = mime || rec.mimeType || (got.video ? "video/webm" : "audio/webm");
+      dashcam.videoActive = got.video; dashcam.recNote = got.note;
+      dashcam.mode = "real"; dashcam.active = true;
+      dashcam.startedAt = Date.now();
+      rec.ondataavailable = function(ev){
+        if(ev.data && ev.data.size > 0 && dashcam.active) addDashcamChunk(ev.data);
+      };
+      rec.onstop = function(){
+        got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      };
+      rec.start(CHUNK_MS);
+    }catch(e){
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      startSimulatedDashcam();
+    }
+    if(view.name === "dashcam" || view.name === "ready" || view.name === "log" ||
+       (view.name === "setup" && view.id === "dashcam")) render();
+    else updateDashcamDom();
+  }).catch(function(){
+    if(profile.dashcamMode === "on") startSimulatedDashcam();
+  });
+}
+function startSimulatedDashcam(){
+  dashcam.mode = "simulated"; dashcam.active = true;
+  dashcam.videoActive = false; dashcam.stream = null; dashcam.recorder = null;
+  dashcam.mime = ""; dashcam.startedAt = Date.now();
+  dashcam.recNote = "Mic/camera unavailable or denied.";
+  if(dashcam.simTimer) clearInterval(dashcam.simTimer);
+  dashcam.simTimer = setInterval(function(){
+    if(dashcam.active && dashcam.mode === "simulated") addDashcamChunk(null);
+  }, CHUNK_MS);
+  if(view.name === "dashcam" || view.name === "ready" || view.name === "log" ||
+     (view.name === "setup" && view.id === "dashcam")) render();
+  else updateDashcamDom();
+}
+function stopDashcam(clearLoop){
+  if(dashcam.simTimer){ clearInterval(dashcam.simTimer); dashcam.simTimer = null; }
+  var rec = dashcam.recorder, stream = dashcam.stream;
+  dashcam.active = false; dashcam.mode = "off"; dashcam.videoActive = false;
+  dashcam.recorder = null; dashcam.stream = null; dashcam.inStop = false;
+  if(rec && rec.state !== "inactive"){ try{ rec.stop(); }catch(e){} }
+  else if(stream) stream.getTracks().forEach(function(tr){ tr.stop(); });
+  if(clearLoop){
+    dashcam.chunks = []; dashcam.bytes = 0; dashcam.fallbackChunks = [];
+    dashcam.persistFailed = false;
+    clearDashcamStore();
+  }
+  updateDashcamDom();
+}
+function turnDashcamOff(){
+  profile.dashcamMode = "off";
+  stopDashcam(true);
+}
+setInterval(function(){
+  if(dashcam.active) pruneDashcam();
+  updateDashcamDom();
+}, 1000);
+function fallbackLocation(s){
+  s.locationState = profile.locationPerm === "off" ? "off" : "simulated";
+  s.locationText = (profile.jurisdictionOther || profile.jurisdiction) + " (simulated)";
+}
+function requestLocation(s){
+  if(profile.locationPerm === "off") return;
+  if(!navigator.geolocation){ fallbackLocation(s); refreshLiveMeta(); return; }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    if(stop !== s) return;
+    var c = pos.coords;
+    s.lat = c.latitude; s.lon = c.longitude;
+    s.locationState = "real";
+    s.locationText = c.latitude.toFixed(5) + ", " + c.longitude.toFixed(5) +
+      (c.accuracy ? " (±" + Math.round(c.accuracy) + " m)" : "");
+    refreshLiveMeta();
+    if(view.name === "log") render();
+  }, function(){
+    if(stop !== s) return;
+    fallbackLocation(s);
+    refreshLiveMeta();
+    if(view.name === "log") render();
+  }, {enableHighAccuracy: profile.locationPerm === "precise", timeout:10000, maximumAge:0});
+}
+/* ---------- map, speedometer, route tracking ----------
+   Leaflet + OpenStreetMap tiles (free, no API key). Speed and route come
+   from Geolocation watchPosition; speed arrives in m/s, shown in mph. */
+var leafletMap = null, routeLine = null, posMarker = null;
+var route = {active:false, watchId:null, points:[], distanceM:0, fixes:0,
+  speedMph:null, maxSpeedMph:null, current:null, accuracy:null,
+  startedAt:null, startedClock:"", segStart:null, activeMs:0,
+  status:"off", error:"", userStopped:false, lastFixAt:null, attempted:false};
+function routeDurationSec(){
+  var ms = route.activeMs + (route.active && route.segStart ? Date.now() - route.segStart : 0);
+  return Math.floor(ms / 1000);
+}
+function fmtDuration(s){
+  s = Math.max(0, Math.floor(s));
+  var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), r = s%60;
+  var mm = (m<10?"0":"")+m, rr = (r<10?"0":"")+r;
+  return h ? h+":"+mm+":"+rr : mm+":"+rr;
+}
+function fmtMiles(m){ return (m/1609.344).toFixed(2) + " mi"; }
+function haversineM(a, b){
+  var R = 6371000, rad = Math.PI/180;
+  var dLat = (b[0]-a[0])*rad, dLon = (b[1]-a[1])*rad;
+  var s = Math.sin(dLat/2)*Math.sin(dLat/2) +
+    Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function coordText(p){ return p ? p[0].toFixed(5) + ", " + p[1].toFixed(5) : "—"; }
+function routeStatusText(){
+  if(profile.locationPerm === "off")
+    return "Location is off in setup. Turn it on in Edit setup to track your route and speed.";
+  if(route.status === "denied")
+    return route.error || "Location permission denied. Speed and route can’t track.";
+  if(route.active && !route.fixes) return "Finding GPS…";
+  if(route.active) return "<b>Tracking.</b> Started " + esc(route.startedClock) +
+    (route.accuracy ? " · GPS ±" + Math.round(route.accuracy) + " m" : "");
+  if(route.points.length) return "Tracking paused. " + fmtMiles(route.distanceM) +
+    " recorded so far. Start tracking to continue, or clear the route.";
+  if(route.error) return esc(route.error);
+  return "Tap Start tracking before you drive. Your route and speed are kept on this phone and added to the stop log.";
+}
+function updateDriveDom(){
+  var sp = $("speedNum"); if(sp) sp.textContent =
+    route.speedMph == null ? "—" : String(Math.round(route.speedMph));
+  var d = $("driveDist"); if(d) d.textContent = fmtMiles(route.distanceM);
+  var t = $("driveTime"); if(t) t.textContent = fmtDuration(routeDurationSec());
+  var st = $("driveStatus"); if(st) st.innerHTML = routeStatusText();
+  var tg = $("trackToggle");
+  if(tg){
+    tg.textContent = route.active ? tr("stopTracking") : tr("startTracking");
+    tg.disabled = profile.locationPerm === "off";
+    tg.setAttribute("aria-pressed", route.active);
+  }
+}
+function drawRouteOnMap(points, current){
+  if(!leafletMap || !window.L) return;
+  if(routeLine){ leafletMap.removeLayer(routeLine); routeLine = null; }
+  if(posMarker){ leafletMap.removeLayer(posMarker); posMarker = null; }
+  if(points.length > 1)
+    routeLine = L.polyline(points, {color:"#173d57", weight:5, opacity:.9}).addTo(leafletMap);
+  if(points.length)
+    L.circleMarker(points[0], {radius:7, color:"#fff", weight:2,
+      fillColor:"#1a7f37", fillOpacity:1}).addTo(leafletMap).bindTooltip("Start");
+  var end = current || (points.length ? points[points.length-1] : null);
+  if(end)
+    posMarker = L.circleMarker(end, {radius:8, color:"#fff", weight:2,
+      fillColor:"#0b6bcb", fillOpacity:1}).addTo(leafletMap);
+}
+function initMap(points, current){
+  var el = $("map");
+  if(!el) return;
+  if(!window.L){
+    el.innerHTML = '<div class="map-fallback">Map couldn’t load. ' +
+      'Speed and route tracking still work below.</div>';
+    return;
+  }
+  var center = current || (points.length ? points[points.length-1] : [39.5, -98.35]);
+  leafletMap = L.map(el, {zoomControl:true, attributionControl:true})
+    .setView(center, points.length || current ? 16 : 4);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom:19, attribution:"© OpenStreetMap contributors"
+  }).addTo(leafletMap);
+  drawRouteOnMap(points, current);
+  if(points.length > 1 && view.name === "route")
+    leafletMap.fitBounds(L.latLngBounds(points), {padding:[24,24]});
+  setTimeout(function(){ if(leafletMap) leafletMap.invalidateSize(); }, 60);
+}
+function onRouteFix(pos){
+  var c = pos.coords;
+  var here = [c.latitude, c.longitude];
+  route.fixes++;
+  route.current = here;
+  route.accuracy = c.accuracy || null;
+  route.status = "tracking"; route.error = "";
+  route.speedMph = (c.speed == null || isNaN(c.speed)) ? null : c.speed * 2.236936;
+  if(route.speedMph != null)
+    route.maxSpeedMph = Math.max(route.maxSpeedMph || 0, route.speedMph);
+  var now = Date.now();
+  var last = route.points.length ? route.points[route.points.length-1] : null;
+  if(!last){
+    route.points.push(here);
+  } else {
+    var seg = haversineM(last, here);
+    var dt = route.lastFixAt ? (now - route.lastFixAt)/1000 : 0;
+    var glitch = dt > 0 && seg/dt > 70; /* faster than ~157 mph: GPS jump */
+    if(seg >= 5 && !glitch && (!c.accuracy || c.accuracy <= 100)){
+      route.points.push(here);
+      route.distanceM += seg;
+    }
+  }
+  route.lastFixAt = now;
+  if(stop && !stop.endedAt){
+    stop.lat = c.latitude; stop.lon = c.longitude;
+    stop.locationState = "real";
+    stop.locationText = c.latitude.toFixed(5) + ", " + c.longitude.toFixed(5) +
+      (c.accuracy ? " (±" + Math.round(c.accuracy) + " m)" : "");
+    refreshLiveMeta();
+  }
+  if(view.name === "drive"){
+    updateDriveDom();
+    if(leafletMap && window.L){
+      var first = route.fixes === 1;
+      drawRouteOnMap(route.points, here);
+      if(first) leafletMap.setView(here, 16);
+      else if(!leafletMap.getBounds().contains(here)) leafletMap.panTo(here);
+    }
+  }
+}
+function onRouteError(err){
+  if(err && err.code === 1){
+    route.status = "denied";
+    route.error = "Location permission denied. Speed and route can’t track. " +
+      "You can allow location in your browser settings, then tap Start tracking.";
+    if(route.watchId != null && navigator.geolocation)
+      navigator.geolocation.clearWatch(route.watchId);
+    route.watchId = null; route.active = false; route.speedMph = null;
+    if(route.segStart){ route.activeMs += Date.now() - route.segStart; route.segStart = null; }
+    if(stop && !stop.endedAt && stop.locationState === "finding") fallbackLocation(stop);
+  } else {
+    route.status = "waiting";
+    route.error = "GPS is not available yet. Still trying…";
+  }
+  if(view.name === "drive") updateDriveDom();
+  refreshLiveMeta();
+}
+function startRouteTracking(){
+  if(route.active) return;
+  if(profile.locationPerm === "off"){ route.status = "off"; updateDriveDom(); return; }
+  if(!navigator.geolocation){
+    route.status = "denied";
+    route.error = "This browser has no location. Speed and route can’t track.";
+    updateDriveDom();
+    return;
+  }
+  route.userStopped = false;
+  route.attempted = true;
+  route.active = true;
+  route.status = route.fixes ? "tracking" : "finding";
+  route.error = "";
+  if(!route.startedAt){ route.startedAt = Date.now(); route.startedClock = fmtClock(new Date()); }
+  route.segStart = Date.now();
+  route.watchId = navigator.geolocation.watchPosition(onRouteFix, onRouteError, {
+    enableHighAccuracy: profile.locationPerm === "precise",
+    maximumAge: 1000, timeout: 20000
+  });
+  updateDriveDom();
+}
+function pauseRouteTracking(){
+  if(route.watchId != null && navigator.geolocation)
+    navigator.geolocation.clearWatch(route.watchId);
+  route.watchId = null; route.active = false; route.speedMph = null;
+  if(route.segStart){ route.activeMs += Date.now() - route.segStart; route.segStart = null; }
+  if(route.status !== "denied") route.status = "paused";
+  updateDriveDom();
+}
+function clearRoute(){
+  pauseRouteTracking();
+  route.points = []; route.distanceM = 0; route.fixes = 0;
+  route.current = null; route.accuracy = null; route.maxSpeedMph = null;
+  route.startedAt = null; route.startedClock = ""; route.activeMs = 0;
+  route.status = "off"; route.error = ""; route.userStopped = false; route.lastFixAt = null;
+  route.attempted = false;
+}
+function finalizeRouteIntoStop(){
+  if(!stop) return;
+  var wasActive = route.active;
+  pauseRouteTracking();
+  stop.route = {
+    points: route.points.slice(),
+    distanceM: route.distanceM,
+    durationSec: routeDurationSec(),
+    startedClock: route.startedClock || stop.startedClock,
+    endedClock: fmtClock(new Date()),
+    start: route.points.length ? route.points[0] : null,
+    end: route.current || (route.points.length ? route.points[route.points.length-1] : null),
+    maxSpeedMph: route.maxSpeedMph,
+    fixes: route.fixes,
+    tracked: wasActive || route.attempted || route.fixes > 0 || route.points.length > 0
+  };
+  clearRoute();
+}
+function routeSummaryText(r){
+  if(!r || !r.tracked) return "";
+  if(!r.points.length) return "Route: no GPS points recorded.";
+  return "Route: " + fmtMiles(r.distanceM) + " in " + fmtDuration(r.durationSec) +
+    ", " + r.startedClock + " – " + r.endedClock +
+    (r.maxSpeedMph != null ? ", top speed " + Math.round(r.maxSpeedMph) + " mph" : "") + ".";
+}
+setInterval(function(){ if(view.name === "drive") updateDriveDom(); }, 1000);
+
+function startStop(how){
+  if(stop && !stop.endedAt){ go("live"); return; }
+  /* Preserve the dashcam loop: snapshot it, keep recording seamlessly
+     with the same recorder, and copy the loop in as the first chunks. */
+  var fromDashcam = profile.dashcamMode === "on" && dashcam.active;
+  var preMeta = fromDashcam ? dashcam.chunks.slice() : [];
+  var preCount = preMeta.length;
+  var preBytes = preMeta.reduce(function(sum, c){ return sum + (c.size || 0); }, 0);
+  var preSimulated = fromDashcam && dashcam.mode === "simulated";
+  var preFallback = [];
+  if(fromDashcam && !preSimulated){
+    var indexBySeq = {};
+    preMeta.forEach(function(c, i){ indexBySeq[c.seq] = i; });
+    preFallback = dashcam.fallbackChunks
+      .filter(function(f){ return indexBySeq[f.seq] != null; })
+      .map(function(f){ return {seq:indexBySeq[f.seq], data:f.data, type:f.type}; });
+  }
+  stop = {startedClock:fmtClock(new Date()), endedClock:"", duration:"",
+    chunks:preCount, used:[], interrupted:false, endedAt:null, how:how, tick:0, timerId:null,
+    passenger:passengerMode, account:accountLabel(),
+    recMode: fromDashcam ? (preSimulated ? "simulated" : "real") : "asking",
+    mime: fromDashcam ? dashcam.mime : "",
+    hasVideo: fromDashcam ? dashcam.videoActive : profile.recordVideo === "on",
+    recNote: fromDashcam ? dashcam.recNote : "",
+    incidentId:Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
+    createdAt:Date.now(), nextSeq:preCount, persistedChunks:0, fallbackChunks:[],
+    persistFailed:false, bytes:preBytes, cleanedOld:false,
+    preStopCount:preCount, preStopBytes:preBytes,
+    preStopLoopMinutes:Number(profile.dashcamLoop),
+    preStopDiscarded:false, preStopSimulated:preSimulated, preCopyPromise:null,
+    recorder:null, stream:null, discardFinal:false,
+    lat:null, lon:null,
+    uploadEnabled: profile.storage === "upload",
+    uploadTotal:0, uploadDone:0, uploadFailed:0, uploadActive:0,
+    uploadedSeqs:{}, failedSeqs:{}, lastUploadedAt:"",
+    alertDue: (profile.contactName.trim() && profile.alertWhen === "start") ? "start" : "",
+    alertPreparedAt:"",
+    locationState: profile.locationPerm === "off" ? "off" : "finding",
+    locationText:(profile.jurisdictionOther || profile.jurisdiction) + " (simulated)"};
+  var s = stop;
+  if(fromDashcam){
+    if(dashcam.simTimer){ clearInterval(dashcam.simTimer); dashcam.simTimer = null; }
+    s.recorder = dashcam.recorder; s.stream = dashcam.stream;
+    dashcam.recorder = null; dashcam.stream = null;
+    dashcam.active = false; dashcam.mode = "off"; dashcam.videoActive = false;
+    dashcam.inStop = true;
+    dashcam.chunks = []; dashcam.bytes = 0; dashcam.fallbackChunks = [];
+    if(s.recorder){
+      s.recorder.ondataavailable = function(ev){
+        if(ev.data && ev.data.size > 0 && !s.discardFinal) saveChunk(s, ev.data);
+      };
+      var stream = s.stream;
+      s.recorder.onstop = function(){
+        if(stream) stream.getTracks().forEach(function(tr){ tr.stop(); });
+      };
+    }
+    if(dashcam.locationState === "real" && dashcam.locationText){
+      s.locationState = "real"; s.locationText = dashcam.locationText;
+    }
+  }
+  ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.96; logMsg = "";
+  response = {line:openingLine(), does: passengerMode
+    ? "Hands visible. Stay seated unless told to get out."
+    : "Hands on the wheel, window down."};
+  stop.used.push({id:"A1", officer:"First contact", line:openingLine(), at:"00:00"});
+  if(preCount)
+    stop.used.push({id:"pre-stop", officer:"Dashcam",
+      line:preStopLabel(stop) + " preserved.", at:"00:00"});
+  if(profile.commStyle === "text") document.body.classList.add("largetext");
+  speak(openingLine());
+  stop.timerId = setInterval(function(){
+    s.tick++;
+    if(s.recMode === "simulated")
+      s.chunks = (s.preStopCount || 0) + Math.floor(s.tick / 6);
+    var t = $("timer");
+    if(t) t.textContent = fmtElapsed(elapsed());
+    updateRecPill();
+    refreshLiveMeta();
+    if(s.tick === 900 && profile.contactName.trim() &&
+       profile.alertWhen !== "never" && !s.alertPreparedAt){
+      s.alertDue = "long";
+      if(view.name === "live") render();
+    }
+  }, 1000);
+  go("live");
+  if(fromDashcam && !preSimulated && preCount){
+    s.preCopyPromise = loadDashcamChunks().catch(function(){ return []; })
+      .then(function(rows){
+        var keep = {};
+        preMeta.forEach(function(c){ keep[c.seq] = true; });
+        rows = rows.filter(function(r){ return keep[r.seq]; });
+        /* Stored rows keep dashcam seqs; renumber to incident order. */
+        var indexBySeq = {};
+        preMeta.forEach(function(c, i){ indexBySeq[c.seq] = i; });
+        rows.forEach(function(r){ r.seq = indexBySeq[r.seq]; });
+        return copyPreStopIntoIncident(s, rows, preFallback);
+      });
+  } else if(fromDashcam){
+    clearDashcamStore();
+  } else {
+    startRecording(s);
+  }
+  if(profile.locationPerm !== "off"){
+    if(route.userStopped) requestLocation(s);
+    else startRouteTracking();
+  }
+  if(profile.firearm === "opening"){
+    setTimeout(function(){
+      if(stop === s && !s.endedAt){
+        var c4 = TRIGGERS.filter(function(x){ return x.id==="C4"; })[0];
+        fireTrigger(c4);
+      }
+    }, 3000);
+  }
+}
+function resumeDashcam(){
+  dashcam.inStop = false;
+  if(profile.dashcamMode === "on" && !dashcam.active) startDashcam();
+}
+function endStop(interrupted){
+  clearInterval(stop.timerId);
+  if(stop.recMode === "asking") stop.recMode = totalChunks(stop) ? "real" : "none";
+  if(stop.recorder && stop.recorder.state !== "inactive"){
+    stop.discardFinal = interrupted;
+    try{ stop.recorder.stop(); }catch(e){}
+  } else if(stop.stream){
+    stop.stream.getTracks().forEach(function(tr){ tr.stop(); });
+  }
+  stop.endedAt = Date.now();
+  finalizeRouteIntoStop();
+  stop.endedClock = fmtClock(new Date());
+  stop.duration = fmtElapsed(elapsed());
+  stop.interrupted = interrupted;
+  if(profile.contactName.trim() && profile.alertWhen === "stopped" && !stop.alertPreparedAt)
+    stop.alertDue = "ended";
+  stopSpeech();
+  saidIndex = 0;
+  if(stop.preStopCount && !stop.preStopDiscarded){
+    go("prestop");
+  } else {
+    if(!interrupted) resumeDashcam(); else dashcam.inStop = false;
+    go("log");
+  }
+}
+function finishPreStopDecision(){
+  updateIncidentMeta(stop);
+  updateSavedRecording(stop);
+  if(!stop.interrupted) resumeDashcam(); else dashcam.inStop = false;
+  go("log");
+}
+function discardPreStop(){
+  var s = stop;
+  s.preStopDiscarded = true;
+  var wait = s.preCopyPromise ? s.preCopyPromise.catch(function(){})
+    : Promise.resolve();
+  wait.then(function(){
+    var seqs = [];
+    for(var i=0;i<s.preStopCount;i++) seqs.push(i);
+    s.fallbackChunks = s.fallbackChunks.filter(function(f){
+      return f.seq >= s.preStopCount;
+    });
+    s.bytes = Math.max(0, (s.bytes || 0) - (s.preStopBytes || 0));
+    if(s.recMode === "simulated") s.chunks = stopChunkCount(s);
+    return openDb().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("chunks", "readwrite");
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ reject(tx.error); };
+        var store = tx.objectStore("chunks");
+        seqs.forEach(function(seq){ store.delete([s.incidentId, seq]); });
+      });
+    }).catch(function(){}).then(function(){
+      return countPersisted(s.incidentId).catch(function(){
+        return s.persistedChunks;
+      });
+    }).then(function(count){
+      s.persistedChunks = count;
+      if(s.recMode !== "simulated") s.chunks = totalChunks(s);
+      return deleteUploadedChunks(s, seqs);
+    });
+  }).then(function(){ finishPreStopDecision(); });
+}
+function saveBlob(blob, name){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+}
+function logText(){
+  var lines = ["TRAFFIC STOP LOG",
+    "Status: " + (stop.interrupted ? "Interrupted" : "Ended normally"),
+    "Started: " + stop.startedClock + "  Ended: " + stop.endedClock + "  Length: " + stop.duration,
+    "Role: " + (stop.passenger ? "Passenger" : "Driver"),
+    "Account: " + (stop.account || "Not signed in"),
+    "Place: " + (profile.jurisdictionOther || profile.jurisdiction),
+    "Location: " + stop.locationText,
+    "Recording: " + recordingText(),
+    "Camera: " + (stop.hasVideo ? "Video + audio" : "Audio only")];
+  if(stop.preStopCount)
+    lines.push(preStopLabel(stop) + " (loop set to " + stop.preStopLoopMinutes +
+      " minutes): " + (stop.preStopDiscarded ? "discarded" : "kept") +
+      ", " + chunkWord(stop.preStopCount) + ", " + fmtBytes(stop.preStopBytes || 0));
+  if(stop.route && stop.route.tracked){
+    lines.push(routeSummaryText(stop.route));
+    if(stop.route.points.length){
+      lines.push("Route start: " + coordText(stop.route.start));
+      lines.push("Route end: " + coordText(stop.route.end));
+      lines.push("Route points: " + stop.route.points.length);
+    }
+  }
+  lines.push("Language: " + (profile.language === "es"
+    ? "Spanish (draft translations, attorney review needed)" : "English"));
+  if(profile.contactName.trim()) lines.push("Contact: " + contactText());
+  if(stop.uploadEnabled) lines.push("Upload: " + uploadText());
+  else lines.push("Upload: phone only, nothing uploaded");
+  lines.push("", "What was said:");
+  stop.used.forEach(function(u){ lines.push("["+u.at+"] "+u.officer+" -> "+u.line); });
+  return lines.join("\n");
+}
+
+function copyText(text, msg){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(
+      function(){ logMsg = msg; render(); },
+      function(){ logMsg = "Copy blocked. Use Download."; render(); });
+  } else { logMsg = "Copy unavailable. Use Download."; render(); }
+}
+function shareText(text, title){
+  if(navigator.share){
+    navigator.share({title:title, text:text}).then(
+      function(){ logMsg = "Shared."; render(); },
+      function(){});
+  } else copyText(text, "Copied.");
+}
+function markAlertPrepared(){
+  if(!stop) return;
+  if(!stop.alertPreparedAt)
+    stop.alertPreparedAt = stop.endedAt ? fmtClock(new Date()) : fmtElapsed(elapsed());
+  stop.alertDue = "";
+}
+document.addEventListener("click", function(e){
+  var b = e.target.closest("[data-act]");
+  if(!b) return;
+  var act = b.dataset.act;
+
+  if(act === "opt"){
+    var field = b.dataset.field, value = b.dataset.value;
+    if(field === "dashcamMode" && value === "on" && profile.dashcamMode !== "on"){
+      pendingVideo = false;
+      permReturn = {name:"setup", id:"dashcam"};
+      go("permissions");
+      return;
+    }
+    if(field === "dashcamMode" && value === "off"){ turnDashcamOff(); render(); return; }
+    if(field === "recordVideo" && value === "on" &&
+       profile.dashcamMode === "on" && profile.recordVideo !== "on"){
+      pendingVideo = true;
+      permReturn = {name:"setup", id:"video"};
+      go("permissions");
+      return;
+    }
+    if(field === "recordVideo" && value === "off" &&
+       profile.dashcamMode === "on" && dashcam.videoActive){
+      profile.recordVideo = "off";
+      stopDashcam(true);
+      startDashcam();
+      render();
+      return;
+    }
+    if(field === "language") setLanguage(value);
+    else profile[field] = value;
+    if(field === "dashcamLoop") pruneDashcam();
+    if(field === "firearm" && value !== "opening") profile.firearmConfirmed = false;
+    if(field === "licenseLoc" && value !== "other") profile.licenseLocOther = "";
+    if(field === "regLoc" && value !== "other") profile.regLocOther = "";
+    if(field === "firearmLoc" && value !== "other") profile.firearmLocOther = "";
+    render();
+  }
+  else if(act === "dashcam-open"){ go("dashcam"); }
+  else if(act === "dashcam-back"){ go("ready"); }
+  else if(act === "dashcam-toggle"){
+    if(profile.dashcamMode === "on"){ turnDashcamOff(); render(); }
+    else {
+      pendingVideo = false;
+      permReturn = {name:"dashcam"};
+      go("permissions");
+    }
+  }
+  else if(act === "video-set"){
+    if(b.dataset.value === "on" && profile.recordVideo !== "on"){
+      if(profile.dashcamMode === "on"){
+        pendingVideo = true;
+        permReturn = {name:"dashcam"};
+        go("permissions");
+      } else { profile.recordVideo = "on"; render(); }
+    } else if(b.dataset.value === "off" && profile.recordVideo !== "off"){
+      profile.recordVideo = "off";
+      if(profile.dashcamMode === "on" && dashcam.videoActive){
+        stopDashcam(true);
+        startDashcam();
+      }
+      render();
+    }
+  }
+  else if(act === "perm-cancel"){
+    pendingVideo = false;
+    var cancelTo = permReturn || {name:"ready"};
+    permReturn = null;
+    go(cancelTo.name, cancelTo.id ? {id:cancelTo.id} : null);
+  }
+  else if(act === "perm-allow"){
+    if(pendingVideo){
+      profile.recordVideo = "on";
+      pendingVideo = false;
+      if(dashcam.active) stopDashcam(true);
+    }
+    var allowTo = permReturn || {name:"dashcam"};
+    permReturn = null;
+    startDashcam();
+    go(allowTo.name, allowTo.id ? {id:allowTo.id} : null);
+  }
+  else if(act === "prestop-keep"){ finishPreStopDecision(); }
+  else if(act === "prestop-discard"){ discardPreStop(); }
+  else if(act === "retry-upload"){ if(stop) retryUploads(stop); }
+  else if(act === "confirm-firearm"){ profile.firearmConfirmed = !profile.firearmConfirmed; render(); }
+  else if(act === "preset-note"){
+    profile.officerNote = b.dataset.note;
+    var ta = $("f-officerNote"); if(ta){ ta.value = profile.officerNote; ta.focus({preventScroll:true}); }
+  }
+  else if(act === "hear-opening"){ speak(openingLine(), true); }
+  else if(act === "google-signin"){ signInGoogle(); }
+  else if(act === "auth-toggle"){
+    readAuthInputs();
+    authMode = authMode === "create" ? "signin" : "create";
+    authMsg = "";
+    render();
+  }
+  else if(act === "continue-no-signin"){
+    authMsg = ""; authPassword = "";
+    if(authReturn === "ready" || savedRecording) go("ready");
+    else go("setup", {id:"state"});
+  }
+  else if(act === "sign-in-open"){ authReturn = "ready"; authMsg = ""; go("signin"); }
+  else if(act === "sign-out"){
+    authReturn = "ready"; authMsg = "";
+    currentUser = null;
+    if(firebaseAuth){
+      firebaseAuth.signOut().catch(function(){
+        authMsg = "Sign-out didn’t work. Try again.";
+        if(view.name === "signin") render();
+      });
+    }
+    go("signin");
+  }
+  else if(act === "toggle-passenger"){ passengerMode = !passengerMode; render(); }
+  else if(act === "skip-setup"){ go("ready"); }
+  else if(act === "edit-setup"){ go("setup", {id:"state"}); }
+  else if(act === "next"){
+    if(view.name === "setup"){
+      var list = visibleSteps(), i = stepIndex(view.id);
+      if(view.id === "firearm" && profile.firearm === "opening" && !profile.firearmConfirmed){
+        $("msg").textContent = "Tap “I understand this choice” first.";
+        return;
+      }
+      if(i < list.length-1) go("setup", {id:list[i+1].id});
+      else go("ready");
+    } else if(view.name === "said"){ saidIndex++; render(); }
+  }
+  else if(act === "back"){
+    if(view.name === "setup"){
+      var list2 = visibleSteps(), i2 = stepIndex(view.id);
+      if(i2 > 0) go("setup", {id:list2[i2-1].id});
+    }
+    else if(view.name === "triggers") go("groups");
+    else if(view.name === "write") go("tell");
+    else if(view.name === "said"){
+      if(saidIndex > 0){ saidIndex--; render(); } else go("log");
+    }
+    else go("live");
+  }
+  else if(act === "start"){ startStop(b.dataset.how); }
+  else if(act === "go"){ if(b.dataset.view === "share") logMsg = ""; go(b.dataset.view); }
+  else if(act === "group"){ go("triggers", {group:b.dataset.group}); }
+  else if(act === "trigger"){
+    var t = TRIGGERS.filter(function(x){ return x.id === b.dataset.tid; })[0];
+    if(t) fireTrigger(t);
+  }
+  else if(act === "custom"){
+    var c = CUSTOM.concat(PASSENGER_CUSTOM).filter(function(x){ return x.key === b.dataset.key; })[0];
+    if(c) sayOwn(c.key, c.label,
+      (profile.language === "es" && c.lineEs) ? c.lineEs : c.line, c.does);
+  }
+  else if(act === "saved-note"){
+    sayOwn("saved-note", "Saved note", profile.officerNote, "Hands visible.");
+  }
+  else if(act === "say-custom"){
+    var text = $("customText").value.trim();
+    if(!text){ $("msg").textContent = "Write something first."; return; }
+    sayOwn("custom", "Your words", text, "Hands visible.");
+  }
+  else if(act === "toggle-speech"){
+    speechOn = !speechOn;
+    if(!speechOn) stopSpeech();
+    render();
+  }
+  else if(act === "toggle-text"){
+    document.body.classList.toggle("largetext");
+    render();
+  }
+  else if(act === "repeat"){ if(lastLine) speak(lastLine, true); }
+  else if(act === "gate"){
+    stop.used.push({id:"E4-decision", officer:"Certified test", line:b.dataset.value, at:fmtElapsed(elapsed())});
+    stopSpeech();
+    go("live");
+  }
+  else if(act === "ladder-next"){
+    if(ladderStep >= LADDER.length) return;
+    ladderStep++;
+    var step = LADDER[ladderStep-1];
+    if(ladderStep === 1) speechRate = 0.82;
+    if(ladderStep === 3) document.body.classList.add("largetext");
+    if(step.g){
+      var lt = TRIGGERS.filter(function(x){ return x.id === step.g; })[0];
+      breakdownLine = lineFor(lt) || "";
+      response = {line:breakdownLine, does:doesFor(lt)};
+      stop.used.push({id:lt.id, officer:lt.officer, line:breakdownLine, at:fmtElapsed(elapsed())});
+      speak(breakdownLine);
+    } else {
+      silentMode = true;
+      stopSpeech();
+      breakdownLine = "";
+      response = {line:"", does:"Comply. Hands visible."};
+      stop.used.push({id:"silent", officer:"Go silent and comply", line:"(silent)", at:fmtElapsed(elapsed())});
+    }
+    render();
+  }
+  else if(act === "ladder-reset"){
+    ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.96;
+    render();
+  }
+  else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
+  else if(act === "again"){ go("ready"); }
+  else if(act === "download"){
+    saveBlob(new Blob([logText()], {type:"text/plain"}), "traffic-stop-log.txt");
+  }
+  else if(act === "download-recording"){
+    if(stop) downloadRecording(stop.incidentId, stop.mime, stop.fallbackChunks);
+  }
+  else if(act === "download-saved"){
+    if(savedRecording) downloadRecording(savedRecording.incidentId, savedRecording.mime, []);
+  }
+  else if(act === "delete-saved"){ deleteSavedRecording(); }
+  else if(act === "copy"){ copyText(logText(), "Copied."); }
+  else if(act === "alert-open"){ logMsg = ""; go("alert", {from:b.dataset.from || "live"}); }
+  else if(act === "alert-back"){
+    var backTo = b.dataset.from || "live";
+    if(stop) stop.alertDue = "";
+    logMsg = "";
+    go(backTo === "live" ? "live" : "log");
+  }
+  else if(act === "text-alert" || act === "text-summary"){ markAlertPrepared(); }
+  else if(act === "share-alert"){ markAlertPrepared(); shareText(alertMessage(), "Traffic stop alert"); }
+  else if(act === "copy-alert"){ markAlertPrepared(); copyText(alertMessage(), "Copied."); }
+  else if(act === "share-summary"){ shareText(logText(), "Traffic stop log"); }
+  else if(act === "drive-open"){ go("drive"); }
+  else if(act === "drive-back"){ go("ready"); }
+  else if(act === "route-open"){ go("route"); }
+  else if(act === "route-back"){ go("log"); }
+  else if(act === "about-open"){ go("about", {from:b.dataset.from || "ready"}); }
+  else if(act === "about-back"){
+    var from = b.dataset.from || "ready";
+    go(from === "signin" ? "signin" : from === "drive" ? "drive" : "ready");
+  }
+  else if(act === "route-toggle"){
+    if(route.active){ route.userStopped = true; pauseRouteTracking(); }
+    else startRouteTracking();
+    render();
+  }
+  else if(act === "route-clear"){ clearRoute(); render(); }
+  else if(act === "voice-auto"){
+    profile.voiceURI = ""; profile.voiceName = ""; profile.voiceLang = "";
+    render();
+  }
+  else if(act === "voice-pick"){
+    var v = lastVoiceList[Number(b.dataset.idx)];
+    if(v){ profile.voiceURI = v.voiceURI || ""; profile.voiceName = v.name; profile.voiceLang = v.lang; }
+    render();
+  }
+  else if(act === "voice-test"){
+    var tv = lastVoiceList[Number(b.dataset.idx)];
+    if(tv) testVoice(tv);
+  }
+  else if(act === "voice-test-auto"){ testVoice(chosenVoice()); }
+  else if(act === "voice-prev"){ voicePage--; render(); }
+  else if(act === "voice-next"){ voicePage++; render(); }
+  else if(act === "voice-refresh"){ allVoices(); render(); }
+});
+if("speechSynthesis" in window){
+  try{
+    window.speechSynthesis.onvoiceschanged = function(){
+      allVoices();
+      if(view.name === "setup" && view.id === "voice") render();
+    };
+  }catch(e){}
+}
+document.addEventListener("submit", function(e){
+  if(e.target && e.target.id === "authForm"){
+    e.preventDefault();
+    submitEmailAuth();
+  }
+});
+render();
+initAuth();
+restoreSavedRecording();
+/* The loop only lives while the app is open: clear any left from last time. */
+clearDashcamStore();
+</script>
+</body>
+</html>

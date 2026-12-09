@@ -12,6 +12,13 @@ and it is not a lawyer.** The legal wording in it is based on research into
 Indiana law as of December 8, 2026, and still needs an Indiana criminal defense
 attorney to vet it before any real use.
 
+## Local prototype (local storage only)
+
+While Firebase Storage is still blocked (Blaze / billing-account quota),
+there is a local-storage-only prototype in `local-prototype/` — same v9 app,
+no sign-in, no upload, recordings stay in IndexedDB on the device:
+https://traffic-stop-assistant.netlify.app/local-prototype/
+
 ## What it does
 
 - **Dashcam (v9)** — always-on rolling loop, recording before any stop so
