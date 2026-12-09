@@ -16,11 +16,9 @@ attorney to vet it before any real use.
 
 ## Local prototype (local storage only)
 
-There is a local-storage-only prototype in `local-prototype/` — same v9 app,
+There is a local-storage-only prototype in `local-prototype/` — same v10 app,
 no sign-in, no upload, recordings stay in IndexedDB on the device:
-https://traffic-stop-assistant.netlify.app/local-prototype/
-(Netlify site rename to `stopspeak.netlify.app` is pending — until then the
-live address is still `traffic-stop-assistant.netlify.app`.)
+https://stopspeak.netlify.app/local-prototype/
 
 ## What it does
 
@@ -47,6 +45,24 @@ live address is still `traffic-stop-assistant.netlify.app`.)
   Tracking starts from Ready before a stop, draws the route, logs distance,
   duration, start/end, and top speed, and stops at End stop. The route lands
   in the incident log.
+- **Hands-free listening (v10)** — opt-in in Setup or on Ready, off by default.
+  During a stop only, the app listens (Chrome / Android, via SpeechRecognition)
+  and matches what it hears against the officer trigger matrix — "license and
+  registration" speaks the license line, "search" speaks the no-consent line,
+  and so on — with the transcript and what it matched shown on screen, so a
+  mis-hear is visible. The driver commands it by wake word, not by voiceprint:
+  say "StopSpeak, tell the officer …", "StopSpeak, I need medical help", or
+  "StopSpeak, end stop" (which asks "Say 'yes, end stop' to confirm" before
+  ending, so an accidental end cannot happen). Listening pauses while the app
+  itself is speaking, so it does not trigger on its own voice. If listening
+  is unsupported or the mic is denied, the app says so honestly and the tap
+  buttons still work. **Web limits, stated plainly:** the web cannot tell
+  officer vs user by voice — there is no voiceprint / speaker ID here, only
+  the "StopSpeak, …" wake word — and iOS Safari does not support
+  SpeechRecognition at all, so hands-free does not work in the iPhone web
+  app. Real iPhone hands-free and real speaker separation need a native app
+  (see "Hands-free — native path" below). Listening never starts before a
+  stop and never runs when the app is closed.
 - **Live stop** — Start stop begins recording in 6-second chunks saved on the
   phone (IndexedDB), with a heartbeat and a live location stamp. Tap an officer
   line and the app speaks the exact line from the Indiana trigger-response
@@ -131,9 +147,7 @@ This repo is set up to deploy on Netlify straight from GitHub, no build:
    command, publish directory is the repo root (`.`), which serves
    `index.html`.
 3. Deploy. Netlify will give the site a `*.netlify.app` address
-   (the site is currently `traffic-stop-assistant.netlify.app`; rename it
-   to `stopspeak.netlify.app` in Netlify > Site settings > Site details >
-   Change site name).
+   (the site is `stopspeak.netlify.app`).
 4. Add that exact `*.netlify.app` domain to Firebase Console >
    Authentication > Settings > Authorized domains, so Google sign-in
    works from the deployed site.
@@ -152,6 +166,11 @@ This repo is set up to deploy on Netlify straight from GitHub, no build:
   iOS 17.4+) for iOS, ML Kit Translate (50+ languages, on-device, free)
   for Android. There is no on-device translation API for the web, which is
   why this prototype bundles pre-translated Spanish lines instead.
+- **Hands-free — native path (not built yet):** iOS Speech framework +
+  speaker diarization, with voice enrollment for the driver, on-device
+  processing; Android SpeechRecognizer + ML Kit, same enrollment. That is
+  the only way to get reliable hands-free on iPhone and real speaker
+  separation (officer vs driver by voice, not just by wake word).
 - **Translation — newer Android:** ML Kit GenAI Speech Translation API
   (Gemini Nano, on-device, needs the beta TTS app and ~4 GB free storage,
   still in alpha).

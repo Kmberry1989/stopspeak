@@ -167,6 +167,16 @@ a.menu-btn{text-decoration:none;color:inherit}
   color:var(--muted);font-weight:700;padding:16px}
 .live-preview{width:112px;height:62px;object-fit:cover;background:#000;border-radius:10px;
   border:1px solid var(--line);flex:none}
+.hf-box{background:#0f2f1e;color:#d8f3dc;border:1px solid #2a7a4b;border-radius:14px;
+  padding:10px 14px;margin-bottom:10px}
+.hf-box.off{background:var(--panel2);color:var(--muted);border-color:var(--line)}
+.hf-state{font-weight:700;letter-spacing:.05em;font-size:16px}
+.hf-state .dot{display:inline-block;width:10px;height:10px;border-radius:50%;
+  background:#e5484d;margin-right:7px;animation:pulse 1.4s infinite}
+.hf-heard{font-size:16px;margin-top:5px;overflow-wrap:anywhere}
+.hf-match{font-size:14.5px;color:#b9e6c3;margin-top:3px;overflow-wrap:anywhere}
+.hf-note{font-size:13.5px;color:#9db8a8;margin-top:5px;line-height:1.4}
+.hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
 .dash-status{font-size:15.5px;color:var(--muted);margin:8px 2px 0;min-height:22px}
 .dash-status b{color:var(--ink)}
 .perm-rows{display:grid;gap:0;font-size:16px}
@@ -366,7 +376,7 @@ var profile = {
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:""
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", handsFree:"off"
 };
 var passengerMode = false;
 function licensePlace(){ return profile.licenseLoc==="other" ? profile.licenseLocOther : profile.licenseLoc; }
@@ -725,13 +735,21 @@ var speechOn = true, speechRate = 0.96, silentMode = false, lastLine = "";
 function speakWith(text, voice){
   if(!("speechSynthesis" in window)) return;
   try{
+    hfPauseForSpeech();
     window.speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text);
     u.rate = speechRate;
     if(voice){ u.voice = voice; u.lang = voice.lang; }
     else u.lang = profile.language === "es" ? "es-ES" : "en-US";
+    u.onend = function(){ hfResumeAfterSpeech(); };
+    u.onerror = function(){ hfResumeAfterSpeech(); };
     window.speechSynthesis.speak(u);
-  }catch(e){}
+    /* Fallback: if onend never fires (some browsers), resume after a
+       generous estimate so listening is not stuck paused. */
+    setTimeout(function(){
+      if(hf.speaking && !window.speechSynthesis.speaking) hfResumeAfterSpeech();
+    }, Math.max(4000, text.length * 90));
+  }catch(e){ hfResumeAfterSpeech(); }
 }
 function speak(text, force){
   lastLine = text;
@@ -745,7 +763,364 @@ function testVoice(voice){
     ? "Oficial, estoy usando una ayuda de comunicación."
     : "Officer, I am using a communication aid.", voice);
 }
-function stopSpeech(){ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }
+function stopSpeech(){ if("speechSynthesis" in window) window.speechSynthesis.cancel(); hfResumeAfterSpeech(); }
+
+/* ---------- hands-free listening (v10) ----------
+   HONEST LIMITS — read before assuming this identifies anyone:
+   - The web SpeechRecognition API (Chrome / Android) transcribes speech,
+     it does NOT identify who is speaking. There is no voiceprint /
+     speaker ID in this web build. Officer vs user is distinguished by
+     WORDS, not by voice: only lines starting with the wake word
+     "StopSpeak, …" are treated as the driver's own commands. Everything
+     else heard during a stop is matched against the officer trigger
+     matrix, and a mis-hear is shown on screen so it is visible.
+   - iOS Safari does NOT support SpeechRecognition at all, so hands-free
+     listening does not work in the iPhone web app. Tap buttons still
+     work there. Real iPhone hands-free needs a native app (see About /
+     README: iOS Speech framework + speaker diarization).
+   - Listening only runs during a stop, only while this app is open.
+     It never auto-starts before a stop and never runs in the background
+     when the app is closed — the web cannot do that.
+   - While the app itself is speaking, recognition is paused so it does
+     not trigger on its own voice, then resumes. */
+function hfCtor(){
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+function hfSupported(){ return !!hfCtor(); }
+var hf = {rec:null, want:false, active:false, speaking:false, denied:false,
+  unsupported:false, failed:false, error:"", lastHeard:"", lastInterim:"",
+  lastMatch:"", lastTriggerId:"", lastTriggerAt:0, confirmEnd:false,
+  confirmTimer:null, restartTimer:null, restarts:[], speakingToken:0};
+/* Keyword phrases per trigger. Single distinctive words count (weight 2);
+   multi-word phrases count more (weight 3). Best score wins, threshold 2.
+   Triggers with no distinct spoken phrase (B2, B4, G1, G2, G3, G4, F4)
+   are deliberately left out — the app must not guess them from a vague
+   transcript. A1 (opening, already spoken) and C4 (firearm gate) are
+   also left out. */
+var HF_KEYWORDS = {
+  A2:["license and registration","license","registration","licencia","registro","driver's license","drivers license"],
+  A3:["proof of insurance","insurance","seguro","insurance card"],
+  A4:["what is your name","your name","date of birth","your address","name and date of birth","nombre","fecha de nacimiento","direccion","dirección"],
+  A5:["do you know why i stopped you","why i stopped you","why did i pull you over","why i pulled you over","do you know why i pulled you over","sabes por que te detuve","sabes por qué te detuve"],
+  A6:["turn that off","turn it off","talk to me","stop using that","apaga eso","apaga el telefono","apaga el teléfono"],
+  B1:["where are you coming from","where are you going","where are you headed","de donde vienes","de dónde vienes","a donde vas","a dónde vas"],
+  B3:["anything illegal","anything illegal in the car","algo ilegal","do you have drugs","any drugs","any weapons","tienes drogas"],
+  B5:["nothing to hide","if you have nothing to hide","nada que ocultar"],
+  C1:["step out","step out of the vehicle","get out of the car","step out of the car","sal del vehiculo","sal del vehículo","bajate","bájate"],
+  C2:["hands where i can see them","hands up","hands on the wheel","manos donde pueda verlas","manos arriba","manos en el volante"],
+  C3:["pat down","frisk","pat you down","i'm going to pat you down","cacheo"],
+  C5:["wait here","wait in my patrol car","wait in the car","espera aqui","espera aquí"],
+  D1:["mind if i search","can i search","search your car","search the car","puedo registrar","registrar tu auto","registrar el vehiculo","registrar el vehículo","search the vehicle"],
+  D2:["while you're detained","before i search","consult an attorney"],
+  D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea"],
+  D4:["i'm going to search anyway","search anyway","voy a registrar de todos modos"],
+  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog"],
+  D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording"],
+  E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste"],
+  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises"],
+  E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla"],
+  E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química"],
+  F1:["sign here","sign this","firma aqui","firma aquí"],
+  F2:["free to go","you are free to go","you're free to go","puedes irte","here are your documents","here's your license back"],
+  F3:["you are under arrest","you're under arrest","estas arrestado","estás arrestado","under arrest"],
+  F5:["vehicle to be towed","towing your car","tow your car","inventory","remolcar","inventario"],
+  F6:["medical emergency","call an ambulance","emergencia medica","emergencia médica","llama a una ambulancia"],
+  G5:["interpreter","interprete","intérprete","no entiendo","i don't understand","i dont understand"],
+  G6:["supervisor","un supervisor"]
+};
+function hfNormalize(text){
+  return String(text || "").toLowerCase()
+    .replace(/[“”".,!?;:()]/g, " ").replace(/\s+/g, " ").trim();
+}
+function hfScore(text, phrases){
+  var score = 0, hits = [];
+  phrases.forEach(function(p){
+    if(text.indexOf(p) >= 0){ score += p.indexOf(" ") >= 0 ? 3 : 2; hits.push(p); }
+  });
+  return {score:score, hits:hits};
+}
+function hfBestMatch(text){
+  var norm = hfNormalize(text), best = null;
+  Object.keys(HF_KEYWORDS).forEach(function(id){
+    var r = hfScore(norm, HF_KEYWORDS[id]);
+    if(r.score >= 2 && (!best || r.score > best.score))
+      best = {id:id, score:r.score, hits:r.hits};
+  });
+  return best;
+}
+function hfLiveHtml(){
+  if(profile.handsFree !== "on") return "";
+  if(!hfSupported())
+    return '<div class="hf-box off"><div class="hf-state">LISTENING NOT SUPPORTED</div>' +
+      '<div class="hf-note">Listening isn’t supported in this browser — iPhone Safari ' +
+      'cannot listen in a web app. Use the tap buttons below. A native app is ' +
+      'needed for hands-free on iPhone.</div></div>';
+  if(hf.denied)
+    return '<div class="hf-box off"><div class="hf-state">MICROPHONE DENIED</div>' +
+      '<div class="hf-note">Listening is off — the microphone was denied. ' +
+      'Allow the microphone in your browser settings and start the stop again, ' +
+      'or use the tap buttons below.</div></div>';
+  if(hf.failed)
+    return '<div class="hf-box off"><div class="hf-state">LISTENING PAUSED</div>' +
+      '<div class="hf-note">' + esc(hf.error || "Listening stopped after repeated errors.") +
+      ' Tap buttons below still work.</div></div>';
+  var state = hf.speaking ? "PAUSED — APP SPEAKING"
+    : hf.active ? "● LISTENING" : "LISTENING — STARTING…";
+  return '<div class="hf-box"><div class="hf-state" id="hfState"><span class="dot"></span>' +
+    esc(state) + '</div>' +
+    '<div class="hf-heard" id="hfHeard">' +
+    (hf.lastHeard ? 'Heard: “' + esc(hf.lastHeard) + '”' : "Listening… say nothing yet.") + '</div>' +
+    (hf.lastInterim && !hf.lastHeard ? "" : "") +
+    '<div class="hf-match" id="hfMatch">' +
+    (hf.lastMatch ? esc(hf.lastMatch) : "") + '</div>' +
+    '<div class="hf-note">Hands off the phone: the app listens during the stop only. ' +
+    'It cannot tell voices apart — only “StopSpeak, …” counts as your command. ' +
+    'Everything else is matched against the officer lines, and a mis-hear shows here.</div></div>';
+}
+function hfUpdateDom(){
+  var st = $("hfState"), heard = $("hfHeard"), match = $("hfMatch");
+  if(!st && !heard && !match) return;
+  if(st) st.innerHTML = '<span class="dot"></span>' + esc(
+    hf.speaking ? "PAUSED — APP SPEAKING" : hf.active ? "● LISTENING" : "LISTENING — STARTING…");
+  if(heard) heard.textContent = hf.lastHeard ? 'Heard: “' + hf.lastHeard + '”'
+    : hf.lastInterim ? 'Hearing: “' + hf.lastInterim + '…”' : "Listening… say nothing yet.";
+  if(match) match.textContent = hf.lastMatch || "";
+}
+function hfSupportNote(){
+  if(!hfSupported())
+    return "Listening isn’t supported in this browser — iPhone Safari cannot listen in a web app. Tap buttons still work.";
+  return "Listening works in Chrome / Android. iPhone Safari cannot listen in a web app — a native app is needed there.";
+}
+function hfPauseForSpeech(){
+  if(!hf.rec) return;
+  hf.speaking = true;
+  try{ hf.rec.stop(); }catch(e){}
+  hfUpdateDom();
+}
+function hfResumeAfterSpeech(){
+  if(!hf.speaking) return;
+  hf.speaking = false;
+  hfUpdateDom();
+  if(hf.want && stop && !stop.endedAt && !hf.failed)
+    hfScheduleRestart(400);
+}
+function hfScheduleRestart(ms){
+  if(hf.restartTimer) clearTimeout(hf.restartTimer);
+  hf.restartTimer = setTimeout(function(){
+    hf.restartTimer = null;
+    if(hf.want && stop && !stop.endedAt && !hf.speaking && !hf.failed)
+      hfStartListening();
+  }, ms);
+}
+function hfStartListening(){
+  if(!hfSupported()){ hf.unsupported = true; hfUpdateDom(); return false; }
+  if(!stop || stop.endedAt) return false;
+  if(hf.rec && hf.active) return true;
+  var Ctor = hfCtor();
+  try{
+    var rec = new Ctor();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.lang = profile.language === "es" ? "es-ES" : "en-US";
+    rec.maxAlternatives = 1;
+    rec.onresult = function(ev){
+      var interim = "", finalText = "";
+      for(var i = ev.resultIndex; i < ev.results.length; i++){
+        var r = ev.results[i];
+        if(r.isFinal) finalText += r[0].transcript;
+        else interim += r[0].transcript;
+      }
+      if(interim){ hf.lastInterim = interim.trim(); hfUpdateDom(); }
+      if(finalText && finalText.trim()) hfHandleTranscript(finalText.trim());
+    };
+    rec.onerror = function(ev){
+      var err = ev && ev.error ? String(ev.error) : "";
+      if(err === "not-allowed" || err === "service-not-allowed"){
+        hf.denied = true; hf.want = false; hf.active = false;
+        hf.lastMatch = "Microphone denied — use the tap buttons.";
+        if(view.name === "live") render(); else hfUpdateDom();
+        return;
+      }
+      /* "no-speech" / "network" / "aborted": try again, but not forever. */
+      var now = Date.now();
+      hf.restarts = hf.restarts.filter(function(t){ return now - t < 20000; });
+      hf.restarts.push(now);
+      if(hf.restarts.length > 5){
+        hf.failed = true;
+        hf.error = "Listening stopped after repeated errors (" + err + ").";
+        hf.want = false; hf.active = false;
+        if(view.name === "live") render();
+        return;
+      }
+      hf.active = false;
+      if(hf.want) hfScheduleRestart(800);
+    };
+    rec.onend = function(){
+      hf.active = false;
+      if(hf.want && stop && !stop.endedAt && !hf.speaking && !hf.failed)
+        hfScheduleRestart(400);
+      else hfUpdateDom();
+    };
+    hf.rec = rec;
+    hf.want = true; hf.failed = false; hf.denied = false;
+    rec.start();
+    hf.active = true;
+    hfUpdateDom();
+    return true;
+  }catch(e){
+    hf.failed = true; hf.error = "Listening could not start here.";
+    if(view.name === "live") render();
+    return false;
+  }
+}
+function hfStopListening(reason){
+  hf.want = false;
+  if(hf.restartTimer){ clearTimeout(hf.restartTimer); hf.restartTimer = null; }
+  if(hf.confirmTimer){ clearTimeout(hf.confirmTimer); hf.confirmTimer = null; }
+  hf.confirmEnd = false;
+  if(hf.rec){
+    try{ hf.rec.onend = null; hf.rec.onerror = null; hf.rec.stop(); }catch(e){}
+    hf.rec = null;
+  }
+  hf.active = false; hf.speaking = false;
+  hfUpdateDom();
+}
+function hfConfirmEndPrompt(){
+  hf.confirmEnd = true;
+  var prompt = profile.language === "es"
+    ? "Di 'sí, terminar la detención' para confirmar, o 'no' para seguir."
+    : "Say 'yes, end stop' to confirm, or 'no' to keep going.";
+  hf.lastMatch = "Confirm end stop: " + prompt;
+  response = {line:prompt, does:"Say 'yes, end stop' to confirm, or 'no' to keep going."};
+  if(hf.confirmTimer) clearTimeout(hf.confirmTimer);
+  hf.confirmTimer = setTimeout(function(){
+    hf.confirmEnd = false; hf.lastMatch = "";
+    if(view.name === "live") hfUpdateDom();
+  }, 15000);
+  speak(prompt, true);
+  if(view.name === "live") render();
+}
+function hfHandleUserCommand(text){
+  /* text here is already wake-stripped, normalised. Returns true if it
+     was a user command (so it must NOT be matched as an officer line). */
+  var t = text;
+  if(hf.confirmEnd){
+    if(/^(yes|yeah|si|sí)[ ,]*(end( the)? stop|terminar|termina)?/.test(t) ||
+       t === "yes" || t === "si" || t === "sí"){
+      hf.confirmEnd = false;
+      if(hf.confirmTimer){ clearTimeout(hf.confirmTimer); hf.confirmTimer = null; }
+      hf.lastMatch = "Ending the stop (confirmed by voice).";
+      hfStopListening("confirmed end");
+      endStop(false);
+      return true;
+    }
+    if(/^(no|cancel|never mind|no quiero)/.test(t)){
+      hf.confirmEnd = false;
+      if(hf.confirmTimer){ clearTimeout(hf.confirmTimer); hf.confirmTimer = null; }
+      hf.lastMatch = "End cancelled — continuing the stop.";
+      speak("Continuing the stop.", true);
+      if(view.name === "live") render();
+      return true;
+    }
+    return true; /* While confirming, only yes/no count — do not match
+      anything else as an officer line. */
+  }
+  if(/^(end( the)? stop|finish( the stop)?|terminar( la detencion)?|termina( la detencion)?|end stop please)/.test(t)){
+    hfConfirmEndPrompt();
+    return true;
+  }
+  if(/^stop listening|^pause listening|^deja de escuchar/.test(t)){
+    hf.lastMatch = "Listening off (voice command). Tap buttons still work.";
+    hfStopListening("voice command");
+    if(view.name === "live") render();
+    return true;
+  }
+  if(/^repeat/.test(t)){
+    if(lastLine) speak(lastLine, true);
+    return true;
+  }
+  var tell = t.match(/^(tell the officer|tell him|tell her|dile al oficial|dile)\s+(.+)$/);
+  if(tell){
+    var words = tell[2].trim();
+    if(words){
+      hf.lastMatch = "You (voice): “" + words + "”";
+      sayOwn("voice-command", "Your words (voice)", words, "Hands visible.");
+    }
+    return true;
+  }
+  var need = t.match(/^(i need|necesito)\s+(.+)$/);
+  if(need){
+    var want = need[2];
+    var trig = null;
+    if(/medical|ambulance|medica|medico|ayuda medica/.test(want)) trig = "F6";
+    else if(/supervisor/.test(want)) trig = "G6";
+    else if(/interpreter|interprete|intérprete/.test(want)) trig = "G5";
+    else if(/lawyer|attorney|abogado/.test(want)) trig = "F4";
+    if(trig){
+      var tr = TRIGGERS.filter(function(x){ return x.id === trig; })[0];
+      if(tr){ hf.lastMatch = "You (voice): need " + want; fireTrigger(tr); }
+    } else {
+      hf.lastMatch = "You (voice): “I need " + want + "” — no matching line; use the tap buttons.";
+      hfUpdateDom();
+    }
+    return true;
+  }
+  if(/^tell the officer|^tell him|^tell her|^dile/.test(t)){
+    hf.lastMatch = "What should I tell the officer? Say 'StopSpeak, tell the officer …' with the words after it.";
+    hfUpdateDom();
+    return true;
+  }
+  /* Wake word with nothing the app recognises: treat as a user command
+     attempt, not an officer line, and say so visibly. */
+  hf.lastMatch = "Heard your 'StopSpeak' command, but I didn't recognise it. Try 'StopSpeak, tell the officer …' or 'StopSpeak, end stop'.";
+  hfUpdateDom();
+  return true;
+}
+function hfHandleTranscript(raw){
+  var text = String(raw || "").trim();
+  if(!text || !stop || stop.endedAt) return;
+  hf.lastHeard = text; hf.lastInterim = "";
+  var norm = hfNormalize(text);
+  /* 1. Wake-word user commands first — never match these as officer lines. */
+  var wake = norm.match(/^(hey )?stop ?speak[ ,]*/);
+  if(wake){
+    hfHandleUserCommand(norm.slice(wake[0].length).trim());
+    hfUpdateDom();
+    return;
+  }
+  /* "yes, end stop" / "no" with no wake word, while confirming. */
+  if(hf.confirmEnd){
+    hfHandleUserCommand(norm);
+    hfUpdateDom();
+    return;
+  }
+  /* 2. Officer trigger matching. Do not re-fire the same trigger
+     within 8 seconds (echo / repeated hearing of one line). */
+  var best = hfBestMatch(norm);
+  if(!best){
+    hf.lastMatch = "Heard, but no officer line matched — tap a button if I missed it.";
+    hfUpdateDom();
+    return;
+  }
+  var now = Date.now();
+  if(best.id === hf.lastTriggerId && now - hf.lastTriggerAt < 8000){
+    hf.lastMatch = "Heard again: " + best.id + " (already said — not repeating).";
+    hfUpdateDom();
+    return;
+  }
+  var trig = TRIGGERS.filter(function(x){ return x.id === best.id; })[0];
+  if(!trig) return;
+  hf.lastTriggerId = best.id; hf.lastTriggerAt = now;
+  hf.lastMatch = "Matched " + best.id + " (" + trig.officer + ") — heard “" + text + "”";
+  fireTrigger(trig);
+}
+/* Test hook (labelled simulated in any test that uses it): lets a test
+   inject a transcript without a real microphone. It does not claim a
+   real mic heard anything. */
+window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
+  normalize:hfNormalize, supported:hfSupported, hf:hf, start:hfStartListening,
+  stop:hfStopListening};
+
 
 var TRIGGERS = [
  {
@@ -1194,6 +1569,15 @@ var steps = [
  {id:"comm", title:"How should the app speak?", body:function(){
     return opts("commStyle",[["speak","Speak for me"],["tap","Only when I tap"],["text","Text on screen only"]]);
   }},
+ {id:"handsfree", title:"Hands-free listening?", body:function(){
+    return opts("handsFree",[["off","Off — tap buttons only"],["on","On — listen during a stop"]]) +
+      '<p class="note">Listening only runs during a stop, only while this app is open. ' +
+      'It never starts before a stop and never runs when the app is closed.</p>' +
+      '<p class="note">It works in Chrome / Android. iPhone Safari cannot listen in a web app — ' +
+      'tap buttons still work there, and a native app is needed for hands-free on iPhone.</p>' +
+      '<p class="note">The web cannot tell voices apart. Only “StopSpeak, …” counts as your command — ' +
+      'everything else is matched against the officer lines. Say “StopSpeak, end stop” to end a stop by voice.</p>';
+  }},
  {id:"contact", title:"Emergency contact?", body:function(){
     return '<p class="sub">Optional. Leave blank for none.</p>' +
       textField("contactName","Name","") + textField("contactPhone","Mobile","", "tel");
@@ -1345,6 +1729,7 @@ function render(){
       '<div class="box opening ready-opening">“'+esc(openingLine())+'”</div>' +
       '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button>' +
       '<button type="button" data-act="toggle-passenger" aria-pressed="'+passengerMode+'">'+tr("passenger")+'</button>' +
+      '<button type="button" data-act="handsfree-toggle" aria-pressed="'+(profile.handsFree==="on")+'">Hands-free: '+(profile.handsFree==="on"?"On":"Off")+'</button>' +
       (currentUser
         ? '<button type="button" data-act="sign-out">'+tr("signOut")+'</button>'
         : '<button type="button" data-act="sign-in-open">'+tr("signin")+'</button>') +
@@ -1366,6 +1751,7 @@ function render(){
               (profile.recordVideo === "on" ? " · video" : " · audio")
             : "Off")+'</button>' +
       '</div>' +
+      '<p class="note">'+esc(hfSupportNote())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
       '<div class="toggles" role="group" aria-label="Start options">' +
         '<button type="button" data-act="start" data-how="Voice">'+tr("byVoice")+'</button>' +
@@ -1388,6 +1774,7 @@ function render(){
       (stop.recNote && stop.recMode === "real" ? '<br>'+esc(stop.recNote) : "") +
       (stop.uploadEnabled ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
       '</span></div>' +
+      hfLiveHtml() +
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
       '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
       (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
@@ -1689,6 +2076,14 @@ function render(){
         'on-device, in a native app. Spanish here is bundled draft text.</span></div>' +
       '<div><b>Voices</b><span>Device voices now, including Personal Voice when iPhone offers it. ' +
         'A native iOS app can ask permission for Personal Voice.</span></div>' +
+      '<div><b>Hands-free (v10)</b><span>Listening during a stop, in Chrome / Android. ' +
+        'iPhone Safari cannot listen in a web app — tap buttons still work there. The web cannot ' +
+        'tell voices apart: only “StopSpeak, …” counts as your command; everything else is matched ' +
+        'against the officer lines, and a mis-hear is shown on screen.</span></div>' +
+      '<div><b>Hands-free — native path</b><span>Not built yet. iOS: Speech framework + speaker ' +
+        'diarization, with voice enrollment for the driver, on-device. Android: SpeechRecognizer + ' +
+        'ML Kit, same enrollment. That is the only way to get reliable hands-free on iPhone and ' +
+        'real speaker separation.</span></div>' +
       '<div><b>Local storage only</b><span>No sign-in, no cloud upload. Recordings stay in IndexedDB on ' +
         'this device only. Later: Firestore for ' +
         'profiles and incidents, App Check.</span></div>' +
@@ -2308,6 +2703,7 @@ function refreshLiveMeta(){
   if(c) c.textContent = chunkText();
   if(l) l.textContent = locShort();
   if(u) u.textContent = uploadShort();
+  hfUpdateDom();
 }
 function simulatedRecording(s){
   s.recMode = "simulated";
@@ -2782,6 +3178,9 @@ function startStop(how){
     }
   }
   ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.96; logMsg = "";
+  hf.lastHeard = ""; hf.lastInterim = ""; hf.lastMatch = "";
+  hf.lastTriggerId = ""; hf.lastTriggerAt = 0; hf.confirmEnd = false;
+  hf.denied = false; hf.failed = false; hf.error = ""; hf.restarts = [];
   response = {line:openingLine(), does: passengerMode
     ? "Hands visible. Stay seated unless told to get out."
     : "Hands on the wheel, window down."};
@@ -2791,6 +3190,7 @@ function startStop(how){
       line:preStopLabel(stop) + " preserved.", at:"00:00"});
   if(profile.commStyle === "text") document.body.classList.add("largetext");
   speak(openingLine());
+  if(profile.handsFree === "on") hfStartListening();
   stop.timerId = setInterval(function(){
     s.tick++;
     if(s.recMode === "simulated")
@@ -2841,6 +3241,7 @@ function resumeDashcam(){
   if(profile.dashcamMode === "on" && !dashcam.active) startDashcam();
 }
 function endStop(interrupted){
+  hfStopListening("ended");
   clearInterval(stop.timerId);
   if(stop.recMode === "asking") stop.recMode = totalChunks(stop) ? "real" : "none";
   if(stop.recorder && stop.recorder.state !== "inactive"){
@@ -3077,6 +3478,11 @@ document.addEventListener("click", function(e){
     go("signin");
   }
   else if(act === "toggle-passenger"){ passengerMode = !passengerMode; render(); }
+  else if(act === "handsfree-toggle"){
+    profile.handsFree = profile.handsFree === "on" ? "off" : "on";
+    if(profile.handsFree !== "on") hfStopListening("off");
+    render();
+  }
   else if(act === "skip-setup"){ go("ready"); }
   else if(act === "edit-setup"){ go("setup", {id:"state"}); }
   else if(act === "next"){
