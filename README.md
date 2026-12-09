@@ -72,6 +72,43 @@ duration/seek index, so some players reject the file outright.
 Phone test still owed: can Kyle open the downloaded MP4 in Files /
 Photos on his iPhone, and does a real stop still show "some not saved"?
 
+## Trigger matrix expansion (v12)
+
+Kyle tested the app speaking as the officer and some lines did not
+register but should have. The hands-free matcher was expanded from real
+traffic-stop language (bodycam/dashcam transcripts, police training
+guides, court cases, "what police say" sources — see
+`trigger-gap-list.md` for the full list with sources).
+
+- **Keyword phrases: 166 → 434.** Softened search requests ("do you mind
+  if I take a look", "pop the trunk"), speed questions, window/engine
+  orders, high-risk movement orders, Miranda, K-9, "stop recording me",
+  "if you don't cooperate", and dozens more variants now match.
+- **Two new tap triggers: C6** ("Roll down your window / turn off the
+  engine") **and C7** ("Turn around / walk backwards / hands behind your
+  back"), both COMPLY lines. Combined arrest phrases ("hands behind your
+  back, you're under arrest") score under F3, never as a movement order.
+- **Ambiguous pieces (AMB1–AMB5):** fishing small talk, "you seem
+  nervous", "just a couple questions", "is there a reason…?", "how fast
+  were you going?" have no single safe answer, so the app shows 2–3 calm,
+  collected replies to choose from (tap, or "StopSpeak, option 2") and
+  stays silent until the driver picks. B1/B4 small-talk and speed phrases
+  moved here from the fixed matcher.
+- **Custom triggers (up to 10):** Setup has a "Your own triggers?" step —
+  "When the officer says [___], I want the app to say [___]" — saved with
+  the profile (localStorage + Firestore), editable/deletable, matched by
+  the same fuzzy matcher (custom wins ties), labelled user-written, not
+  attorney-reviewed, in Setup, the tap list ("Yours" group), and the log.
+- **Log labels:** each "What was said" entry now carries its note, so a
+  custom line shows as user-written in the log view and the downloaded log
+  text too.
+
+Attorney review owed for the C6/C7 lines, all five AMB option sets, and
+the mapping itself. The 19-page matrix PDF has **not** been updated with
+any of this — a new appendix page is owed; `trigger-gap-list.md` is the
+gap record until then. Spanish translations for C6/C7 and AMB1–AMB5 do
+not exist yet (English fallback applies).
+
 ## What it does
 
 - **Dashcam (v9)** — always-on rolling loop, recording before any stop so

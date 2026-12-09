@@ -2353,7 +2353,8 @@ function render(){
     setScreen("What was said", stop.used.length ? (saidIndex+1)/stop.used.length*100 : 100,
       u ? "<h1>"+esc(u.at)+"</h1>" +
           '<p class="sub">'+esc(u.officer)+'</p>' +
-          '<div class="says-box"><div class="who">'+tr("appSays")+'</div><p class="says long">“'+esc(u.line)+'”</p></div>'
+          '<div class="says-box"><div class="who">'+tr("appSays")+'</div><p class="says long">“'+esc(u.line)+'”</p></div>' +
+          (u.note ? '<p class="does">'+esc(u.note)+'</p>' : "")
         : "<h1>Nothing said</h1>",
       backBtn(saidIndex===0 ? "Back to log" : "Back") +
       (saidIndex < stop.used.length-1 ? nextBtn() : '<button type="button" class="btn primary" data-act="back">Done</button>'));
@@ -2522,7 +2523,7 @@ function go(name, extra){
 }
 function applyLine(id, officer, line, does){
   response = {line:line || "", does:does || ""};
-  stop.used.push({id:id, officer:officer, line:line || "(silent)", at:fmtElapsed(elapsed())});
+  stop.used.push({id:id, officer:officer, line:line || "(silent)", at:fmtElapsed(elapsed()), note:does || ""});
   if(line) speak(line);
 }
 function fireTrigger(t){
@@ -3832,7 +3833,7 @@ function logText(){
   if(stop.uploadEnabled) lines.push("Upload: " + uploadText());
   else lines.push("Upload: phone only, nothing uploaded");
   lines.push("", "What was said:");
-  stop.used.forEach(function(u){ lines.push("["+u.at+"] "+u.officer+" -> "+u.line); });
+  stop.used.forEach(function(u){ lines.push("["+u.at+"] "+u.officer+" -> "+u.line + (u.note ? " ("+u.note+")" : "")); });
   return lines.join("\n");
 }
 
