@@ -14,6 +14,17 @@ attorney to vet it before any real use.
 
 ## What it does
 
+- **Dashcam (v9)** — always-on rolling loop, recording before any stop so
+  the moments leading up to a stop are kept. Default loop 5 minutes, with
+  2 / 5 / 10 minute choices. Video recording is opt-in. When a stop starts,
+  the pre-stop loop is preserved into the incident, and recording continues
+  in chunks.
+- **Cloud upload (v9)** — real Firebase Storage upload (opt-in, signed-in
+  only). Chunks upload to
+  `users/{uid}/incidents/{incidentId}/chunk-######` in the project's
+  default Storage bucket. The client-side Firebase config is already
+  embedded in the app, as before. Note: an owner-only Storage rule still
+  needs to be written before real uploads will succeed.
 - **Sign-in** — Google and Email/Password, via Firebase Auth. You can also
   continue without signing in.
 - **Setup, one question per screen** — Indiana jurisdiction and vehicle/Bluetooth
@@ -46,7 +57,9 @@ attorney to vet it before any real use.
   with your voice) — the app cannot trigger it directly.
 - **Safety and sharing** — emergency-contact alert (text / share / copy,
   nothing sends on its own), a long-stop prompt at 15 minutes, opt-in
-  auto-upload with a simulated upload queue (no real server yet), and incident
+  auto-upload with a real Firebase Storage upload queue (opt-in, signed-in
+  only; chunks upload to
+  `users/{uid}/incidents/{incidentId}/chunk-######`), and incident
   sharing / export. If a stop is force-stopped, the log is marked
   INTERRUPTED with the last chunk, heartbeat, and location.
 
@@ -66,9 +79,12 @@ attorney to vet it before any real use.
   Spark (free) plan, no billing.
 - Auth: Google and Email/Password enabled.
 - Analytics enabled (measurement ID in the app config).
-- No Firestore database or Cloud Storage bucket is created yet — the code
-  is structured so profiles/incidents (Firestore) and recordings (Storage)
-  can plug in later, with security rules to be written with counsel.
+- Cloud Storage: the app now uploads recording chunks to the project's
+  default bucket (opt-in, signed-in only). An owner-only Storage rule
+  still needs to be written before uploads succeed.
+- No Firestore database is created yet — the code is structured so
+  profiles/incidents (Firestore) can plug in later, with security rules
+  to be written with counsel.
 
 Note on the Firebase config: the `firebaseConfig` embedded in `index.html`
 (apiKey, authDomain, projectId, etc.) is the **client-side web config**.

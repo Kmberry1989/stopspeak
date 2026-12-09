@@ -74,17 +74,17 @@ footer{flex:none;display:flex;gap:10px;padding:10px 18px
 .opening{font-size:19px;line-height:1.4}
 .box.opening{padding:13px 15px}
 .ready-opening{font-size:17.5px}
-.timer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.timer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .timer{font-family:"IBM Plex Mono",monospace;font-size:32px;font-weight:700;line-height:1}
 .timer-row .meta{color:var(--muted);font-size:13.5px;text-align:right}
-.says-box{background:var(--navy);color:#fff;border-radius:18px;padding:16px 18px}
+.says-box{background:var(--navy);color:#fff;border-radius:18px;padding:13px 16px}
 .says-box .who{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b9cfdd;font-weight:700}
 .says{font-size:clamp(23px,5.6vw,31px);line-height:1.28;font-weight:700;margin:8px 0 0}
 .says.long{font-size:clamp(20px,4.8vw,25px)}
 .says.xlong{font-size:clamp(18px,4.2vw,21px)}
 body.largetext .says{font-size:clamp(30px,7.5vw,40px)}
 body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32px)}
-.does{margin:10px 2px 0;font-size:15.5px;color:var(--muted)}
+.does{margin:7px 2px 0;font-size:15px;color:var(--muted)}
 .does b{color:var(--ink)}
 .toggles{display:flex;gap:8px;margin:12px 0}
 .toggles button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
@@ -92,7 +92,7 @@ body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32
 .toggles button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
 .menu{display:grid;gap:9px;margin-top:auto}
 .menu.compact{gap:7px}
-.menu.compact .menu-btn{min-height:48px;padding:7px 14px}
+.menu.compact .menu-btn{min-height:46px;padding:6px 14px}
 .sub{overflow-wrap:anywhere}
 .rows{display:grid;gap:0}
 .rows{font-size:16.5px}
@@ -108,7 +108,7 @@ body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32
 .big-note{font-size:21px;line-height:1.4}
 a.menu-btn{text-decoration:none;color:inherit}
 .rows.compact{font-size:15.5px}
-.rows.compact div{padding:6px 2px}
+.rows.compact div{padding:5px 2px}
 .share-msg{font-size:18px;line-height:1.45;overflow-wrap:anywhere}
 .google-btn{display:flex;align-items:center;justify-content:center;gap:12px;text-align:center}
 .google-btn:disabled,.btn:disabled{opacity:.55}
@@ -159,6 +159,20 @@ a.menu-btn{text-decoration:none;color:inherit}
 .about-rows div{padding:8px 2px;border-bottom:1px solid var(--line)}
 .about-rows b{display:block}
 .about-rows span{color:var(--muted)}
+.menu-btn[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.dash-preview{width:100%;height:min(30dvh,210px);object-fit:cover;background:#000;
+  border-radius:16px;border:1px solid var(--line);display:block}
+.preview-empty{height:min(30dvh,210px);display:flex;align-items:center;justify-content:center;
+  text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:16px;
+  color:var(--muted);font-weight:700;padding:16px}
+.live-preview{width:112px;height:62px;object-fit:cover;background:#000;border-radius:10px;
+  border:1px solid var(--line);flex:none}
+.dash-status{font-size:15.5px;color:var(--muted);margin:8px 2px 0;min-height:22px}
+.dash-status b{color:var(--ink)}
+.perm-rows{display:grid;gap:0;font-size:16px}
+.perm-rows div{padding:9px 2px;border-bottom:1px solid var(--line)}
+.perm-rows b{display:block}
+.perm-rows span{color:var(--muted)}
 @media (max-height:740px){
   main{padding-top:12px}
   h1{font-size:26px;margin-bottom:10px}
@@ -184,6 +198,11 @@ a.menu-btn{text-decoration:none;color:inherit}
   .rows.compact div{padding:4px 2px}
   .about-rows{font-size:14.5px}
   .about-rows div{padding:6px 2px}
+  .dash-preview,.preview-empty{height:118px}
+  .live-preview{width:88px;height:50px}
+  .ready-opening{font-size:15.5px}
+  .perm-rows{font-size:14.5px}
+  .perm-rows div{padding:6px 2px}
 }
 </style>
 </head>
@@ -200,6 +219,7 @@ a.menu-btn{text-decoration:none;color:inherit}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script>
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
@@ -207,7 +227,7 @@ function esc(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,
   .replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
 /* ---------- sign-in (Firebase Auth) ---------- */
-var currentUser = null, firebaseAuth = null;
+var currentUser = null, firebaseAuth = null, firebaseStorage = null;
 var authMode = "signin", authMsg = "", authBusy = false;
 var authEmail = "", authPassword = "", authReturn = "setup";
 function accountLabel(){
@@ -263,6 +283,7 @@ function initAuth(){
     };
     if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
     firebaseAuth = firebase.auth();
+    try{ if(firebase.storage) firebaseStorage = firebase.storage(); }catch(e){ firebaseStorage = null; }
     firebaseAuth.getRedirectResult().catch(function(err){
       authBusy = false;
       authMsg = authErrorMessage(err);
@@ -271,6 +292,8 @@ function initAuth(){
     firebaseAuth.onAuthStateChanged(function(user){
       currentUser = user || null;
       authBusy = false;
+      if(currentUser && stop && stop.uploadEnabled && stop.recMode === "real")
+        retryUploads(stop);
       if(currentUser && view.name === "signin") afterSignIn();
       else if(view.name === "ready" || view.name === "signin") render();
     });
@@ -337,6 +360,7 @@ var profile = {
   medicalShare:"never", medicalWhat:"", medicalOther:"",
   commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never",
   locationPerm:"precise", shareLocation:"no", storage:"local",
+  dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
   language:"en", voiceURI:"", voiceName:"", voiceLang:""
@@ -349,7 +373,12 @@ function firearmPlace(){ return profile.firearmLoc==="other" ? profile.firearmLo
 function readySub(){
   var parts = [profile.jurisdictionOther || profile.jurisdiction];
   if(profile.contactName.trim()) parts.push("Alert: " + profile.contactName.trim());
-  parts.push(profile.storage === "upload" ? "Upload queued" : "Phone only");
+  parts.push(profile.storage === "upload"
+    ? (currentUser ? "Phone + upload" : "Phone only — sign in to upload")
+    : "Phone only");
+  if(profile.dashcamMode === "on")
+    parts.push("Dashcam " + profile.dashcamLoop + " min" +
+      (profile.recordVideo === "on" ? " + video" : ""));
   return parts.join(" \u00b7 ");
 }
 
@@ -443,7 +472,9 @@ var STEP_ES = {
   comm:"¿Cómo debe hablar la aplicación?", contact:"¿Contacto de emergencia?",
   alert:"¿Cuándo alertarlo?", location:"¿Usar su ubicación durante una detención?",
   share:"¿Compartir ubicación en vivo con su contacto?",
-  storage:"¿Dónde guardar la grabación?", firearm:"¿Mencionar un arma de fuego en su auto?",
+  storage:"¿Dónde guardar la grabación?", dashcam:"¿Dashcam mientras conduce?",
+  dashcamLoop:"¿Cuánto tiempo guardar?", video:"¿Grabar video también?",
+  firearm:"¿Mencionar un arma de fuego en su auto?",
   firearmLoc:"¿Decir dónde está?",
   note:"¿Algo más que el oficial deba saber?", noteWhen:"¿Cuándo debe decirlo la aplicación?",
   opening:"Su frase inicial"
@@ -1177,7 +1208,26 @@ var steps = [
     return opts("shareLocation",[["no","No"],["yes","Yes, during a stop"]]);
   }},
  {id:"storage", title:"Save the recording where?", body:function(){
-    return opts("storage",[["local","Phone only"],["upload","Phone and upload"]]);
+    return opts("storage",[["local","Phone only"],["upload","Phone and upload"]]) +
+      '<p class="note">Phone only is the default. Upload only happens if you pick it ' +
+      'and you are signed in. If upload fails, the recording stays on this phone.</p>';
+  }},
+ {id:"dashcam", title:"Dashcam while you drive?", body:function(){
+    return opts("dashcamMode",[["off","Off"],["on","On — record a loop"]]) +
+      '<p class="note">' + esc(dashcamStatusText()) + '</p>' +
+      '<p class="note">Only while this app is open. It keeps the last few minutes and ' +
+      'overwrites older parts by itself. The loop stays on this phone — nothing is uploaded. ' +
+      'Turning it on uses more battery.</p>';
+  }},
+ {id:"dashcamLoop", title:"How long should the loop keep?", body:function(){
+    return opts("dashcamLoop",[["2","Last 2 minutes"],["5","Last 5 minutes"],
+      ["10","Last 10 minutes"]]) +
+      '<p class="note">Longer loops use more storage. Video loops are much larger than audio.</p>';
+  }},
+ {id:"video", title:"Record video too?", body:function(){
+    return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) +
+      '<p class="note">Audio only is the default. Video uses the camera, much more battery, ' +
+      'and much more storage than audio.</p>';
   }},
  {id:"firearm", title:"Mention a firearm in your car?", body:function(){
     return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
@@ -1229,7 +1279,8 @@ function setScreen(where, pct, mainHtml, footerHtml){
   $("bar").style.width = pct + "%";
   $("main").innerHTML = mainHtml;
   $("footer").innerHTML = footerHtml;
-  $("rec").classList.toggle("on", !!(stop && !stop.endedAt));
+  updateRecPill();
+  attachPreview();
   document.querySelectorAll("[data-bind]").forEach(function(el){
     el.addEventListener("input", function(){ profile[el.dataset.bind] = el.value; });
   });
@@ -1300,12 +1351,21 @@ function render(){
       '<div class="menu compact">' +
         (savedRecording
           ? '<div class="saved-row"><button type="button" class="menu-btn" data-act="download-saved">Download saved recording (' +
-            savedRecording.chunks + ' chunk' + (savedRecording.chunks === 1 ? "" : "s") + ')</button>' +
+            savedRecording.chunks + ' chunk' + (savedRecording.chunks === 1 ? "" : "s") +
+            (savedRecording.preStopCount && savedRecording.preStopKept !== false
+              ? ", incl. pre-stop" : "") + ')</button>' +
             '<button type="button" class="menu-btn" data-act="delete-saved">Delete</button></div>'
           : "") +
         '<button type="button" class="menu-btn" data-act="drive-open">'+tr("mapSpeed")+
           (route.active ? " · tracking " + fmtMiles(route.distanceM) : "")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="dashcam-open" aria-pressed="'+
+          (profile.dashcamMode === "on")+'">Dashcam: '+
+          (profile.dashcamMode === "on"
+            ? "On · last " + profile.dashcamLoop + " min" +
+              (profile.recordVideo === "on" ? " · video" : " · audio")
+            : "Off")+'</button>' +
       '</div>' +
+      '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
       '<div class="toggles" role="group" aria-label="Start options">' +
         '<button type="button" data-act="start" data-how="Voice">'+tr("byVoice")+'</button>' +
         '<button type="button" data-act="start" data-how="Bluetooth button">Bluetooth</button>' +
@@ -1318,8 +1378,13 @@ function render(){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
     setScreen(tr("liveStop"), 100,
       '<div class="timer-row"><span class="timer" id="timer">'+fmtElapsed(elapsed())+'</span>' +
+      (stop.hasVideo && stop.stream
+        ? '<video class="live-preview" id="preview" muted playsinline autoplay ' +
+          'aria-label="Live camera preview"></video>' : "") +
       '<span class="meta"><span id="locStatus">'+esc(locShort())+'</span>'+
       '<br><span id="chunks">'+esc(chunkText())+'</span>' +
+      (stop.preStopCount ? '<br>Pre-stop kept: '+stop.preStopCount*6+' sec' : "") +
+      (stop.recNote && stop.recMode === "real" ? '<br>'+esc(stop.recNote) : "") +
       (stop.uploadEnabled ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
       '</span></div>' +
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
@@ -1336,7 +1401,7 @@ function render(){
       (view.gate ? '<div class="opts two">' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said YES to certified test">I say yes</button>' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said NO to certified test">I say no</button></div>' : "") +
-      (view.gate ? "" : '<div class="menu">' +
+      (view.gate ? "" : '<div class="menu compact">' +
         '<button type="button" class="menu-btn" data-act="go" data-view="groups">'+tr("officerSaid")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="tell">'+tr("tellOfficer")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="breakdown">'+tr("breakingDown")+'</button>' +
@@ -1457,6 +1522,13 @@ function render(){
               " · " + stop.route.startedClock + " – " + stop.route.endedClock
             : "No GPS points")+"</b></div>" : "") +
       "<div><span>Recording</span><b>"+esc(recordingText())+"</b></div>" +
+      (stop.preStopCount
+        ? "<div><span>Pre-stop</span><b>"+esc(preStopLabel(stop))+" · "+
+          (stop.preStopDiscarded ? "discarded" : "kept")+" · "+
+          esc(fmtBytes(stop.preStopBytes || 0))+"</b></div>" : "") +
+      "<div><span>Camera</span><b>"+(stop.hasVideo ? "Video + audio" : "Audio only")+"</b></div>" +
+      (profile.dashcamMode === "on"
+        ? "<div><span>Dashcam</span><b>"+esc(dashcamStatusText())+"</b></div>" : "") +
       (profile.contactName.trim()
         ? "<div><span>Contact</span><b>"+esc(contactText())+"</b></div>" : "") +
       (stop.uploadEnabled
@@ -1467,6 +1539,9 @@ function render(){
         (stop.route && stop.route.points.length
           ? '<button type="button" class="menu-btn" data-act="route-open">'+tr("viewRoute")+'</button>' : "") +
         '<button type="button" class="menu-btn" data-act="go" data-view="said">'+tr("whatSaid")+'</button>' +
+        (stop.uploadEnabled && stop.recMode === "real" &&
+         (stop.uploadFailed > 0 || !currentUser)
+          ? '<button type="button" class="menu-btn" data-act="retry-upload">Retry upload</button>' : "") +
         '<button type="button" class="menu-btn" data-act="go" data-view="share">'+tr("share")+'</button>' +
       '</div>',
       '<button type="button" class="btn primary" data-act="again">'+tr("readyAgain")+'</button>');
@@ -1480,6 +1555,90 @@ function render(){
         : "<h1>Nothing said</h1>",
       backBtn(saidIndex===0 ? "Back to log" : "Back") +
       (saidIndex < stop.used.length-1 ? nextBtn() : '<button type="button" class="btn primary" data-act="back">Done</button>'));
+  }
+  else if(view.name === "permissions"){
+    var wantVideo = pendingVideo || profile.recordVideo === "on";
+    setScreen("Permissions", 100,
+      "<h1>Before dashcam starts</h1>" +
+      '<div class="perm-rows">' +
+      '<div><b>Microphone</b><span>Records sound for the loop and the stop.</span></div>' +
+      (wantVideo
+        ? '<div><b>Camera</b><span>Records video too, with a small preview. ' +
+          'Video uses much more battery and storage.</span></div>'
+        : '<div><b>No camera</b><span>Audio only. You can turn video on later.</span></div>') +
+      '<div><b>Location</b><span>' +
+        (profile.locationPerm === "off"
+          ? "Off in setup, so it will not be asked."
+          : "Marks where the loop and stop happened.") + '</span></div>' +
+      '<div><b>If you say no</b><span>Dashcam falls back to audio only, or to a ' +
+        'clearly labelled simulated loop. It will not pretend it recorded.</span></div>' +
+      '</div>' +
+      '<p class="note">Only while this app is open. The loop overwrites itself and stays ' +
+      'on this phone. Nothing is uploaded unless you picked upload in setup and are signed in.</p>',
+      '<button type="button" class="btn" data-act="perm-cancel">Not now</button>' +
+      '<button type="button" class="btn amber" data-act="perm-allow">Allow &amp; start dashcam</button>');
+  }
+  else if(view.name === "dashcam"){
+    var dcOn = profile.dashcamMode === "on";
+    setScreen("Dashcam", 100,
+      "<h1>Dashcam</h1>" +
+      (dashcam.videoActive && dashcam.stream
+        ? '<video class="dash-preview" id="preview" muted playsinline autoplay ' +
+          'aria-label="Live camera preview"></video>'
+        : '<div class="preview-empty">' +
+          (dcOn && profile.recordVideo === "on"
+            ? "No camera preview — audio only or simulated. See status below."
+            : "Audio only — no camera preview.") + '</div>') +
+      '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
+      '<div class="rows compact">' +
+      '<div><span>Loop keeps</span><b>Last '+esc(profile.dashcamLoop)+' minutes</b></div>' +
+      '<div><span>Storage used</span><b id="dashStorage">'+esc(fmtBytes(dashcam.bytes))+'</b></div>' +
+      '<div><span>Saved where</span><b>Phone only — loop is not uploaded</b></div>' +
+      '</div>' +
+      '<div class="toggles" role="group" aria-label="Loop length">' +
+        ["2","5","10"].map(function(m){
+          return '<button type="button" data-act="opt" data-field="dashcamLoop" data-value="'+m+
+            '" aria-pressed="'+(profile.dashcamLoop === m)+'">'+m+' min</button>';
+        }).join("") +
+      '</div>' +
+      '<div class="toggles" role="group" aria-label="Video">' +
+        '<button type="button" data-act="video-set" data-value="off" aria-pressed="'+
+          (profile.recordVideo === "off")+'">Audio only</button>' +
+        '<button type="button" data-act="video-set" data-value="on" aria-pressed="'+
+          (profile.recordVideo === "on")+'">Video too</button>' +
+      '</div>' +
+      '<p class="note">Only while this app is open. Older loop parts are deleted by themselves. ' +
+      'Video loops are much larger than audio and use more battery. Turning dashcam off, ' +
+      'or changing video, clears and restarts the loop.</p>',
+      '<button type="button" class="btn" data-act="dashcam-back">'+trLabel("Back")+'</button>' +
+      (dcOn
+        ? '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>'
+        : '<button type="button" class="btn amber" data-act="dashcam-toggle">Turn dashcam on</button>') +
+      (dcOn ? '<button type="button" class="btn danger" data-act="dashcam-toggle">Turn off</button>' : ""));
+  }
+  else if(view.name === "prestop"){
+    setScreen("Pre-stop", 100,
+      "<h1>Keep the pre-stop part?</h1>" +
+      '<div class="rows compact">' +
+      '<div><span>Pre-stop</span><b>'+esc(preStopLabel(stop))+'</b></div>' +
+      '<div><span>Pre-stop storage</span><b>'+esc(fmtBytes(stop.preStopBytes || 0))+
+        ' · '+chunkWord(stop.preStopCount)+'</b></div>' +
+      '<div><span>Stop storage</span><b>'+esc(fmtBytes(stopBytes(stop)))+
+        ' · '+chunkWord(stopChunkCount(stop))+'</b></div>' +
+      '<div><span>Camera</span><b>'+(stop.hasVideo ? "Video + audio" : "Audio only")+'</b></div>' +
+      '</div>' +
+      (stop.hasVideo
+        ? '<p class="draft-note">Video is much larger than audio. Keeping the pre-stop ' +
+          'video uses the storage shown above.</p>' : "") +
+      '<p class="note">Keep both as one saved recording, or discard the pre-stop loop ' +
+      'and keep only the stop.' +
+      (stop.uploadEnabled
+        ? ' Discarding also deletes any uploaded pre-stop chunks.' : "") + '</p>' +
+      '<div class="menu">' +
+        '<button type="button" class="menu-btn" data-act="prestop-keep">Keep pre-stop + stop</button>' +
+        '<button type="button" class="menu-btn" data-act="prestop-discard">Discard pre-stop, keep only stop</button>' +
+      '</div>',
+      "");
   }
   else if(view.name === "drive"){
     setScreen(tr("mapSpeed"), 100,
@@ -1529,8 +1688,9 @@ function render(){
         'on-device, in a native app. Spanish here is bundled draft text.</span></div>' +
       '<div><b>Voices</b><span>Device voices now, including Personal Voice when iPhone offers it. ' +
         'A native iOS app can ask permission for Personal Voice.</span></div>' +
-      '<div><b>Firebase</b><span>Sign-in now (Google + Email). Later: Firestore for profiles and ' +
-        'incidents, Storage for recordings, App Check.</span></div>' +
+      '<div><b>Firebase</b><span>Sign-in now (Google + Email). Recording chunks upload to ' +
+        'Firebase Storage only if you pick upload and are signed in. Later: Firestore for ' +
+        'profiles and incidents, App Check.</span></div>' +
       '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
       '</div>',
       '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
@@ -1563,8 +1723,80 @@ function sayOwn(id, label, line, does){
   applyLine(id, label, line, does);
   go("live");
 }
-/* ---------- real recording + location (asked only at Start stop) ---------- */
+/* ---------- real recording + location ----------
+   Mic/camera/location are asked when dashcam is turned on, or at Start
+   stop if dashcam is off. Dashcam loop chunks use the same 6-second
+   chunk + IndexedDB pipeline as the stop, in a separate rolling store. */
 var CHUNK_MS = 6000;
+function fmtBytes(n){
+  n = Number(n) || 0;
+  if(n < 1024) return n + " B";
+  if(n < 1024*1024) return (n/1024).toFixed(1) + " KB";
+  return (n/(1024*1024)).toFixed(1) + " MB";
+}
+function preStopLabel(s){
+  if(!s || !s.preStopCount) return "";
+  var secs = s.preStopCount * 6;
+  var amount = secs < 60 ? secs + " seconds"
+    : (Math.round(secs/6)/10) + " minutes";
+  return "Pre-stop \u2014 last " + amount + " before Start stop";
+}
+function stopChunkCount(s){
+  if(!s) return 0;
+  if(s.recMode === "simulated") return Math.max(0, (s.chunks || 0) - (s.preStopCount || 0));
+  return Math.max(0, totalChunks(s) - (s.preStopDiscarded ? 0 : (s.preStopCount || 0)));
+}
+function stopBytes(s){
+  if(!s) return 0;
+  return Math.max(0, (s.bytes || 0) - (s.preStopDiscarded ? 0 : (s.preStopBytes || 0)));
+}
+var dashcam = {active:false, mode:"off", videoActive:false, stream:null, recorder:null,
+  mime:"", seq:0, chunks:[], bytes:0, startedAt:null, simTimer:null, fallbackChunks:[],
+  persistFailed:false, locationText:"", locationState:"", recNote:"", inStop:false};
+var pendingVideo = false, permReturn = null;
+function dashcamKeptSecs(){
+  return dashcam.chunks.length * 6;
+}
+function dashcamStatusText(){
+  if(profile.dashcamMode !== "on") return "Dashcam is off.";
+  if(dashcam.inStop) return "Dashcam loop preserved into this stop.";
+  if(dashcam.mode === "asking") return "Dashcam: asking for permission\u2026";
+  if(!dashcam.active) return "Dashcam is on but not recording yet.";
+  var kept = fmtElapsed(Math.min(dashcamKeptSecs(), Number(profile.dashcamLoop)*60));
+  if(dashcam.mode === "simulated")
+    return "Dashcam simulated loop (no mic/camera): kept " + kept + " of " +
+      profile.dashcamLoop + " min \u00b7 " + chunkWord(dashcam.chunks.length) +
+      " \u00b7 phone only.";
+  return "Dashcam recording " + (dashcam.videoActive ? "video + audio" : "audio only") +
+    ": kept " + kept + " of " + profile.dashcamLoop + " min \u00b7 " +
+    chunkWord(dashcam.chunks.length) + " \u00b7 " + fmtBytes(dashcam.bytes) +
+    " \u00b7 phone only." + (dashcam.recNote ? " " + dashcam.recNote : "");
+}
+function dashcamStatusHtml(){ return esc(dashcamStatusText()); }
+function updateRecPill(){
+  var pill = $("rec"), t = $("recTime");
+  if(!pill) return;
+  var stopOn = !!(stop && !stop.endedAt);
+  var dashOn = profile.dashcamMode === "on" && dashcam.active;
+  pill.classList.toggle("on", stopOn || dashOn);
+  if(t) t.textContent = stopOn ? fmtElapsed(elapsed())
+    : dashOn ? fmtElapsed(dashcamKeptSecs()) : "00:00";
+  pill.childNodes[1].textContent = stopOn ? "REC " : "DASH ";
+}
+function attachPreview(){
+  var v = $("preview");
+  if(!v) return;
+  var stream = (stop && !stop.endedAt && stop.stream) ? stop.stream : dashcam.stream;
+  if(stream && v.srcObject !== stream){
+    try{ v.srcObject = stream; }catch(e){}
+  }
+  if(stream && v.play){ var p = v.play(); if(p && p.catch) p.catch(function(){}); }
+}
+function updateDashcamDom(){
+  updateRecPill();
+  var s = $("dashStatus"); if(s) s.innerHTML = dashcamStatusHtml();
+  var st = $("dashStorage"); if(st) st.textContent = fmtBytes(dashcam.bytes);
+}
 function totalChunks(s){
   return (s.persistedChunks || 0) + (s.fallbackChunks ? s.fallbackChunks.length : 0);
 }
@@ -1573,22 +1805,29 @@ function chunkText(){
   if(!stop) return "";
   if(stop.recMode === "asking") return "Asking for mic…";
   if(stop.recMode === "none") return "No recording";
-  if(stop.recMode === "simulated") return chunkWord(stop.chunks) + " saved (simulated)";
-  if(stop.persistFailed) return chunkWord(totalChunks(stop)) + " · not saved";
-  return chunkWord(stop.persistedChunks) + " saved";
+  if(stop.recMode === "simulated")
+    return chunkWord(stop.chunks) + " (simulated" +
+      (stop.preStopCount ? ", incl. pre-stop" : "") + ")";
+  if(stop.persistFailed) return chunkWord(totalChunks(stop)) + " · some not saved";
+  return chunkWord(stop.persistedChunks) + " saved" +
+    (stop.preStopCount && !stop.preStopDiscarded ? " (incl. pre-stop)" : "");
+}
+function uploadQueuedCount(s){
+  return Math.max(0, (s.uploadTotal || 0) - (s.uploadDone || 0) -
+    (s.uploadFailed || 0) - (s.uploadActive || 0));
 }
 function uploadShort(){
   if(!stop || !stop.uploadEnabled) return "";
-  return "Heartbeat " + (stop.heartbeatAt || "00:00") + " \u00b7 " + stop.uploadQueued + " queued";
-}
-function queueChunk(s, seq){
-  if(!s.uploadEnabled) return;
-  s.uploadQueued++;
-  if(seq >= s.lastQueuedSeq){
-    s.lastQueuedSeq = seq;
-    s.lastQueuedAt = fmtElapsed(s.tick || 0);
-    s.lastQueuedLocation = s.locationText;
-  }
+  if(stop.recMode === "simulated") return "Not uploaded — simulated";
+  if(!currentUser) return "Phone only — sign in to upload";
+  if(!firebaseStorage) return "Phone only — upload unavailable";
+  var parts = [];
+  if(stop.uploadDone) parts.push(stop.uploadDone + " uploaded");
+  if(stop.uploadActive) parts.push(stop.uploadActive + " uploading");
+  var q = uploadQueuedCount(stop);
+  if(q) parts.push(q + " queued");
+  if(stop.uploadFailed) parts.push(stop.uploadFailed + " failed — kept on phone");
+  return parts.length ? parts.join(" \u00b7 ") : "Upload ready";
 }
 function contactText(){
   var name = profile.contactName.trim();
@@ -1597,9 +1836,16 @@ function contactText(){
   return name + " \u00b7 not alerted";
 }
 function uploadText(){
-  var t = stop.uploadQueued + " queued \u00b7 heartbeat " + (stop.heartbeatAt || "00:00");
-  if(stop.interrupted && stop.lastQueuedSeq >= 0)
-    t += " \u00b7 last chunk " + (stop.lastQueuedSeq + 1) + " at " + stop.lastQueuedAt;
+  if(!stop.uploadEnabled) return "Phone only";
+  if(stop.recMode === "simulated") return "Not uploaded \u2014 simulated recording";
+  if(!currentUser) return "Phone only \u2014 not signed in, nothing uploaded";
+  if(!firebaseStorage) return "Phone only \u2014 upload unavailable, nothing uploaded";
+  var t = (stop.uploadDone || 0) + " uploaded";
+  if(stop.uploadActive) t += " \u00b7 " + stop.uploadActive + " uploading";
+  var q = uploadQueuedCount(stop);
+  if(q) t += " \u00b7 " + q + " queued";
+  if(stop.uploadFailed) t += " \u00b7 " + stop.uploadFailed + " failed, kept on phone";
+  if(stop.lastUploadedAt) t += " \u00b7 last upload " + stop.lastUploadedAt;
   return t;
 }
 function smsHref(phone, text){
@@ -1627,16 +1873,25 @@ function summaryMessage(){
   return "Traffic stop log: " + (stop.interrupted ? "interrupted" : "ended normally") +
     ", started " + stop.startedClock + ", length " + stop.duration +
     ". Location: " + stop.locationText + "." + r + " Recording: " + recordingText() +
-    ". I can send the full log.";
+    (stop.preStopCount && !stop.preStopDiscarded ? " " + preStopLabel(stop) + " kept." : "") +
+    (stop.uploadEnabled ? " Upload: " + uploadText() + "." : "") +
+    " I can send the full log.";
 }
 function recordingText(){
   if(!stop || stop.recMode === "none" || stop.recMode === "asking") return "No recording";
-  if(stop.recMode === "simulated") return chunkWord(stop.chunks) + " (simulated)";
+  var kind = stop.hasVideo ? "video + audio" : "audio only";
+  if(stop.recMode === "simulated")
+    return chunkWord(stop.chunks) + " (simulated, " + kind + ")" +
+      (stop.preStopCount && !stop.preStopDiscarded
+        ? " \u00b7 " + stop.preStopCount + " pre-stop + " + stopChunkCount(stop) + " stop" : "");
   var n = totalChunks(stop);
   if(!n) return "No recording";
-  if(stop.persistFailed) return chunkWord(n) + " \u00b7 not saved";
-  if(stop.uploadEnabled) return chunkWord(n) + " \u00b7 " + stop.uploadQueued + " queued";
-  return chunkWord(n) + " \u00b7 phone only";
+  var t = chunkWord(n) + " \u00b7 " + kind + " \u00b7 " + fmtBytes(stop.bytes || 0);
+  if(stop.preStopCount && !stop.preStopDiscarded)
+    t += " \u00b7 " + stop.preStopCount + " pre-stop + " + stopChunkCount(stop) + " stop";
+  if(stop.persistFailed) t += " \u00b7 some not saved";
+  t += stop.uploadEnabled ? " \u00b7 " + uploadText() : " \u00b7 phone only";
+  return t;
 }
 
 /* Recording chunks are written to IndexedDB as each one arrives, so they
@@ -1648,12 +1903,17 @@ function openDb(){
   if(dbPromise) return dbPromise;
   dbPromise = new Promise(function(resolve, reject){
     if(!window.indexedDB){ reject(new Error("IndexedDB unavailable")); return; }
-    var req = window.indexedDB.open("traffic-stop-assistant", 1);
+    var req = window.indexedDB.open("traffic-stop-assistant", 2);
     req.onupgradeneeded = function(){
       var db = req.result;
-      var chunks = db.createObjectStore("chunks", {keyPath:["incidentId","seq"]});
-      chunks.createIndex("byIncident", "incidentId", {unique:false});
-      db.createObjectStore("incidents", {keyPath:"id"});
+      if(!db.objectStoreNames.contains("chunks")){
+        var chunks = db.createObjectStore("chunks", {keyPath:["incidentId","seq"]});
+        chunks.createIndex("byIncident", "incidentId", {unique:false});
+      }
+      if(!db.objectStoreNames.contains("incidents"))
+        db.createObjectStore("incidents", {keyPath:"id"});
+      if(!db.objectStoreNames.contains("dashcamChunks"))
+        db.createObjectStore("dashcamChunks", {keyPath:"seq"});
     };
     req.onsuccess = function(){ resolve(req.result); };
     req.onerror = function(){ reject(req.error); };
@@ -1686,8 +1946,183 @@ function loadPersistedChunks(incidentId){
     });
   });
 }
-function persistChunk(s, seq, blob){
+function persistDashcamChunk(meta, blob){
   var dataPromise = blob.arrayBuffer ? blob.arrayBuffer() : Promise.resolve(blob);
+  return dataPromise.then(function(data){
+    return openDb().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("dashcamChunks", "readwrite");
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ reject(tx.error); };
+        tx.onabort = function(){ reject(tx.error || new Error("Save aborted")); };
+        tx.objectStore("dashcamChunks").put({seq:meta.seq, data:data,
+          type:blob.type || dashcam.mime, savedAt:meta.savedAt, size:meta.size});
+      });
+    });
+  });
+}
+function loadDashcamChunks(){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("dashcamChunks", "readonly")
+        .objectStore("dashcamChunks").getAll();
+      req.onsuccess = function(){
+        var rows = req.result || [];
+        rows.sort(function(a, b){ return a.seq - b.seq; });
+        resolve(rows);
+      };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+function deleteDashcamChunks(seqs){
+  if(!seqs.length) return Promise.resolve();
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("dashcamChunks", "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      var store = tx.objectStore("dashcamChunks");
+      seqs.forEach(function(seq){ store.delete(seq); });
+    });
+  }).catch(function(){});
+}
+function clearDashcamStore(){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("dashcamChunks", "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      tx.objectStore("dashcamChunks").clear();
+    });
+  }).catch(function(){});
+}
+/* Rolling loop: delete every chunk older than the chosen loop length. */
+function pruneDashcam(now){
+  now = now || Date.now();
+  var cutoff = now - Number(profile.dashcamLoop) * 60000;
+  var old = dashcam.chunks.filter(function(c){ return c.savedAt <= cutoff; });
+  if(!old.length) return;
+  var oldSeqs = {};
+  old.forEach(function(c){ oldSeqs[c.seq] = true; dashcam.bytes -= c.size || 0; });
+  dashcam.chunks = dashcam.chunks.filter(function(c){ return !oldSeqs[c.seq]; });
+  dashcam.fallbackChunks = dashcam.fallbackChunks.filter(function(c){
+    return !oldSeqs[c.seq];
+  });
+  if(dashcam.bytes < 0) dashcam.bytes = 0;
+  deleteDashcamChunks(old.map(function(c){ return c.seq; }));
+  updateDashcamDom();
+}
+/* ---------- Firebase Storage upload (opt-in + signed in only) ----------
+   Path: users/{uid}/incidents/{incidentId}/chunk-000001.webm
+   The dashcam loop itself is never uploaded; only chunks preserved into
+   an incident (pre-stop + stop) upload, and only when opted in. */
+function chunkExt(type){
+  type = String(type || "");
+  if(type.indexOf("mp4") >= 0) return "mp4";
+  if(type.indexOf("ogg") >= 0) return "ogg";
+  return "webm";
+}
+function uploadRef(s, seq, type){
+  var name = "chunk-" + ("000000" + seq).slice(-6) + "." + chunkExt(type);
+  return firebaseStorage.ref("users/" + currentUser.uid +
+    "/incidents/" + s.incidentId + "/" + name);
+}
+function canUpload(s){
+  return !!(s && s.uploadEnabled && s.recMode === "real" &&
+    currentUser && firebaseStorage);
+}
+function uploadChunk(s, seq, data, type, isPre){
+  if(!s.uploadEnabled || s.recMode !== "real") return Promise.resolve(false);
+  if(s.uploadedSeqs && s.uploadedSeqs[seq]) return Promise.resolve(true);
+  s.uploadTotal = (s.uploadTotal || 0) + 1;
+  if(!canUpload(s)){ refreshLiveMeta(); return Promise.resolve(false); }
+  s.uploadActive = (s.uploadActive || 0) + 1;
+  refreshLiveMeta();
+  var ref;
+  try{ ref = uploadRef(s, seq, type); }
+  catch(e){
+    s.uploadActive--; s.uploadFailed = (s.uploadFailed || 0) + 1;
+    refreshLiveMeta();
+    return Promise.resolve(false);
+  }
+  return ref.put(data, {contentType:type || s.mime || "application/octet-stream",
+    customMetadata:{seq:String(seq), preStop:isPre ? "true" : "false",
+      incidentId:s.incidentId}}).then(function(){
+    s.uploadActive--;
+    s.uploadDone = (s.uploadDone || 0) + 1;
+    s.uploadedSeqs[seq] = true;
+    if(s.failedSeqs) delete s.failedSeqs[seq];
+    s.lastUploadedAt = fmtClock(new Date());
+    refreshLiveMeta();
+    if(view.name === "log" || view.name === "prestop") render();
+    return true;
+  }).catch(function(){
+    s.uploadActive--;
+    s.uploadFailed = (s.uploadFailed || 0) + 1;
+    s.failedSeqs[seq] = true;
+    refreshLiveMeta();
+    if(view.name === "log" || view.name === "prestop") render();
+    return false;
+  });
+}
+function retryUploads(s){
+  if(!s || !s.uploadEnabled || s.recMode !== "real" || s.uploadActive) return;
+  if(!currentUser || !firebaseStorage){
+    logMsg = "Sign in first — recording is still on this phone only.";
+    if(view.name === "log") render();
+    return;
+  }
+  /* Recount from scratch for chunks not yet uploaded. */
+  s.uploadFailed = 0; s.failedSeqs = {};
+  s.uploadTotal = s.uploadDone || 0;
+  loadPersistedChunks(s.incidentId).catch(function(){ return []; }).then(function(rows){
+    var seen = {};
+    rows.forEach(function(r){
+      seen[r.seq] = true;
+      if(!s.uploadedSeqs[r.seq])
+        uploadChunk(s, r.seq, r.data, r.type, r.seq < (s.preStopCount || 0) &&
+          !s.preStopDiscarded);
+    });
+    (s.fallbackChunks || []).forEach(function(f){
+      if(!seen[f.seq] && !s.uploadedSeqs[f.seq])
+        uploadChunk(s, f.seq, f.data, f.type, f.seq < (s.preStopCount || 0));
+    });
+    refreshLiveMeta();
+    if(view.name === "log") render();
+  });
+}
+function deleteUploadedChunks(s, seqs){
+  if(!canUpload(s) || !seqs.length) return Promise.resolve();
+  return Promise.all(seqs.map(function(seq){
+    if(!s.uploadedSeqs[seq]) return Promise.resolve();
+    return uploadRef(s, seq, s.mime).delete().then(function(){
+      delete s.uploadedSeqs[seq];
+      s.uploadDone = Math.max(0, (s.uploadDone || 0) - 1);
+      s.uploadTotal = Math.max(0, (s.uploadTotal || 0) - 1);
+    }).catch(function(){
+      logMsg = "Pre-stop discarded on phone. Deleting its uploaded copy failed.";
+    });
+  }));
+}
+function incidentMeta(s){
+  return {id:s.incidentId, mime:s.mime, startedClock:s.startedClock,
+    createdAt:s.createdAt, preStopCount:s.preStopCount || 0,
+    preStopLoopMinutes:s.preStopLoopMinutes || Number(profile.dashcamLoop),
+    preStopKept:!s.preStopDiscarded, hasVideo:!!s.hasVideo,
+    bytes:s.bytes || 0};
+}
+function updateSavedRecording(s){
+  savedRecording = {incidentId:s.incidentId, mime:s.mime,
+    startedClock:s.startedClock, chunks:s.persistedChunks,
+    preStopCount:s.preStopCount || 0, preStopKept:!s.preStopDiscarded,
+    hasVideo:!!s.hasVideo};
+}
+function persistChunk(s, seq, blob, isPre){
+  var type = (blob && blob.type) || s.mime;
+  var size = blob && blob.size != null ? blob.size
+    : (blob && blob.byteLength != null ? blob.byteLength : 0);
+  var dataPromise = blob && blob.arrayBuffer ? blob.arrayBuffer() : Promise.resolve(blob);
   return dataPromise.then(function(data){
     return openDb().then(function(db){
       return new Promise(function(resolve, reject){
@@ -1698,10 +2133,10 @@ function persistChunk(s, seq, blob){
         var chunksStore = tx.objectStore("chunks");
         var incidentsStore = tx.objectStore("incidents");
         chunksStore.put({incidentId:s.incidentId, seq:seq, data:data,
-          type:blob.type || s.mime, savedAt:Date.now()});
-        incidentsStore.put({id:s.incidentId, mime:s.mime,
-          startedClock:s.startedClock, createdAt:s.createdAt});
-        if(seq === 0){
+          type:type, savedAt:Date.now(), size:size, preStop:!!isPre});
+        incidentsStore.put(incidentMeta(s));
+        if(!s.cleanedOld){
+          s.cleanedOld = true;
           var ck = chunksStore.getAllKeys();
           ck.onsuccess = function(){
             ck.result.forEach(function(k){
@@ -1719,28 +2154,81 @@ function persistChunk(s, seq, blob){
     });
   }).then(function(){ return countPersisted(s.incidentId); });
 }
+function updateIncidentMeta(s){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("incidents", "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+      tx.objectStore("incidents").put(incidentMeta(s));
+    });
+  }).catch(function(){});
+}
 function saveChunk(s, blob){
   var seq = s.nextSeq++;
-  persistChunk(s, seq, blob).then(function(count){
+  s.bytes = (s.bytes || 0) + (blob.size || 0);
+  persistChunk(s, seq, blob, false).then(function(count){
     s.persistedChunks = Math.max(s.persistedChunks, count);
     s.chunks = totalChunks(s);
-    queueChunk(s, seq);
-    savedRecording = {incidentId:s.incidentId, mime:s.mime,
-      startedClock:s.startedClock, chunks:s.persistedChunks};
+    updateSavedRecording(s);
     refreshLiveMeta();
-    if(view.name === "log") render();
+    if(view.name === "log" || view.name === "prestop") render();
   }).catch(function(){
     s.persistFailed = true;
     s.fallbackChunks.push({seq:seq, data:blob, type:blob.type || s.mime});
     s.chunks = totalChunks(s);
     refreshLiveMeta();
-    if(view.name === "log") render();
+    if(view.name === "log" || view.name === "prestop") render();
   });
+  uploadChunk(s, seq, blob, blob.type || s.mime, false);
+}
+/* Copy the preserved loop into the incident as its first chunks, so the
+   saved recording is pre-stop minutes followed by the stop itself. */
+function copyPreStopIntoIncident(s, rows, fallback){
+  var jobs = [];
+  rows.forEach(function(r, i){ jobs.push({seq:i, data:r.data, type:r.type}); });
+  (fallback || []).forEach(function(f){
+    if(!jobs.some(function(j){ return j.seq === f.seq; }))
+      jobs.push({seq:f.seq, data:f.data, type:f.type});
+  });
+  jobs.sort(function(a, b){ return a.seq - b.seq; });
+  var chain = Promise.resolve();
+  jobs.forEach(function(job){
+    chain = chain.then(function(){
+      if(s.preStopDiscarded) return null;
+      var blob = job.data instanceof Blob ? job.data
+        : new Blob([job.data], {type:job.type || s.mime});
+      return persistChunk(s, job.seq, blob, true).then(function(count){
+        s.persistedChunks = Math.max(s.persistedChunks, count);
+        s.chunks = totalChunks(s);
+        updateSavedRecording(s);
+        refreshLiveMeta();
+      }).catch(function(){
+        s.persistFailed = true;
+        s.fallbackChunks.push({seq:job.seq, data:blob, type:job.type || s.mime});
+        s.chunks = totalChunks(s);
+        refreshLiveMeta();
+      }).then(function(){
+        if(!s.preStopDiscarded)
+          return uploadChunk(s, job.seq, blob, job.type || s.mime, true);
+      });
+    });
+  });
+  return chain.then(function(){ return clearDashcamStore(); });
 }
 function downloadRecording(incidentId, mime, fallback){
-  loadPersistedChunks(incidentId).catch(function(){ return []; }).then(function(rows){
-    var parts = rows.map(function(r){ return {seq:r.seq, data:r.data, type:r.type}; })
-      .concat(fallback || []);
+  var wait = (stop && stop.incidentId === incidentId && stop.preCopyPromise)
+    ? stop.preCopyPromise.catch(function(){}) : Promise.resolve();
+  wait.then(function(){
+    return loadPersistedChunks(incidentId).catch(function(){ return []; });
+  }).then(function(rows){
+    var seen = {}, parts = [];
+    rows.map(function(r){ return {seq:r.seq, data:r.data, type:r.type}; })
+      .concat(fallback || []).forEach(function(part){
+        if(seen[part.seq]) return;
+        seen[part.seq] = true;
+        parts.push(part);
+      });
     parts.sort(function(a, b){ return a.seq - b.seq; });
     if(!parts.length){
       if(savedRecording && savedRecording.incidentId === incidentId) savedRecording = null;
@@ -1757,6 +2245,14 @@ function downloadRecording(incidentId, mime, fallback){
 function deleteSavedRecording(){
   if(!savedRecording) return;
   var id = savedRecording.incidentId;
+  if(currentUser && firebaseStorage){
+    try{
+      var folder = firebaseStorage.ref("users/" + currentUser.uid + "/incidents/" + id);
+      if(folder.listAll) folder.listAll().then(function(res){
+        res.items.forEach(function(item){ item.delete().catch(function(){}); });
+      }).catch(function(){});
+    }catch(e){}
+  }
   openDb().then(function(db){
     return new Promise(function(resolve, reject){
       var tx = db.transaction(["chunks","incidents"], "readwrite");
@@ -1790,7 +2286,10 @@ function restoreSavedRecording(){
     return countPersisted(latest.id).then(function(count){
       if(count > 0 && !(stop && stop.persistedChunks > 0)){
         savedRecording = {incidentId:latest.id, mime:latest.mime || "",
-          startedClock:latest.startedClock || "", chunks:count};
+          startedClock:latest.startedClock || "", chunks:count,
+          preStopCount:latest.preStopCount || 0,
+          preStopKept:latest.preStopKept !== false,
+          hasVideo:!!latest.hasVideo};
       }
     });
   }).then(function(){
@@ -1817,42 +2316,184 @@ function refreshLiveMeta(){
 }
 function simulatedRecording(s){
   s.recMode = "simulated";
-  s.chunks = Math.floor((s.tick || 0) / 6);
-  if(s.uploadQueued === 0) for(var q = 0; q < s.chunks; q++) queueChunk(s, q);
+  s.hasVideo = false;
+  s.chunks = (s.preStopCount || 0) + Math.floor((s.tick || 0) / 6);
   refreshLiveMeta();
 }
-function startRecording(s){
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){
-    simulatedRecording(s); return;
+function pickMime(hasVideo){
+  var types = hasVideo
+    ? ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4"]
+    : ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+  if(window.MediaRecorder && MediaRecorder.isTypeSupported){
+    for(var i=0;i<types.length;i++)
+      if(MediaRecorder.isTypeSupported(types[i])) return types[i];
   }
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+  return "";
+}
+/* Ask for mic (+ camera if video is on). If camera is denied but the mic
+   works, fall back to audio only and say so. */
+function requestStream(wantVideo){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
+     !window.MediaRecorder)
+    return Promise.reject(new Error("Recording unavailable"));
+  var first = wantVideo
+    ? navigator.mediaDevices.getUserMedia({audio:true, video:true})
+    : navigator.mediaDevices.getUserMedia({audio:true});
+  return first.then(function(stream){
+    return {stream:stream, video:!!(wantVideo && stream.getVideoTracks().length),
+      note:""};
+  }).catch(function(err){
+    if(!wantVideo) throw err;
+    return navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      return {stream:stream, video:false,
+        note:"Camera unavailable \u2014 audio only."};
+    });
+  });
+}
+function startRecording(s){
+  requestStream(profile.recordVideo === "on").then(function(got){
     if(stop !== s || s.endedAt){
-      stream.getTracks().forEach(function(tr){ tr.stop(); });
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
       return;
     }
     try{
-      var types = ["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
-      var mime = "";
-      if(MediaRecorder.isTypeSupported){
-        for(var i=0;i<types.length;i++) if(MediaRecorder.isTypeSupported(types[i])){ mime = types[i]; break; }
-      }
-      var rec = new MediaRecorder(stream, mime ? {mimeType:mime} : undefined);
-      s.recorder = rec; s.stream = stream; s.mime = mime || rec.mimeType || "audio/webm";
+      var mime = pickMime(got.video);
+      var rec = new MediaRecorder(got.stream, mime ? {mimeType:mime} : undefined);
+      s.recorder = rec; s.stream = got.stream;
+      s.mime = mime || rec.mimeType || (got.video ? "video/webm" : "audio/webm");
+      s.hasVideo = got.video; s.recNote = got.note;
       s.recMode = "real"; s.chunks = totalChunks(s);
       rec.ondataavailable = function(ev){
         if(ev.data && ev.data.size > 0 && !s.discardFinal) saveChunk(s, ev.data);
       };
-      rec.onstop = function(){ stream.getTracks().forEach(function(tr){ tr.stop(); }); };
+      rec.onstop = function(){
+        got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      };
       rec.start(CHUNK_MS);
     }catch(e){
-      stream.getTracks().forEach(function(tr){ tr.stop(); });
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
       simulatedRecording(s);
     }
     refreshLiveMeta();
+    if(view.name === "live") render();
   }).catch(function(){
-    if(stop === s && !s.endedAt) simulatedRecording(s);
+    if(stop === s && !s.endedAt){
+      simulatedRecording(s);
+      if(view.name === "live") render();
+    }
   });
 }
+/* ---------- dashcam loop ---------- */
+function requestDashcamLocation(){
+  if(profile.locationPerm === "off"){
+    dashcam.locationState = "off"; dashcam.locationText = "Location off";
+    return;
+  }
+  if(!navigator.geolocation){
+    dashcam.locationState = "simulated";
+    dashcam.locationText = "Simulated location";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    dashcam.locationState = "real";
+    dashcam.locationText = pos.coords.latitude.toFixed(5) + ", " +
+      pos.coords.longitude.toFixed(5);
+    updateDashcamDom();
+  }, function(){
+    dashcam.locationState = "simulated";
+    dashcam.locationText = "Simulated location";
+    updateDashcamDom();
+  }, {enableHighAccuracy: profile.locationPerm === "precise",
+      timeout:10000, maximumAge:0});
+}
+function addDashcamChunk(blob){
+  var meta = {seq:dashcam.seq++, savedAt:Date.now(),
+    size:blob ? (blob.size || 0) : 0};
+  dashcam.chunks.push(meta);
+  dashcam.bytes += meta.size;
+  pruneDashcam(meta.savedAt);
+  if(blob){
+    persistDashcamChunk(meta, blob).catch(function(){
+      dashcam.persistFailed = true;
+      dashcam.fallbackChunks.push({seq:meta.seq, data:blob,
+        type:blob.type || dashcam.mime});
+    });
+  }
+  updateDashcamDom();
+}
+function startDashcam(){
+  if(dashcam.active || dashcam.mode === "asking") return;
+  profile.dashcamMode = "on";
+  dashcam.mode = "asking"; dashcam.inStop = false; dashcam.recNote = "";
+  updateDashcamDom();
+  requestDashcamLocation();
+  requestStream(profile.recordVideo === "on").then(function(got){
+    if(profile.dashcamMode !== "on"){
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      dashcam.mode = "off";
+      return;
+    }
+    try{
+      var mime = pickMime(got.video);
+      var rec = new MediaRecorder(got.stream, mime ? {mimeType:mime} : undefined);
+      dashcam.recorder = rec; dashcam.stream = got.stream;
+      dashcam.mime = mime || rec.mimeType || (got.video ? "video/webm" : "audio/webm");
+      dashcam.videoActive = got.video; dashcam.recNote = got.note;
+      dashcam.mode = "real"; dashcam.active = true;
+      dashcam.startedAt = Date.now();
+      rec.ondataavailable = function(ev){
+        if(ev.data && ev.data.size > 0 && dashcam.active) addDashcamChunk(ev.data);
+      };
+      rec.onstop = function(){
+        got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      };
+      rec.start(CHUNK_MS);
+    }catch(e){
+      got.stream.getTracks().forEach(function(tr){ tr.stop(); });
+      startSimulatedDashcam();
+    }
+    if(view.name === "dashcam" || view.name === "ready" || view.name === "log" ||
+       (view.name === "setup" && view.id === "dashcam")) render();
+    else updateDashcamDom();
+  }).catch(function(){
+    if(profile.dashcamMode === "on") startSimulatedDashcam();
+  });
+}
+function startSimulatedDashcam(){
+  dashcam.mode = "simulated"; dashcam.active = true;
+  dashcam.videoActive = false; dashcam.stream = null; dashcam.recorder = null;
+  dashcam.mime = ""; dashcam.startedAt = Date.now();
+  dashcam.recNote = "Mic/camera unavailable or denied.";
+  if(dashcam.simTimer) clearInterval(dashcam.simTimer);
+  dashcam.simTimer = setInterval(function(){
+    if(dashcam.active && dashcam.mode === "simulated") addDashcamChunk(null);
+  }, CHUNK_MS);
+  if(view.name === "dashcam" || view.name === "ready" || view.name === "log" ||
+     (view.name === "setup" && view.id === "dashcam")) render();
+  else updateDashcamDom();
+}
+function stopDashcam(clearLoop){
+  if(dashcam.simTimer){ clearInterval(dashcam.simTimer); dashcam.simTimer = null; }
+  var rec = dashcam.recorder, stream = dashcam.stream;
+  dashcam.active = false; dashcam.mode = "off"; dashcam.videoActive = false;
+  dashcam.recorder = null; dashcam.stream = null; dashcam.inStop = false;
+  if(rec && rec.state !== "inactive"){ try{ rec.stop(); }catch(e){} }
+  else if(stream) stream.getTracks().forEach(function(tr){ tr.stop(); });
+  if(clearLoop){
+    dashcam.chunks = []; dashcam.bytes = 0; dashcam.fallbackChunks = [];
+    dashcam.persistFailed = false;
+    clearDashcamStore();
+  }
+  updateDashcamDom();
+}
+function turnDashcamOff(){
+  profile.dashcamMode = "off";
+  stopDashcam(true);
+}
+setInterval(function(){
+  if(dashcam.active) pruneDashcam();
+  updateDashcamDom();
+}, 1000);
 function fallbackLocation(s){
   s.locationState = profile.locationPerm === "off" ? "off" : "simulated";
   s.locationText = (profile.jurisdictionOther || profile.jurisdiction) + " (simulated)";
@@ -2087,60 +2728,122 @@ setInterval(function(){ if(view.name === "drive") updateDriveDom(); }, 1000);
 
 function startStop(how){
   if(stop && !stop.endedAt){ go("live"); return; }
+  /* Preserve the dashcam loop: snapshot it, keep recording seamlessly
+     with the same recorder, and copy the loop in as the first chunks. */
+  var fromDashcam = profile.dashcamMode === "on" && dashcam.active;
+  var preMeta = fromDashcam ? dashcam.chunks.slice() : [];
+  var preCount = preMeta.length;
+  var preBytes = preMeta.reduce(function(sum, c){ return sum + (c.size || 0); }, 0);
+  var preSimulated = fromDashcam && dashcam.mode === "simulated";
+  var preFallback = [];
+  if(fromDashcam && !preSimulated){
+    var indexBySeq = {};
+    preMeta.forEach(function(c, i){ indexBySeq[c.seq] = i; });
+    preFallback = dashcam.fallbackChunks
+      .filter(function(f){ return indexBySeq[f.seq] != null; })
+      .map(function(f){ return {seq:indexBySeq[f.seq], data:f.data, type:f.type}; });
+  }
   stop = {startedClock:fmtClock(new Date()), endedClock:"", duration:"",
-    chunks:0, used:[], interrupted:false, endedAt:null, how:how, tick:0, timerId:null,
-    passenger:passengerMode, account:accountLabel(), recMode:"asking", mime:"",
+    chunks:preCount, used:[], interrupted:false, endedAt:null, how:how, tick:0, timerId:null,
+    passenger:passengerMode, account:accountLabel(),
+    recMode: fromDashcam ? (preSimulated ? "simulated" : "real") : "asking",
+    mime: fromDashcam ? dashcam.mime : "",
+    hasVideo: fromDashcam ? dashcam.videoActive : profile.recordVideo === "on",
+    recNote: fromDashcam ? dashcam.recNote : "",
     incidentId:Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10),
-    createdAt:Date.now(), nextSeq:0, persistedChunks:0, fallbackChunks:[],
-    persistFailed:false,
+    createdAt:Date.now(), nextSeq:preCount, persistedChunks:0, fallbackChunks:[],
+    persistFailed:false, bytes:preBytes, cleanedOld:false,
+    preStopCount:preCount, preStopBytes:preBytes,
+    preStopLoopMinutes:Number(profile.dashcamLoop),
+    preStopDiscarded:false, preStopSimulated:preSimulated, preCopyPromise:null,
     recorder:null, stream:null, discardFinal:false,
     lat:null, lon:null,
     uploadEnabled: profile.storage === "upload",
-    uploadQueued:0, lastQueuedSeq:-1, lastQueuedAt:"", lastQueuedLocation:"",
-    heartbeatAt: profile.storage === "upload" ? "00:00" : "",
+    uploadTotal:0, uploadDone:0, uploadFailed:0, uploadActive:0,
+    uploadedSeqs:{}, failedSeqs:{}, lastUploadedAt:"",
     alertDue: (profile.contactName.trim() && profile.alertWhen === "start") ? "start" : "",
     alertPreparedAt:"",
     locationState: profile.locationPerm === "off" ? "off" : "finding",
     locationText:(profile.jurisdictionOther || profile.jurisdiction) + " (simulated)"};
+  var s = stop;
+  if(fromDashcam){
+    if(dashcam.simTimer){ clearInterval(dashcam.simTimer); dashcam.simTimer = null; }
+    s.recorder = dashcam.recorder; s.stream = dashcam.stream;
+    dashcam.recorder = null; dashcam.stream = null;
+    dashcam.active = false; dashcam.mode = "off"; dashcam.videoActive = false;
+    dashcam.inStop = true;
+    dashcam.chunks = []; dashcam.bytes = 0; dashcam.fallbackChunks = [];
+    if(s.recorder){
+      s.recorder.ondataavailable = function(ev){
+        if(ev.data && ev.data.size > 0 && !s.discardFinal) saveChunk(s, ev.data);
+      };
+      var stream = s.stream;
+      s.recorder.onstop = function(){
+        if(stream) stream.getTracks().forEach(function(tr){ tr.stop(); });
+      };
+    }
+    if(dashcam.locationState === "real" && dashcam.locationText){
+      s.locationState = "real"; s.locationText = dashcam.locationText;
+    }
+  }
   ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.96; logMsg = "";
   response = {line:openingLine(), does: passengerMode
     ? "Hands visible. Stay seated unless told to get out."
     : "Hands on the wheel, window down."};
   stop.used.push({id:"A1", officer:"First contact", line:openingLine(), at:"00:00"});
+  if(preCount)
+    stop.used.push({id:"pre-stop", officer:"Dashcam",
+      line:preStopLabel(stop) + " preserved.", at:"00:00"});
   if(profile.commStyle === "text") document.body.classList.add("largetext");
   speak(openingLine());
   stop.timerId = setInterval(function(){
-    stop.tick++;
-    if(stop.recMode === "simulated"){
-      var before = stop.chunks;
-      stop.chunks = Math.floor(stop.tick / 6);
-      for(var q = before; q < stop.chunks; q++) queueChunk(stop, q);
-    }
-    if(stop.uploadEnabled && stop.tick % 15 === 0) stop.heartbeatAt = fmtElapsed(stop.tick);
-    var t = $("timer"), r = $("recTime");
+    s.tick++;
+    if(s.recMode === "simulated")
+      s.chunks = (s.preStopCount || 0) + Math.floor(s.tick / 6);
+    var t = $("timer");
     if(t) t.textContent = fmtElapsed(elapsed());
-    if(r) r.textContent = fmtElapsed(elapsed());
+    updateRecPill();
     refreshLiveMeta();
-    if(stop.tick === 900 && profile.contactName.trim() &&
-       profile.alertWhen !== "never" && !stop.alertPreparedAt){
-      stop.alertDue = "long";
+    if(s.tick === 900 && profile.contactName.trim() &&
+       profile.alertWhen !== "never" && !s.alertPreparedAt){
+      s.alertDue = "long";
       if(view.name === "live") render();
     }
   }, 1000);
   go("live");
-  startRecording(stop);
+  if(fromDashcam && !preSimulated && preCount){
+    s.preCopyPromise = loadDashcamChunks().catch(function(){ return []; })
+      .then(function(rows){
+        var keep = {};
+        preMeta.forEach(function(c){ keep[c.seq] = true; });
+        rows = rows.filter(function(r){ return keep[r.seq]; });
+        /* Stored rows keep dashcam seqs; renumber to incident order. */
+        var indexBySeq = {};
+        preMeta.forEach(function(c, i){ indexBySeq[c.seq] = i; });
+        rows.forEach(function(r){ r.seq = indexBySeq[r.seq]; });
+        return copyPreStopIntoIncident(s, rows, preFallback);
+      });
+  } else if(fromDashcam){
+    clearDashcamStore();
+  } else {
+    startRecording(s);
+  }
   if(profile.locationPerm !== "off"){
-    if(route.userStopped) requestLocation(stop);
+    if(route.userStopped) requestLocation(s);
     else startRouteTracking();
   }
   if(profile.firearm === "opening"){
     setTimeout(function(){
-      if(stop && !stop.endedAt){
+      if(stop === s && !s.endedAt){
         var c4 = TRIGGERS.filter(function(x){ return x.id==="C4"; })[0];
         fireTrigger(c4);
       }
     }, 3000);
   }
+}
+function resumeDashcam(){
+  dashcam.inStop = false;
+  if(profile.dashcamMode === "on" && !dashcam.active) startDashcam();
 }
 function endStop(interrupted){
   clearInterval(stop.timerId);
@@ -2156,12 +2859,54 @@ function endStop(interrupted){
   stop.endedClock = fmtClock(new Date());
   stop.duration = fmtElapsed(elapsed());
   stop.interrupted = interrupted;
-  if(stop.uploadEnabled && !interrupted) stop.heartbeatAt = stop.duration;
   if(profile.contactName.trim() && profile.alertWhen === "stopped" && !stop.alertPreparedAt)
     stop.alertDue = "ended";
   stopSpeech();
   saidIndex = 0;
+  if(stop.preStopCount && !stop.preStopDiscarded){
+    go("prestop");
+  } else {
+    if(!interrupted) resumeDashcam(); else dashcam.inStop = false;
+    go("log");
+  }
+}
+function finishPreStopDecision(){
+  updateIncidentMeta(stop);
+  updateSavedRecording(stop);
+  if(!stop.interrupted) resumeDashcam(); else dashcam.inStop = false;
   go("log");
+}
+function discardPreStop(){
+  var s = stop;
+  s.preStopDiscarded = true;
+  var wait = s.preCopyPromise ? s.preCopyPromise.catch(function(){})
+    : Promise.resolve();
+  wait.then(function(){
+    var seqs = [];
+    for(var i=0;i<s.preStopCount;i++) seqs.push(i);
+    s.fallbackChunks = s.fallbackChunks.filter(function(f){
+      return f.seq >= s.preStopCount;
+    });
+    s.bytes = Math.max(0, (s.bytes || 0) - (s.preStopBytes || 0));
+    if(s.recMode === "simulated") s.chunks = stopChunkCount(s);
+    return openDb().then(function(db){
+      return new Promise(function(resolve, reject){
+        var tx = db.transaction("chunks", "readwrite");
+        tx.oncomplete = function(){ resolve(); };
+        tx.onerror = function(){ reject(tx.error); };
+        var store = tx.objectStore("chunks");
+        seqs.forEach(function(seq){ store.delete([s.incidentId, seq]); });
+      });
+    }).catch(function(){}).then(function(){
+      return countPersisted(s.incidentId).catch(function(){
+        return s.persistedChunks;
+      });
+    }).then(function(count){
+      s.persistedChunks = count;
+      if(s.recMode !== "simulated") s.chunks = totalChunks(s);
+      return deleteUploadedChunks(s, seqs);
+    });
+  }).then(function(){ finishPreStopDecision(); });
 }
 function saveBlob(blob, name){
   var a = document.createElement("a");
@@ -2178,7 +2923,12 @@ function logText(){
     "Account: " + (stop.account || "Not signed in"),
     "Place: " + (profile.jurisdictionOther || profile.jurisdiction),
     "Location: " + stop.locationText,
-    "Recording: " + recordingText()];
+    "Recording: " + recordingText(),
+    "Camera: " + (stop.hasVideo ? "Video + audio" : "Audio only")];
+  if(stop.preStopCount)
+    lines.push(preStopLabel(stop) + " (loop set to " + stop.preStopLoopMinutes +
+      " minutes): " + (stop.preStopDiscarded ? "discarded" : "kept") +
+      ", " + chunkWord(stop.preStopCount) + ", " + fmtBytes(stop.preStopBytes || 0));
   if(stop.route && stop.route.tracked){
     lines.push(routeSummaryText(stop.route));
     if(stop.route.points.length){
@@ -2190,12 +2940,8 @@ function logText(){
   lines.push("Language: " + (profile.language === "es"
     ? "Spanish (draft translations, attorney review needed)" : "English"));
   if(profile.contactName.trim()) lines.push("Contact: " + contactText());
-  if(stop.uploadEnabled){
-    lines.push("Upload: " + stop.uploadQueued + " chunk(s) queued on phone, heartbeat " +
-      (stop.heartbeatAt || "00:00"));
-    if(stop.lastQueuedSeq >= 0) lines.push("Last queued: chunk " + (stop.lastQueuedSeq + 1) +
-      " at " + stop.lastQueuedAt + ", location " + stop.lastQueuedLocation);
-  }
+  if(stop.uploadEnabled) lines.push("Upload: " + uploadText());
+  else lines.push("Upload: phone only, nothing uploaded");
   lines.push("", "What was said:");
   stop.used.forEach(function(u){ lines.push("["+u.at+"] "+u.officer+" -> "+u.line); });
   return lines.join("\n");
@@ -2227,14 +2973,84 @@ document.addEventListener("click", function(e){
   var act = b.dataset.act;
 
   if(act === "opt"){
-    if(b.dataset.field === "language") setLanguage(b.dataset.value);
-    else profile[b.dataset.field] = b.dataset.value;
-    if(b.dataset.field === "firearm" && b.dataset.value !== "opening") profile.firearmConfirmed = false;
-    if(b.dataset.field === "licenseLoc" && b.dataset.value !== "other") profile.licenseLocOther = "";
-    if(b.dataset.field === "regLoc" && b.dataset.value !== "other") profile.regLocOther = "";
-    if(b.dataset.field === "firearmLoc" && b.dataset.value !== "other") profile.firearmLocOther = "";
+    var field = b.dataset.field, value = b.dataset.value;
+    if(field === "dashcamMode" && value === "on" && profile.dashcamMode !== "on"){
+      pendingVideo = false;
+      permReturn = {name:"setup", id:"dashcam"};
+      go("permissions");
+      return;
+    }
+    if(field === "dashcamMode" && value === "off"){ turnDashcamOff(); render(); return; }
+    if(field === "recordVideo" && value === "on" &&
+       profile.dashcamMode === "on" && profile.recordVideo !== "on"){
+      pendingVideo = true;
+      permReturn = {name:"setup", id:"video"};
+      go("permissions");
+      return;
+    }
+    if(field === "recordVideo" && value === "off" &&
+       profile.dashcamMode === "on" && dashcam.videoActive){
+      profile.recordVideo = "off";
+      stopDashcam(true);
+      startDashcam();
+      render();
+      return;
+    }
+    if(field === "language") setLanguage(value);
+    else profile[field] = value;
+    if(field === "dashcamLoop") pruneDashcam();
+    if(field === "firearm" && value !== "opening") profile.firearmConfirmed = false;
+    if(field === "licenseLoc" && value !== "other") profile.licenseLocOther = "";
+    if(field === "regLoc" && value !== "other") profile.regLocOther = "";
+    if(field === "firearmLoc" && value !== "other") profile.firearmLocOther = "";
     render();
   }
+  else if(act === "dashcam-open"){ go("dashcam"); }
+  else if(act === "dashcam-back"){ go("ready"); }
+  else if(act === "dashcam-toggle"){
+    if(profile.dashcamMode === "on"){ turnDashcamOff(); render(); }
+    else {
+      pendingVideo = false;
+      permReturn = {name:"dashcam"};
+      go("permissions");
+    }
+  }
+  else if(act === "video-set"){
+    if(b.dataset.value === "on" && profile.recordVideo !== "on"){
+      if(profile.dashcamMode === "on"){
+        pendingVideo = true;
+        permReturn = {name:"dashcam"};
+        go("permissions");
+      } else { profile.recordVideo = "on"; render(); }
+    } else if(b.dataset.value === "off" && profile.recordVideo !== "off"){
+      profile.recordVideo = "off";
+      if(profile.dashcamMode === "on" && dashcam.videoActive){
+        stopDashcam(true);
+        startDashcam();
+      }
+      render();
+    }
+  }
+  else if(act === "perm-cancel"){
+    pendingVideo = false;
+    var cancelTo = permReturn || {name:"ready"};
+    permReturn = null;
+    go(cancelTo.name, cancelTo.id ? {id:cancelTo.id} : null);
+  }
+  else if(act === "perm-allow"){
+    if(pendingVideo){
+      profile.recordVideo = "on";
+      pendingVideo = false;
+      if(dashcam.active) stopDashcam(true);
+    }
+    var allowTo = permReturn || {name:"dashcam"};
+    permReturn = null;
+    startDashcam();
+    go(allowTo.name, allowTo.id ? {id:allowTo.id} : null);
+  }
+  else if(act === "prestop-keep"){ finishPreStopDecision(); }
+  else if(act === "prestop-discard"){ discardPreStop(); }
+  else if(act === "retry-upload"){ if(stop) retryUploads(stop); }
   else if(act === "confirm-firearm"){ profile.firearmConfirmed = !profile.firearmConfirmed; render(); }
   else if(act === "preset-note"){
     profile.officerNote = b.dataset.note;
@@ -2425,6 +3241,8 @@ document.addEventListener("submit", function(e){
 render();
 initAuth();
 restoreSavedRecording();
+/* The loop only lives while the app is open: clear any left from last time. */
+clearDashcamStore();
 </script>
 </body>
 </html>
