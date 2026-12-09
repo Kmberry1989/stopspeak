@@ -1,4 +1,4 @@
-# Traffic Stop Assistant — Netlify deploy config.
+# StopSpeak — Netlify deploy config.
 # Static site, no build step: publish the repo root, which serves index.html.
 [build]
   command = ""

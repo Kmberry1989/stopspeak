@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#102a3d">
 <link rel="icon" href="data:,">
-<title>Traffic Stop Assistant</title>
+<title>StopSpeak</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -1681,6 +1681,7 @@ function render(){
     setScreen(tr("futureOptions"), 100,
       "<h1>"+tr("futureOptions")+"</h1>" +
       '<div class="about-rows">' +
+      '<div><b>StopSpeak</b><span>Hands-free app that speaks for a driver during a traffic stop. Working name — trademark check pending.</span></div>' +
       '<div><b>Maps now</b><span>Leaflet + OpenStreetMap — free, no API key.</span></div>' +
       '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
         '(~10,000 free loads, then ~$7/1,000; billing required).</span></div>' +
@@ -1691,7 +1692,7 @@ function render(){
       '<div><b>Firebase</b><span>Sign-in now (Google + Email). Recording chunks upload to ' +
         'Firebase Storage only if you pick upload and are signed in. Later: Firestore for ' +
         'profiles and incidents, App Check.</span></div>' +
-      '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
+      '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div>',
       '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
   }
@@ -1903,7 +1904,7 @@ function openDb(){
   if(dbPromise) return dbPromise;
   dbPromise = new Promise(function(resolve, reject){
     if(!window.indexedDB){ reject(new Error("IndexedDB unavailable")); return; }
-    var req = window.indexedDB.open("traffic-stop-assistant", 2);
+    var req = window.indexedDB.open("stopspeak", 2);
     req.onupgradeneeded = function(){
       var db = req.result;
       if(!db.objectStoreNames.contains("chunks")){
@@ -2239,7 +2240,7 @@ function downloadRecording(incidentId, mime, fallback){
     var type = mime || parts[0].type || "audio/webm";
     var ext = type.indexOf("mp4") >= 0 ? "mp4" : (type.indexOf("ogg") >= 0 ? "ogg" : "webm");
     saveBlob(new Blob(parts.map(function(part){ return part.data; }), {type:type}),
-      "traffic-stop-recording." + ext);
+      "stopspeak-recording." + ext);
   });
 }
 function deleteSavedRecording(){
@@ -3170,7 +3171,7 @@ document.addEventListener("click", function(e){
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
   else if(act === "again"){ go("ready"); }
   else if(act === "download"){
-    saveBlob(new Blob([logText()], {type:"text/plain"}), "traffic-stop-log.txt");
+    saveBlob(new Blob([logText()], {type:"text/plain"}), "stopspeak-log.txt");
   }
   else if(act === "download-recording"){
     if(stop) downloadRecording(stop.incidentId, stop.mime, stop.fallbackChunks);

@@ -1,6 +1,6 @@
-# Traffic Stop Assistant — LOCAL PROTOTYPE
+# StopSpeak — LOCAL PROTOTYPE
 
-Local-storage-only prototype of the Traffic Stop Assistant (v9 base).
+Local-storage-only prototype of StopSpeak (v9 base). Working name — trademark check pending.
 
 - **Storage is local only.** Recordings live in IndexedDB on this device.
   Nothing is uploaded. No sign-in, no Firebase Auth, no Firebase Storage.
@@ -11,13 +11,16 @@ Local-storage-only prototype of the Traffic Stop Assistant (v9 base).
   triggers, dashcam loop (2/5/10 min), video opt-in, map + speedometer,
   Spanish draft translations, voice picker, keep/discard pre-stop,
   incident log, share/download.
-- This is a stopgap while the real Firebase Storage setup is blocked
-  (Blaze upgrade / billing-account quota). It is NOT the production app.
+- This is the local-storage-only variant. It is NOT the production app —
+  the production app (repo root) uploads to Firebase Storage when signed
+  in and opted in.
 
 ## Open it
 
 Live (Netlify auto-deploys from GitHub main):
 https://traffic-stop-assistant.netlify.app/local-prototype/
+(Netlify site rename to `stopspeak.netlify.app` is pending — until then the
+live address is still `traffic-stop-assistant.netlify.app`.)
 
 Locally:
 ```

@@ -1,4 +1,6 @@
-# Traffic Stop Assistant
+# StopSpeak
+
+**Working name: StopSpeak** — previously called Traffic Stop Assistant. Trademark check (USPTO) still pending; do not treat the name as cleared until that check is done.
 
 A hands-free app that speaks for a driver during a traffic stop, so the driver can
 keep hands on the wheel and look straight ahead.
@@ -14,10 +16,11 @@ attorney to vet it before any real use.
 
 ## Local prototype (local storage only)
 
-While Firebase Storage is still blocked (Blaze / billing-account quota),
-there is a local-storage-only prototype in `local-prototype/` — same v9 app,
+There is a local-storage-only prototype in `local-prototype/` — same v9 app,
 no sign-in, no upload, recordings stay in IndexedDB on the device:
 https://traffic-stop-assistant.netlify.app/local-prototype/
+(Netlify site rename to `stopspeak.netlify.app` is pending — until then the
+live address is still `traffic-stop-assistant.netlify.app`.)
 
 ## What it does
 
@@ -30,8 +33,8 @@ https://traffic-stop-assistant.netlify.app/local-prototype/
   only). Chunks upload to
   `users/{uid}/incidents/{incidentId}/chunk-######` in the project's
   default Storage bucket. The client-side Firebase config is already
-  embedded in the app, as before. Note: an owner-only Storage rule still
-  needs to be written before real uploads will succeed.
+  embedded in the app, as before. Owner-only Storage rules were published
+  Dec 9, 2026, so signed-in uploads should now succeed (phone test still owed).
 - **Sign-in** — Google and Email/Password, via Firebase Auth. You can also
   continue without signing in.
 - **Setup, one question per screen** — Indiana jurisdiction and vehicle/Bluetooth
@@ -83,12 +86,16 @@ https://traffic-stop-assistant.netlify.app/local-prototype/
 ## Firebase
 
 - Project: **My First Project** — project ID `just-genius-423911-r8`,
-  Spark (free) plan, no billing.
+  Blaze (pay as you go) plan, linked to the "Firebase Payment" billing
+  account since Dec 9, 2026 (Rochelle Health was unlinked from that
+  billing account to free the slot).
 - Auth: Google and Email/Password enabled.
 - Analytics enabled (measurement ID in the app config).
 - Cloud Storage: the app now uploads recording chunks to the project's
-  default bucket (opt-in, signed-in only). An owner-only Storage rule
-  still needs to be written before uploads succeed.
+  default bucket (`just-genius-423911-r8.firebasestorage.app`, US-EAST1,
+  created Dec 9, 2026, opt-in, signed-in only). Owner-only Storage rules
+  are published: a signed-in user can only read/write their own
+  `users/{uid}/**` path.
 - No Firestore database is created yet — the code is structured so
   profiles/incidents (Firestore) can plug in later, with security rules
   to be written with counsel.
@@ -119,14 +126,14 @@ Authorized domains before testing Google sign-in live.
 This repo is set up to deploy on Netlify straight from GitHub, no build:
 
 1. In Netlify, **Add new site > Import an existing project**, pick GitHub,
-   and choose `Kmberry1989/traffic-stop-assistant`.
+   and choose `Kmberry1989/stopspeak`.
 2. Build settings are read from `netlify.toml` in this repo: no build
    command, publish directory is the repo root (`.`), which serves
    `index.html`.
 3. Deploy. Netlify will give the site a `*.netlify.app` address
-   (for example `traffic-stop-assistant.netlify.app` — the exact address
-   depends on availability; you can rename it in Netlify > Site settings >
-   Site details > Change site name).
+   (the site is currently `traffic-stop-assistant.netlify.app`; rename it
+   to `stopspeak.netlify.app` in Netlify > Site settings > Site details >
+   Change site name).
 4. Add that exact `*.netlify.app` domain to Firebase Console >
    Authentication > Settings > Authorized domains, so Google sign-in
    works from the deployed site.
