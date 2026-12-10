@@ -635,7 +635,7 @@ var profile = {
   licenseStatus:"have", licenseLoc:"my wallet", licenseLocOther:"",
   regStatus:"in", regLoc:"the glove box", regLocOther:"",
   medicalShare:"never", medicalWhat:"", medicalOther:"",
-  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never",
+  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never", quickText:"no", confirmFreeLines:"yes", confirmEndStop:"yes", confirmMarkSafe:"yes", confirmDeleteRecording:"yes",
   locationPerm:"precise", shareLocation:"no", storage:"local",
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   recLimitNum:"1", recLimitUnit:"GB",
@@ -684,7 +684,7 @@ var profile = {
 var PROFILE_KEY = "stopspeak-profile-v1";
 var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus",
   "licenseLoc","licenseLocOther","regStatus","regLoc","regLocOther","medicalShare",
-  "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
+  "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen","quickText","confirmFreeLines","confirmEndStop","confirmMarkSafe","confirmDeleteRecording",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
@@ -1498,10 +1498,10 @@ var hf = {rec:null, want:false, active:false, speaking:false, denied:false,
    Custom triggers (profile.customTriggers) are scored in hfBestMatch
    and win ties, because they are the driver's own wording. */
 var HF_KEYWORDS = {
-  A2:["license and registration","license","registration","licencia","registro","driver's license","drivers license","can i see your license","show me your license","let me see your license","hand me your license","do you have your license","license please","your license please","can i see your id","let me see your id","do you have id","can i see some id","show me your id"],
+  A2:["license and registration","license","registration","licencia","registro","driver's license","drivers license","can i see your license","show me your license","let me see your license","hand me your license","do you have your license","license please","your license please","can i see your id","let me see your id","do you have id","can i see some id","show me your id","id please","can i see your identification","identification please","show me some id"],
   A3:["proof of insurance","insurance","seguro","insurance card","insurance please","do you have insurance","can i see your insurance","insurance card please"],
-  A4:["what is your name","your name","date of birth","your address","name and date of birth","nombre","fecha de nacimiento","direccion","dirección","what's your name","whats your name","can i get your name","tell me your name","how old are you","when were you born","where do you live","what is your address","whats your address","i need id from everyone","id from everyone"],
-  A5:["do you know why i stopped you","why i stopped you","why did i pull you over","why i pulled you over","do you know why i pulled you over","sabes por que te detuve","sabes por qué te detuve","any idea why i stopped you","do you know why you are being stopped","do you know why you're being stopped","do you know what you did","what do you think you did","why do you think i pulled you over"],
+  A4:["what is your name","your name","date of birth","your address","name and date of birth","nombre","fecha de nacimiento","direccion","dirección","what's your name","whats your name","can i get your name","tell me your name","how old are you","when were you born","where do you live","what is your address","whats your address","i need id from everyone","id from everyone","can i get your name","what is your full name","full name please","whats your full name"],
+  A5:["do you know why i stopped you","why i stopped you","why did i pull you over","why i pulled you over","do you know why i pulled you over","sabes por que te detuve","sabes por qué te detuve","any idea why i stopped you","do you know why you are being stopped","do you know why you're being stopped","do you know what you did","what do you think you did","why do you think i pulled you over","do you know why you were pulled over","any idea why you got pulled over"],
   A6:["turn that off","turn it off","talk to me","stop using that","apaga eso","apaga el telefono","apaga el teléfono","put the phone down","who are you talking to"],
   /* v12b log-only: officer STATES the reason/speed (GAP 1). A5 is the
      driver ASKING why - different direction. No spoken reply, log only. */
@@ -1509,7 +1509,8 @@ var HF_KEYWORDS = {
   /* v12b: insurance on the phone (GAP 4) - middle case between A3
      (show insurance) and D3 (decline phone search). */
   A8:["pull it up on your phone","can you pull it up on your phone","show it on your phone","pull up your insurance on your phone","do you have it on your phone","is it on your phone","can you show me on your phone","look it up on your phone","pull up your insurance","show me your insurance on your phone"],
-  B2:["i'm going to ask you again","im going to ask you again","answer the question","just answer me","why won't you answer","are you refusing to answer","i asked you a question"],
+  B1:["how fast were you going","where are you coming from","where are you going","where are you headed","where are you going tonight","where were you coming from","how fast do you think you were going","do you know how fast you were going","where are you coming from tonight"],
+  B2:["i'm going to ask you again","im going to ask you again","answer the question","just answer me","why won't you answer","are you refusing to answer","i asked you a question","just answer the question"],
   B3:["anything illegal","anything illegal in the car","algo ilegal","do you have drugs","any drugs","any weapons","tienes drogas","is there anything in the car","anything i should know about","do you have anything illegal on you","any guns in the car","do you have any weapons","is there a gun in the vehicle","do you have a gun","any drugs in the car","what's in the trunk","whats in the trunk","what's in the bag","i smell marijuana","smell marijuana","i smell weed","smell weed","anything in the car i should know about","anything i should know about","is there anything in the car"],
   B5:["nothing to hide","if you have nothing to hide","nada que ocultar","if you have nothing to hide why not","why not let me look"],
   C1:["step out","step out of the vehicle","get out of the car","step out of the car","sal del vehiculo","sal del vehículo","bajate","bájate","get out of the vehicle","please step out","come out of the car","exit the vehicle","i need you to step out","mind stepping out","step out for me","get out now"],
@@ -1521,26 +1522,26 @@ var HF_KEYWORDS = {
   /* v12b: ordered to the patrol car (GAP 3). Distinct from C5 "wait in
      my patrol car" - this is "come sit in it". */
   C8:["come sit in my patrol car","come to my patrol car","come with me to my patrol car","sit in my patrol car","step out and come with me","come back to my car","come to the patrol vehicle","have a seat in my car","sit in the back of my patrol car","come sit in the back","come over to my car","walk back to my patrol car","come with me","and come with me"],
-  D1:["mind if i search","can i search","search your car","search the car","puedo registrar","registrar tu auto","registrar el vehiculo","registrar el vehículo","search the vehicle","do you mind if i take a look","mind if i take a look","can i take a look","let me take a look","let me take a quick look","take a quick look","you don't mind if i look","you dont mind if i look","mind if i look","can i look in the trunk","can i look inside","let me look in your car","let me look inside","do you have a problem if i search","can i just look inside","pop the trunk","open the trunk","open the glovebox","open the glove box","can you open the trunk","mind if i check","can i check the trunk","look in the back seat","take a look in your car","take a look inside"],
+  D1:["mind if i search","can i search","search your car","search the car","puedo registrar","registrar tu auto","registrar el vehiculo","registrar el vehículo","search the vehicle","do you mind if i take a look","mind if i take a look","can i take a look","let me take a look","let me take a quick look","take a quick look","you don't mind if i look","you dont mind if i look","mind if i look","can i look in the trunk","can i look inside","let me look in your car","let me look inside","do you have a problem if i search","can i just look inside","pop the trunk","open the trunk","open the glovebox","open the glove box","can you open the trunk","mind if i check","can i check the trunk","look in the back seat","take a look in your car","take a look inside","can i search your vehicle"],
   D2:["while you're detained","before i search","consult an attorney","sign this consent","sign the consent form","sign here to consent","sign a consent form"],
   D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea","hand over your phone","give me the phone","i need your phone"],
   D4:["i'm going to search anyway","search anyway","voy a registrar de todos modos","i can get a warrant","i'll get a warrant","ill get a warrant","i have probable cause","we have probable cause","i'm searching anyway","im searching anyway","i don't need your permission","i dont need your permission","i have a warrant","we have a warrant"],
   D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit"],
   D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording","stop recording me","put that phone away","turn off your phone","put your phone away","stop filming me","are you recording me","turn that camera off"],
-  E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste","have you had anything to drink","have you had anything to drink tonight","did you have anything to drink","how much have you had to drink","you been drinking","have you been drinking tonight","i smell alcohol","smell alcohol","have you taken anything","are you on anything","have you used any drugs","have you taken any drugs"],
+  E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste","have you had anything to drink","have you had anything to drink tonight","did you have anything to drink","how much have you had to drink","you been drinking","have you been drinking tonight","i smell alcohol","smell alcohol","have you taken anything","are you on anything","have you used any drugs","have you taken any drugs","how many drinks have you had","did you drink tonight","have you had a drink"],
   E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes","verbal tests","do some verbal tests","verbal test","willing to submit to","are you willing to submit","submit to standardized field sobriety","submit to field sobriety","i want to do some tests on you","do some tests on you real quick"],
   E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla","blow into this","blow into the tube","blow into the device","preliminary breath test","take a breath test","breathe into this","blow into the breathalyzer"],
   E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química","submit to a breathalyzer","you need to submit to a test","will you take a chemical test","blood draw","we need a blood sample","submit to a chemical test","take a blood test","blood or breath","express consent","will you take the blood test","i need your blood","we need your blood","blood or breath test"],
-  F1:["sign here","sign this","firma aqui","firma aquí","sign the ticket","sign for the citation","sign on the line","here's your ticket","heres your ticket","sign the citation"],
+  F1:["sign here","sign this","firma aqui","firma aquí","sign the ticket","sign for the citation","sign on the line","here's your ticket","heres your ticket","sign the citation","here is your ticket","here's your citation","sign for your ticket"],
   /* v12b: F2 has no officer keywords any more - it is the driver asking
      "am I free to leave?" (tap only). The officer SAYING the stop is over
      is F7, log-only (GAP 5). */
-  F7:["you are free to go","you're free to go","you are good to go","you're good to go","you can go now","have a nice day","drive safe","here are your documents","here's your license back","here are your documents back","here's your warning","heres your warning","you're all set","you are all set","have a good day","have a safe trip"],
+  F7:["you are free to go","you're free to go","you are good to go","you're good to go","you can go now","have a nice day","drive safe","here are your documents","here's your license back","here are your documents back","here's your warning","heres your warning","you're all set","you are all set","have a good day","have a safe trip","you can leave now","you are free to leave","youre free to leave"],
   F3:["you are under arrest","you're under arrest","estas arrestado","estás arrestado","under arrest","you're under arrest for","you are under arrest for","hands behind your back you're under arrest","turn around you're under arrest"],
   F4:["you have the right to remain silent","anything you say can and will be used against you","you have the right to an attorney","miranda"],
   F5:["vehicle to be towed","towing your car","tow your car","inventory","remolcar","inventario","we're going to tow your car","were going to tow your car","your car is being impounded","your car is being towed","i'm calling a tow truck","im calling a tow truck","we need to inventory your vehicle","inventory your vehicle","your vehicle will be towed"],
   F6:["medical emergency","call an ambulance","emergencia medica","emergencia médica","llama a una ambulancia","are you okay","are you hurt","do you need medical attention","are you injured","do you need an ambulance","are you alright"],
-  G2:["i'm not going to repeat myself","im not going to repeat myself","listen to me","do you hear me","are you listening to me","i said listen"],
+  G2:["i'm not going to repeat myself","im not going to repeat myself","listen to me","do you hear me","are you listening to me","i said listen","are you listening","do you understand me"],
   G5:["interpreter","interprete","intérprete","no entiendo","i don't understand","i dont understand","do you speak english","do you understand english","habla espanol","habla español","do you understand what i'm saying","do you understand what im saying"],
   G6:["supervisor","un supervisor","supervisor is on the way","i'm calling my supervisor","im calling my supervisor","my supervisor is coming"],
   G7:["if you don't cooperate","if you dont cooperate","i'll arrest you","ill arrest you","you'll go to jail","youll go to jail","i'll take you in","ill take you in","do you want to go to jail","i can arrest you for that","cooperate or i'll arrest you","cooperate or ill arrest you"]
@@ -1728,6 +1729,12 @@ function hfHandleUserCommand(text){
   /* text here is already wake-stripped, normalised. Returns true if it
      was a user command (so it must NOT be matched as an officer line). */
   var t = text;
+  /* F188 (v12ac): a free-dictated line waiting for confirmation —
+     "speak it" / "don't speak it" answers it, nothing else is matched. */
+  if(pendingOwn){
+    if(/^(speak it|say it|yes speak it|yes say it)/.test(t)){ confirmOwnSpeak(); hfUpdateDom(); return true; }
+    if(/^(cancel|don'?t speak it|don'?t say it|never mind)/.test(t)){ confirmOwnCancel(); hfUpdateDom(); return true; }
+  }
   /* E3 crash check (v12aa): while the crash question is open, "crash"
      / "no crash" answers it \u2014 nothing else is matched meanwhile. */
   if(pendingE3){
@@ -1771,6 +1778,12 @@ function hfHandleUserCommand(text){
       anything else as an officer line. */
   }
   if(/^(end( the)? stop|finish( the stop)?|terminar( la detencion)?|termina( la detencion)?|end stop please)/.test(t)){
+    if(profile.confirmEndStop === "no"){
+      hf.lastMatch = "Ending the stop (confirmation off — testing).";
+      hfStopListening("confirmed end");
+      endStop(false);
+      return true;
+    }
     hfConfirmEndPrompt();
     return true;
   }
@@ -1789,7 +1802,7 @@ function hfHandleUserCommand(text){
     var words = tell[2].trim();
     if(words){
       hf.lastMatch = "You (voice): “" + words + "”";
-      sayOwn("voice-command", "Your words (voice)", words, "Hands visible.");
+      askConfirmOwn(words, "voice");
     }
     return true;
   }
@@ -1820,6 +1833,25 @@ function hfHandleUserCommand(text){
   hf.lastMatch = "Heard your 'StopSpeak' command, but I didn't recognise it. Try 'StopSpeak, tell the officer …' or 'StopSpeak, end stop'.";
   hfUpdateDom();
   return true;
+}
+var ASK_HEARD_AT = {nameBadge:0, bodycam:0, badgeAnswer:0, bodycamAnswer:0};
+function askCaptureMatch(norm){
+  var now = Date.now();
+  var checks = [
+    {kind:"nameBadge", re:/(?:what(?:'s| is) your (?:name and )?badge|may i (?:have|get) your (?:name and )?badge|can i (?:have|get|see) your (?:name and )?(?:badge|shield)|what(?:'s| is) your shield number|your badge number please|what(?:'s| is) your name,? officer|can i see your badge|may i see your badge|let me get your name and badge number|i need (?:to know )?your badge number)/},
+    {kind:"bodycam", re:/(?:is your body ?cam(?:era)? on|is your body ?cam(?:era)? recording|do you have a body ?cam(?:era)?|are you wearing a body ?cam(?:era)?|is your (?:bwc|axon|chest ?cam(?:era)?) on)/},
+    {kind:"badgeAnswer", re:/(?:my badge number is|badge number (?:is )?[0-9]|my name is (?:officer|deputy|trooper|sergeant|corporal|chief)|badge no\.? [0-9])/},
+    {kind:"bodycamAnswer", re:/(?:my body ?cam(?:era)? is on|you(?:'re| are) being recorded|this is being recorded|everything(?:'s| is) being recorded|all my traffic stops are .* recorded)/}
+  ];
+  for(var i = 0; i < checks.length; i++){
+    var c = checks[i];
+    if(c.re.test(norm)){
+      if(now - ASK_HEARD_AT[c.kind] < 8000) return {dup:true};
+      ASK_HEARD_AT[c.kind] = now;
+      return {kind:c.kind};
+    }
+  }
+  return null;
 }
 function hfHandleTranscript(raw){
   var text = String(raw || "").trim();
@@ -1863,6 +1895,28 @@ function hfHandleTranscript(raw){
   if(amb){
     hf.lastMatch = "Not one fixed answer — pick the reply you'd give if you were calm and collected.";
     showAmbOptions(amb);
+    hfUpdateDom();
+    return;
+  }
+  /* 1c. F178 (v12ac): driver asks for name/badge or body-cam status,
+     or the officer answers one — log it, never speak a line for it.
+     The driver-ask lines are the driver's own words heard without a
+     wake word; the officer-answer lines are the officer stating a
+     name/badge or that the stop is being recorded. */
+  var ask = askCaptureMatch(norm);
+  if(ask){
+    if(ask.dup){ hf.lastMatch = "Heard again (already logged — not repeating)."; hfUpdateDom(); return; }
+    var askPrompt = ask.kind === "nameBadge"
+      ? "Heard you ask for the officer's name / badge — logged, nothing spoken. When they answer, add it after the stop in Log \u2192 Officer name / badge."
+      : ask.kind === "bodycam"
+      ? "Heard you ask about the body camera — logged, nothing spoken. The officer's answer is logged when heard."
+      : ask.kind === "badgeAnswer"
+      ? "Heard the officer state a name / badge number — logged. Add the exact name and badge after the stop in Log \u2192 Officer name / badge."
+      : "Heard the officer say the stop is being recorded — logged as the body-camera status. Nothing spoken.";
+    pushLogEntry({id:ask.kind === "nameBadge" ? "NAME-BADGE-ASK" : ask.kind === "bodycam" ? "BODYCAM-ASK" : ask.kind === "badgeAnswer" ? "BADGE-ANSWER" : "BODYCAM-ANSWER",
+      officer:ask.kind === "nameBadge" ? "Officer name / badge (asked)" : ask.kind === "bodycam" ? "Body camera (asked)" : ask.kind === "badgeAnswer" ? "Officer name / badge (answered)" : "Body camera (answered)",
+      line:"Heard: \u201c" + text + "\u201d — " + askPrompt});
+    hf.lastMatch = askPrompt;
     hfUpdateDom();
     return;
   }
@@ -3172,6 +3226,23 @@ var steps = [
     return opts("alertWhen",[["never","Never"],["start","A stop starts"],
       ["stopped","Recording stops"],["long","Stop lasts over 15 minutes"]]);
   }},
+ {id:"quickText", when:function(){ return !!profile.contactName.trim(); }, title:"Send a quick text to your contact after the opening line?", body:function(){
+    return opts("quickText",[["no","No"],["yes","Yes — ask me after the opening line"]]) +
+      '<p class="note">After the opening line has played, the app shows the pre-written text and asks \u201cSend a quick text to ' + esc(profile.contactName.trim()) + '?\u201d ' +
+      'You have 10 seconds to answer; no answer means No. Nothing is ever sent on its own \u2014 tapping \u201cText ' + esc(profile.contactName.trim()) + ' now\u201d ' +
+      'only opens your messages with the draft filled in; you tap Send there.</p>';
+  }},
+ {id:"confirmations", title:"Confirmation checks — keep them on?", body:function(){
+    return '<p class="sub">Safety checks that ask you to confirm before something happens. All default ON. Turn one off only while testing — the app says plainly what OFF means, and you can turn it back on here any time.</p>' +
+      '<p class="sub">Confirm before speaking a dictated line?</p>' + opts("confirmFreeLines",[["yes","On — ask first"],["no","Off — speak it straight away"]]) +
+      '<p class="note">Off = the app speaks a line you type or dictate without asking first. A mishearing goes straight to the officer.</p>' +
+      '<p class="sub">Confirm before ending a stop by voice?</p>' + opts("confirmEndStop",[["yes","On — ask first"],["no","Off — end at once"]]) +
+      '<p class="note">Off = saying \u201cend stop\u201d ends the stop at once, with no 15-second confirm. A bare \u201cyes\u201d still cannot end a stop — only the full phrase can.</p>' +
+      '<p class="sub">Confirm before marking yourself safe?</p>' + opts("confirmMarkSafe",[["yes","On — tap twice"],["no","Off — one tap"]]) +
+      '<p class="note">Off = one tap marks you safe at once — tap it only when you mean it.</p>' +
+      '<p class="sub">Confirm before deleting a recording?</p>' + opts("confirmDeleteRecording",[["yes","On — tap twice"],["no","Off — delete at once"]]) +
+      '<p class="note">Off = Delete removes the recording at once. Deleted recordings cannot be recovered from this phone.</p>';
+  }},
  {id:"contact2", when:function(){ return !!profile.contactName.trim(); }, title:"A second emergency contact?", body:function(){
     return '<p class="sub">Optional. Leave blank for none. Two contacts are needed for the duress stand-down: both must confirm by voice or video before a duress alarm can be stood down.</p>' +
       textField("contactName2","Second contact — name","") + textField("contactPhone2","Second contact — mobile","", "tel");
@@ -4438,6 +4509,10 @@ function render(){
     setScreen("Sign in", 0,
       '<img class="signin-logo" src="../assets/stopspeak-logo.png" alt="StopSpeak logo">' +
       "<h1>Sign in</h1>" +
+      '<div class="box"><b>Your data stays yours.</b> StopSpeak records your stop \u2014 audio, video, location, log \u2014 on this phone. ' +
+      'It does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. ' +
+      'Nothing is uploaded unless you pick upload in Setup and sign in. ' +
+      'Draft wording \u2014 the final disclaimer needs attorney review before public release.</div>' +
       '<button type="button" class="opt google-btn" data-act="google-signin"'+
         (authBusy ? " disabled" : "")+
         '><span class="g-mark" aria-hidden="true">G</span>Sign in with Google</button>' +
@@ -4496,7 +4571,7 @@ function render(){
               return '<div class="saved-row"><button type="button" class="menu-btn" data-act="download-saved" data-id="' + esc(r.incidentId) + '">Download ' + esc(fmtWall(r.createdAt)) + ' (' +
                 r.chunks + ' chunk' + (r.chunks === 1 ? "" : "s") +
                 (r.preStopCount && r.preStopKept !== false ? ", incl. pre-stop" : "") + (r.bytes ? ", " + fmtBytes(r.bytes) : "") + ')</button>' +
-                '<button type="button" class="menu-btn" data-act="delete-saved" data-id="' + esc(r.incidentId) + '">Delete</button></div>';
+                '<button type="button" class="menu-btn" data-act="delete-saved" data-id="' + esc(r.incidentId) + '">' + (deleteConfirmId === r.incidentId ? "Tap again to confirm delete" : "Delete") + '</button></div>';
             }).join("") + '</div>'
           : "") +
         '<button type="button" class="menu-btn" data-act="drive-open">'+tr("mapSpeed")+
@@ -4508,6 +4583,7 @@ function render(){
               (profile.recordVideo === "on" ? " · video" : " · audio")
             : "Off")+'</button>' +
         '<button type="button" class="menu-btn" data-act="resources-open">Emergency / Resources</button>' +
+        '<button type="button" class="menu-btn" data-act="practice-open">Practice a stop</button>' +
       '</div>' +
       tripHtml() +
       '<details class="collapse"><summary>Details</summary><div class="collapse-body">' +
@@ -4548,6 +4624,7 @@ function render(){
       (pendingAmb ? ambOptionsHtml() : "") +
       earlyWatchHtml() +
       e3GateHtml() +
+      quickTextHtml() +
       (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
@@ -4611,6 +4688,26 @@ function render(){
       "</div>",
       backBtn("Back to stop"));
   }
+  else if(view.name === "practice"){
+    var pc = practiceCurrent();
+    var last = practice.step >= PRACTICE_SCRIPT.length - 1;
+    setScreen("Practice a stop", 100,
+      "<h1>Practice a stop</h1>" +
+      '<p class="note">Practice only \u2014 no recording, no stop started, nothing is saved or sent. ' +
+      'Work through a scripted stop: read what the officer says, then hear what StopSpeak would say back. ' +
+      'Step ' + (practice.step + 1) + ' of ' + PRACTICE_SCRIPT.length + '.</p>' +
+      '<div class="box"><b>Officer:</b> ' + esc(pc.trig ? pc.trig.officer : "") + '</div>' +
+      '<div class="says-box"><div class="who">StopSpeak would say</div><p class="says">\u201c' + esc(pc.line || "(silent \u2014 log only)") + '\u201d</p></div>' +
+      (pc.does ? '<p class="does"><b>You do:</b> ' + esc(pc.does) + '</p>' : "") +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="practice-hear">Hear it</button></div>' +
+      '<h2 style="margin-top:14px">Try a line yourself</h2><p class="note">Tap an officer line to hear the reply \u2014 still practice, nothing is recorded.</p><div class="opts">' +
+      PRACTICE_TRY.map(function(id){
+        var t = TRIGGERS.filter(function(x){ return x.id === id; })[0];
+        return t ? '<button type="button" class="menu-btn" data-act="practice-try" data-tid="' + id + '">\u201c' + esc(t.officer) + '\u201d</button>' : "";
+      }).join("") + '</div>',
+      '<button type="button" class="btn" data-act="practice-end">End practice</button>' +
+      '<button type="button" class="btn teal" data-act="practice-next">' + (last ? "Finish practice" : "Next officer line") + '</button>');
+  }
   else if(view.name === "write"){
     setScreen("Your words", 100,
       "<h1>Write it</h1>" +
@@ -4619,6 +4716,17 @@ function render(){
       '<p class="msg" id="msg"></p>',
       backBtn() + '<button type="button" class="btn teal" data-act="say-custom">Say this</button>');
     $("customText").focus({preventScroll:true});
+  }
+  else if(view.name === "confirm-own"){
+    setScreen("Say this?", 100,
+      "<h1>Check it before I say it</h1>" +
+      (pendingOwn ? '<div class="box opening">\u201c'+esc(pendingOwn.text)+'\u201d</div>' : '<p class="note">Nothing to check.</p>') +
+      '<p class="note">A mishearing spoken aloud cannot be taken back. Read it exactly as it will be spoken. ' +
+      'If a word is wrong, go back and fix it \u2014 do not speak it and hope the officer heard what you meant.</p>' +
+      '<p class="note">Or say \u201cStopSpeak, speak it\u201d / \u201cStopSpeak, don\u2019t speak it\u201d.</p>',
+      '<button type="button" class="btn" data-act="confirm-own-cancel">Don\u2019t speak it</button>' +
+      (pendingOwn ? '<button type="button" class="btn" data-act="confirm-own-edit">Edit it</button>' : "") +
+      '<button type="button" class="btn teal" data-act="confirm-own-speak">Speak this</button>');
   }
   else if(view.name === "breakdown"){
     var done = ladderStep >= LADDER.length;
@@ -4889,6 +4997,9 @@ function render(){
         'real speaker separation.</span></div>' : "") +
       '<div><b>Local storage only</b><span>No sign-in, no cloud upload. Recordings stay in IndexedDB on ' +
         'this device only. Your profile is saved on this phone (localStorage) and never uploaded.</span></div>' +
+      '<div><b>Privacy \u2014 no data sale (draft, v12ac)</b><span>StopSpeak does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. Your stop is recorded on this phone; uploads only happen if you pick upload in Setup and sign in. Shown at sign-in. Draft wording \u2014 final disclaimer needs attorney review before public release.</span></div>' +
+      '<div><b>Practice, synonyms, confirm-before-speaking, quick text (v12ac)</b><span>Dec 10, 2026. (1) The hands-free matcher now catches officer phrases the way people really say them (new B1 speed/destination lines, plus \u201cid please\u201d, \u201cfull name\u201d, \u201chow many drinks\u201d, \u201chere is your ticket\u201d and more), and name/badge and body-cam asks and answers are logged, never auto-spoken \u2014 bare \u201cbadge\u201d and bare \u201ccamera\u201d are still not matched alone, because the research says they are ambiguous. (2) Free-dictated lines \u2014 typed on the Write screen or spoken as \u201cStopSpeak, tell the officer \u2026\u201d \u2014 now show a check screen before they are spoken; say \u201cStopSpeak, speak it\u201d or \u201cStopSpeak, don\u2019t speak it\u201d, or tap. (3) Practice a stop: a 6-step scripted rehearsal from the Ready screen, no recording, nothing saved. (4) Quick text: Setup asks (default No) whether to offer a quick text after the opening line \u2014 10-second timeout defaults to No, draft shown first, nothing auto-sends. (5) Privacy disclaimer (draft) on the sign-in screen and in About.</span></div>' +
+      '<div><b>Confirmation toggles (v12ad)</b><span>Dec 10, 2026. Every confirmation in the app is now a Setup toggle, default ON: confirm before speaking a dictated line, confirm before ending a stop by voice, confirm before marking safe, confirm before deleting a recording. Turn one OFF only while testing \u2014 each toggle says plainly what OFF means, and they apply immediately. Deleting a recording now asks for a second tap when its toggle is ON (it used to delete on one tap).</span></div>' +
       '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction \u2014 attorney review owed.</span></div>' +
       '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence. New opening wording \u2014 attorney review owed.</span></div>' +
       '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A siren starts a 3-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, 2–3 seconds), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
@@ -4929,6 +5040,33 @@ function applyLine(id, officer, line, does){
   response = {line:line || "", does:does || ""};
   pushLogEntry({id:id, officer:officer, line:line || "(silent)", note:does || ""});
   if(line) speak(line);
+}
+/* F154 (v12ac): quick text after the opening line. Asked once, after
+   the opening has played — never at the start, never automatically.
+   10-second timeout defaults to No. The draft is shown first; tapping
+   "Text … now" only opens Messages with the draft filled in — the
+   driver taps Send there. Nothing is ever sent by the app itself. */
+function maybeQuickTextPrompt(s){
+  if(profile.quickText !== "yes" || !profile.contactName.trim() || !profile.contactPhone.trim() || !s || s.endedAt) return;
+  s.quickTextState = "pending";
+  s.quickTextTimerId = setTimeout(function(){
+    if(stop === s && !s.endedAt && s.quickTextState === "pending"){
+      s.quickTextState = "expired";
+      pushLogEntry({id:"QUICKTEXT", officer:"Quick text", line:"Quick-text prompt timed out after 10 seconds \u2014 no text sent (default is No)."});
+      if(view.name === "live") render();
+    }
+  }, 10000);
+  if(view.name === "live") render();
+}
+function quickTextHtml(){
+  if(!stop || stop.quickTextState !== "pending" || !profile.contactName.trim() || !profile.contactPhone.trim()) return "";
+  var name = profile.contactName.trim();
+  return '<div class="watch-box"><div class="amb-q">Quick text to ' + esc(name) + '?</div>' +
+    '<p class="amb-note">The opening line has played. Send a quick text so ' + esc(name) + ' knows a stop has started? ' +
+    'No answer in 10 seconds means No \u2014 nothing sends on its own.</p>' +
+    '<div class="box share-msg">' + esc(alertMessage()) + '</div>' +
+    '<div class="menu"><a class="menu-btn" data-act="quicktext-send" href="' + esc(smsHref(profile.contactPhone, alertMessage())) + '">Text ' + esc(name) + ' now</a>' +
+    '<button type="button" class="menu-btn" data-act="quicktext-no">No \u2014 don\u2019t send</button></div></div>';
 }
 /* ---------- early-stop escalation watch (v12c) ----------
    Eberhardt et al. (Sep 10, 2024, Kelsey Doyle / Stanford): the first
@@ -4999,6 +5137,8 @@ function earlyWatchCheck(t){
    review owed, like every other new line. The question is on screen
    only, never spoken aloud mid-stop (same as the E4 decision gate). */
 var pendingE3 = null;
+var pendingOwn = null; /* F188 (v12ac): a free-dictated line waiting for confirmation before it is spoken. */
+var deleteConfirmId = ""; /* v12ad: which recording is armed for a second-tap delete confirm. */
 function e3GateHtml(){
   if(!pendingE3 || !view.e3gate) return "";
   var es = profile.language === "es";
@@ -5044,6 +5184,21 @@ function answerE3Crash(crash){
     go("live");
   }
 }
+/* F189 (v12ac): fuller practice stop — a scripted rehearsal before a
+   real one. Practice only: no recording, no stop started, nothing is
+   saved or sent, nothing is logged as a stop. The script walks the
+   opening (A1), documents (A2), reason ask (A5), speed question (B1),
+   hands order (C2), and the stop ending (F7); "Try a line yourself"
+   lets the driver hear three more replies (B3, D1, A8) without
+   starting a stop. */
+var PRACTICE_SCRIPT = ["A1","A2","A5","B1","C2","F7"];
+var PRACTICE_TRY = ["B3","D1","A8"];
+var practice = {step:0, active:false};
+function practiceCurrent(){
+  var id = PRACTICE_SCRIPT[practice.step] || "A1";
+  var t = TRIGGERS.filter(function(x){ return x.id === id; })[0];
+  return {trig:t, line:id === "A1" ? openingLine() : lineFor(t), does:doesFor(t)};
+}
 function fireTrigger(t){
   /* E3 crash check (v12aa): Indiana pack only \u2014 never play the
      decline before the driver answers the crash question. */
@@ -5063,6 +5218,32 @@ function fireTrigger(t){
   if(profile.commStyle === "text") document.body.classList.add("largetext");
   applyLine(t.id, t.officer, line, doesFor(t));
   go("live", {gate: t.id === "E4" && !passengerMode});
+}
+/* F188 (v12ac): free-dictated lines are confirmed before they are
+   spoken — a mishearing spoken aloud cannot be taken back. Both
+   free-dictation paths go through here: the Write screen ("Say this")
+   and the voice command "StopSpeak, tell the officer …". Pre-written
+   lines (tap buttons, custom triggers, saved note) are already the
+   driver's own checked wording, so they speak straight away. */
+function askConfirmOwn(text, source){
+  text = String(text || "").trim();
+  if(!text || !stop || stop.endedAt) return;
+  if(profile.confirmFreeLines === "no"){ sayOwn("custom", "Your words", text, "Hands visible."); return; }
+  pendingOwn = {text:text, source:source};
+  go("confirm-own");
+}
+function confirmOwnSpeak(){
+  if(!pendingOwn || !stop || stop.endedAt){ pendingOwn = null; return; }
+  var text = pendingOwn.text;
+  pendingOwn = null;
+  sayOwn("custom", "Your words", text, "Hands visible.");
+}
+function confirmOwnCancel(){
+  if(pendingOwn){
+    pushLogEntry({id:"OWN-CANCELLED", officer:"Your words (not spoken)", line:"Driver cancelled a free-dictated line before it was spoken: \u201c" + pendingOwn.text + "\u201d."});
+    pendingOwn = null;
+  }
+  go("live");
 }
 function sayOwn(id, label, line, does){
   line = String(line || "").trim();
@@ -6314,7 +6495,7 @@ function startStop(how){
     uploadTotal:0, uploadDone:0, uploadFailed:0, uploadActive:0,
     uploadedSeqs:{}, failedSeqs:{}, lastUploadedAt:"",
     alertDue: (profile.contactName.trim() && profile.alertWhen === "start") ? "start" : "",
-    alertPreparedAt:"",
+    alertPreparedAt:"", quickTextState:"", quickTextTimerId:null,
     safeMarked:false, safeMarkedAt:0, safeMarkedText:"", safeConfirmArmed:false,
     notSafeFlippedAt:0, notSafePromptAt:0, notSafePromptShown:false, notSafeLastResponseAt:0, notSafeTimerId:null,
     duressActive:false, duressAt:0, duressMethod:"", c1Confirmed:false, c2Confirmed:false,
@@ -6363,6 +6544,7 @@ function startStop(how){
   var openingText = openingLine();
   speak(openingText, false, function(){
     if(profile.handsFree === "on") hfStartListening();
+    maybeQuickTextPrompt(s);
     if(profile.firearm === "opening" && stop === s && !s.endedAt){
       setTimeout(function(){
         if(stop === s && !s.endedAt){
@@ -7679,6 +7861,8 @@ setInterval(function(){
 scBatteryInit();
 
 function endStop(interrupted){
+  if(stop && stop.quickTextTimerId){ clearTimeout(stop.quickTextTimerId); stop.quickTextTimerId = null; }
+  pendingOwn = null;
   hfStopListening("ended");
   releaseWakeLock();
   clearInterval(stop.timerId);
@@ -8052,7 +8236,38 @@ document.addEventListener("click", function(e){
   else if(act === "say-custom"){
     var text = $("customText").value.trim();
     if(!text){ $("msg").textContent = "Write something first."; return; }
-    sayOwn("custom", "Your words", text, "Hands visible.");
+    askConfirmOwn(text, "write");
+  }
+  else if(act === "confirm-own-speak"){ confirmOwnSpeak(); }
+  else if(act === "confirm-own-cancel"){ confirmOwnCancel(); }
+  else if(act === "confirm-own-edit"){
+    var draft = pendingOwn ? pendingOwn.text : "";
+    pendingOwn = null;
+    go("write");
+    var el = $("customText");
+    if(el) el.value = draft;
+  }
+  else if(act === "practice-open"){ practice = {step:0, active:true}; go("practice"); }
+  else if(act === "practice-hear"){ var pc2 = practiceCurrent(); if(pc2.line) speak(pc2.line, true); render(); }
+  else if(act === "practice-next"){
+    if(practice.step >= PRACTICE_SCRIPT.length - 1){ practice.active = false; go("ready"); }
+    else { practice.step++; render(); }
+  }
+  else if(act === "practice-end"){ practice.active = false; go("ready"); }
+  else if(act === "practice-try"){
+    var pt = TRIGGERS.filter(function(x){ return x.id === b.dataset.tid; })[0];
+    if(pt){ var pl = lineFor(pt); if(pl) speak(pl, true); }
+    render();
+  }
+  else if(act === "quicktext-send"){
+    if(stop && stop.quickTextTimerId){ clearTimeout(stop.quickTextTimerId); stop.quickTextTimerId = null; }
+    if(stop){ stop.quickTextState = "sent"; pushLogEntry({id:"QUICKTEXT", officer:"Quick text", line:"Quick-text draft opened for " + profile.contactName.trim() + " (tap Send in Messages \u2014 opened, not sent)."}); }
+    render();
+  }
+  else if(act === "quicktext-no"){
+    if(stop && stop.quickTextTimerId){ clearTimeout(stop.quickTextTimerId); stop.quickTextTimerId = null; }
+    if(stop){ stop.quickTextState = "declined"; pushLogEntry({id:"QUICKTEXT", officer:"Quick text", line:"Driver said No to the quick text \u2014 nothing sent."}); }
+    render();
   }
   else if(act === "toggle-speech"){
     speechOn = !speechOn;
@@ -8097,7 +8312,7 @@ document.addEventListener("click", function(e){
   }
   else if(act === "mark-safe"){
     if(stop && !stop.safeMarked){
-      if(stop.safeConfirmArmed) markSafeNow();
+      if(profile.confirmMarkSafe === "no" || stop.safeConfirmArmed) markSafeNow();
       else { stop.safeConfirmArmed = true; render(); }
     }
   }
@@ -8179,7 +8394,16 @@ document.addEventListener("click", function(e){
       downloadRecording(did, drec ? drec.mime : "", [], drec ? drec.createdAt : 0);
     }
   }
-  else if(act === "delete-saved"){ deleteSavedRecording(b.dataset.id); }
+  else if(act === "delete-saved"){
+    var delId = b.dataset.id;
+    if(profile.confirmDeleteRecording !== "no" && deleteConfirmId !== delId){
+      deleteConfirmId = delId;
+      render();
+    } else {
+      deleteConfirmId = "";
+      deleteSavedRecording(delId);
+    }
+  }
   else if(act === "copy"){ copyText(logText(), "Copied."); }
   else if(act === "alert-open"){ logMsg = ""; go("alert", {from:b.dataset.from || "live"}); }
   else if(act === "alert-back"){
