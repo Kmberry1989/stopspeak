@@ -110,6 +110,19 @@ body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32
 .toggles button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
   background:var(--panel);font-weight:700;font-size:16px;padding:4px 6px}
 .toggles button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#002b56}
+.ready-opening{display:flex;align-items:flex-start;gap:10px}
+.ready-opening .ready-quote{flex:1;min-width:0}
+.hear-btn{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--teal);background:var(--teal);color:#002b56;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.hear-btn svg{width:20px;height:20px}
+.more-wrap{display:grid;gap:7px;margin:12px 0}
+.more-btn,.more-row{min-height:46px;padding:6px 14px}
+.more-btn::after,.more-row::after{content:""}
+.more-rows{display:grid;gap:7px}
+.more-row .more-row-label{display:flex;align-items:center;gap:10px;min-width:0}
+.more-row .more-row-label svg{width:16px;height:16px;flex:none}
+.more-row .more-state{color:var(--muted);font-weight:700;flex:none}
+.more-row[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#002b56}
+.more-row[aria-pressed="true"] .more-state{color:#002b56}
 .menu{display:grid;gap:9px;margin-top:auto;padding-top:10px}
 .menu.compact{gap:7px}
 .menu.compact .menu-btn{min-height:46px;padding:6px 14px}
@@ -843,6 +856,14 @@ function profileStatusLine(){
 }
 loadSavedProfile();
 var passengerMode = false;
+var readyMoreOpen = false;
+var ICO = {
+  speaker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg>',
+  person:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
+  beacon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a4.5 4.5 0 0 1 4.5 4.5v3h-9V8A4.5 4.5 0 0 1 12 3.5z"/><path d="M4.5 14h15"/><path d="M12 17v3.5"/></svg>',
+  logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>'
+};
 function licensePlace(){ return profile.licenseLoc==="other" ? profile.licenseLocOther : profile.licenseLoc; }
 function regPlace(){ return profile.regLoc==="other" ? profile.regLocOther : profile.regLoc; }
 function medicalWording(){ return profile.medicalOther || profile.medicalWhat; }
@@ -900,6 +921,8 @@ var STR = {
   ready:{en:"Ready", es:"Listo"}, next:{en:"Next", es:"Siguiente"}, back:{en:"Back", es:"Atrás"},
   skipSetup:{en:"Skip setup", es:"Omitir configuración"},
   hearIt:{en:"▶ Hear it", es:"▶ Escucharlo"},
+  hearItLabel:{en:"Hear it", es:"Escucharlo"},
+  more:{en:"More", es:"Más"},
   passenger:{en:"I’m a passenger", es:"Soy pasajero"},
   signOut:{en:"Sign out", es:"Cerrar sesión"},
   signedIn:{en:"Signed in: ", es:"Sesión iniciada: "},
@@ -4704,14 +4727,18 @@ function render(){
         (currentUser ? tr("signedIn")+esc(accountLabel()) : tr("notSignedIn"))+
         '</p>' +
       coreOnlyBannerHtml() +
-      '<div class="box opening ready-opening">“'+esc(openingLine())+'”</div>' +
-      '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button>' +
-      '<button type="button" data-act="toggle-passenger" aria-pressed="'+passengerMode+'">'+tr("passenger")+'</button>' +
-      '<button type="button" data-act="handsfree-toggle" aria-pressed="'+(profile.handsFree==="on")+'">Hands-free: '+(profile.handsFree==="on"?"On":"Off")+'</button>' +
-      '<button type="button" data-act="siren-toggle" aria-pressed="'+(profile.sirenAutoStart==="on")+'">Siren auto-start: '+(profile.sirenAutoStart==="on"?"On":"Off")+'</button>' +
-      (currentUser
-        ? '<button type="button" data-act="sign-out">'+tr("signOut")+'</button>'
-        : '<button type="button" data-act="sign-in-open">'+tr("signin")+'</button>') +
+      '<div class="box opening ready-opening"><span class="ready-quote">“'+esc(openingLine())+'”</span><button type="button" class="hear-btn" data-act="hear-opening" aria-label="'+esc(tr("hearItLabel"))+'" title="'+esc(tr("hearItLabel"))+'">'+ICO.speaker+'</button></div>' +
+      '<div class="more-wrap">' +
+      '<button type="button" class="menu-btn more-btn" data-act="ready-more-toggle" aria-expanded="'+readyMoreOpen+'"><span class="more-label">'+esc(tr("more"))+' '+(readyMoreOpen?"\u25b4":"\u25be")+'</span></button>' +
+      (readyMoreOpen ?
+        '<div class="more-rows">' +
+        '<button type="button" class="menu-btn more-row" data-act="toggle-passenger" aria-pressed="'+passengerMode+'"><span class="more-row-label">'+ICO.person+'<span>'+esc(tr("passenger"))+'</span></span><span class="more-state">'+(passengerMode?"On":"Off")+'</span></button>' +
+        '<button type="button" class="menu-btn more-row" data-act="handsfree-toggle" aria-pressed="'+(profile.handsFree==="on")+'"><span class="more-row-label">'+ICO.mic+'<span>Hands-free</span></span><span class="more-state">'+(profile.handsFree==="on"?"On":"Off")+'</span></button>' +
+        '<button type="button" class="menu-btn more-row" data-act="siren-toggle" aria-pressed="'+(profile.sirenAutoStart==="on")+'"><span class="more-row-label">'+ICO.beacon+'<span>Siren auto-start</span></span><span class="more-state">'+(profile.sirenAutoStart==="on"?"On":"Off")+'</span></button>' +
+        (currentUser
+          ? '<button type="button" class="menu-btn more-row" data-act="sign-out"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signOut"))+'</span></span></button>'
+          : '<button type="button" class="menu-btn more-row" data-act="sign-in-open"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signin"))+'</span></span></button>') +
+        '</div>' : "") +
       '</div>' +
       '<div class="menu compact">' +
         (savedRecordings.length
@@ -5177,6 +5204,7 @@ function render(){
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Transcript phrases (v12ag)</b><span>Dec 10, 2026 \u2014 phrases from the 10-stop transcript bundle (docs/research/traffic-stop-transcript-bundle-2026-12-10.md). New silent-until-pick trigger AMB7: when the officer frames something as safety (\u201cfor our safety\u201d, \u201cofficer safety\u201d), the app offers a mirror reply and never speaks on its own. C6 now also hears \u201ckill the engine\u201d. New driver-chosen tap lines: hands visible / may I reach, keep answers short, a firearm narration built from your saved firearm location (only shown when your Setup firearm choice is not \u201cNever mention it\u201d \u2014 the app never discloses for you), and a passenger line for declining ID politely. The F7 note now says asking \u201cam I free to go\u201d works best after ID and documents are already provided. Also in v12ag: a 2-second cancel window before any line the app speaks on its own (matched-trigger lines + the opening) \u2014 the exact words show with a Cancel button; tap it, or say \u201cStopSpeak, cancel\u201d, and the line is never spoken (logged as cancelled). It is a Setup toggle, default on; lines you tap yourself and lines you dictate are not affected.</span></div>' +
       '<div><b>Editor\u2019s notes removed (v12ah)</b><span>Dec 10, 2026 \u2014 the review-note labels were removed from the app\u2019s screens at Kyle\u2019s direction. The lines and features themselves are unchanged.</span></div>' +
+      '<div><b>Ready buttons (v12ai)</b><span>Dec 10, 2026 \u2014 the five middle buttons on the Ready screen are now a small speaker button on the opening quote plus a More row. More opens passenger, hands-free, siren auto-start, and sign out as tidy rows, each with the icon Kyle picked. More starts closed each time you reach Ready.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
       '<details class="collapse"><summary>Frequently asked questions</summary><div class="collapse-body"><div class="about-rows">' +
@@ -5198,6 +5226,7 @@ function render(){
 /* ---------- actions ---------- */
 function go(name, extra){
   view = {name:name};
+  if(name === "ready") readyMoreOpen = false;
   if(extra) for(var k in extra) view[k] = extra[k];
   render();
   /* v12h: siren listening is an active-listening feature — it starts
@@ -8334,6 +8363,7 @@ document.addEventListener("click", function(e){
     go("signin");
   }
   else if(act === "toggle-passenger"){ passengerMode = !passengerMode; render(); }
+  else if(act === "ready-more-toggle"){ readyMoreOpen = !readyMoreOpen; render(); }
   else if(act === "handsfree-toggle"){
     profile.handsFree = profile.handsFree === "on" ? "off" : "on";
     if(profile.handsFree !== "on") hfStopListening("off");
