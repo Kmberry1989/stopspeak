@@ -29,19 +29,15 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .app{max-width:680px;margin:0 auto;height:100vh;height:100dvh;height:100svh;background:var(--bg);
   display:flex;flex-direction:column;box-shadow:0 0 60px rgba(0,0,0,.45)}
-header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  min-height:52px;padding:max(8px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) 8px max(18px,env(safe-area-inset-left,0px));background:var(--navy);color:#fff}
-header .where{font-weight:700;font-size:16px}
-/* v12e: header shows the StopSpeak logo, not the screen name — the
-   screen name was repeating the <h1> on every screen ("Sign in" in
-   the header AND as the heading). .where is kept, visually hidden,
-   so setScreen() still has somewhere to write it. */
-header .brand-logo{height:32px;width:auto;max-width:180px;display:block;border-radius:6px;background:#1c2444}
-header .where{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* v12f: no header bar at all — the header only showed the logo, which the
+   sign-in screen already shows large, so it was redundant on every screen.
+   The only functional thing in the header was the REC pill, which now lives
+   as a recording-only strip: display:none, so it takes no space at all
+   unless a stop or the dashcam is actually recording. */
 .signin-logo{display:block;width:min(320px,100%);height:auto;border-radius:14px;margin:2px auto 16px;background:#1c2444}
 .about-logo{display:block;width:min(280px,100%);height:auto;border-radius:12px;margin:0 0 12px;background:#1c2444}
 .rec{display:none;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#ff8a8a;
-  border:1px solid rgba(255,138,138,.6);border-radius:999px;padding:3px 11px;font-size:13px}
+  background:var(--navy);text-align:center;padding:max(6px,env(safe-area-inset-top,0px)) 12px 6px;font-size:13px}
 .rec.on{display:block}
 .rec i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rec);
   margin-right:6px;animation:pulse 1.4s infinite}
@@ -50,6 +46,7 @@ header .where{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0
 .progress{flex:none;height:6px;background:var(--line)}
 .progress i{display:block;height:100%;background:var(--amber);width:0;transition:width .25s}
 main{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 18px 14px;
+  padding-top:max(18px,env(safe-area-inset-top,0px));
   padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px));
   overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-gutter:stable}
 h1{font-size:clamp(27px,6vw,36px);line-height:1.15;margin:0 0 14px}
@@ -220,7 +217,7 @@ details.collapse .about-rows div{padding:7px 0}
 details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 @media (max-height:740px){
 
-  main{padding-top:12px}
+  main{padding-top:max(12px,env(safe-area-inset-top,0px))}
   h1{font-size:26px;margin-bottom:10px}
   .opt,.menu-btn{min-height:50px;padding:9px 14px;font-size:16.5px}
   .opts{gap:8px}
@@ -255,10 +252,8 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
    NOTE: this block must stay AFTER the max-height:740px block below, or
    the 740px rules win the cascade on equal specificity. */
 @media (max-height:520px){
-  main{padding-top:10px;padding-bottom:8px}
-  header .brand-logo{height:26px}
+  main{padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:8px}
   .signin-logo{width:min(240px,80%);margin-bottom:10px}
-  header{min-height:44px}
   h1{font-size:22px;margin-bottom:8px}
   .sub{margin:-4px 0 8px}
   .opt,.menu-btn{min-height:46px;padding:8px 12px;font-size:16px}
@@ -297,11 +292,7 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 </head>
 <body>
 <div class="app">
-  <header>
-    <img class="brand-logo" src="assets/stopspeak-logo.png" alt="StopSpeak">
-    <span class="where" id="where">Setup</span>
-    <span class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></span>
-  </header>
+  <div class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></div>
   <div class="progress" aria-hidden="true"><i id="bar"></i></div>
   <main id="main"></main>
   <footer id="footer"></footer>
@@ -2207,7 +2198,7 @@ function stepIndex(id){
 function setScreen(where, pct, mainHtml, footerHtml){
   if(leafletMap){ try{ leafletMap.remove(); }catch(e){} leafletMap = null;
     routeLine = null; posMarker = null; }
-  $("where").textContent = where;
+  /* v12f: no header / screen-name span any more — the <h1> is the title. */
   $("bar").style.width = pct + "%";
   $("main").innerHTML = mainHtml;
   $("footer").innerHTML = footerHtml;

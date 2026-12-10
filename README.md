@@ -133,6 +133,28 @@ slider. It is now a Setup step ("How fast should it speak?", right after
   the rate mid-stop is a distraction; set it before the stop, and Repeat
   re-speaks at the chosen rate.
 
+## Header bar removed entirely (v12f, Dec 10, 2026)
+
+Kyle's next screenshot: the header now showed a small StopSpeak logo, and
+the sign-in screen below showed the same large logo again — redundant.
+So the header bar is gone entirely, not just hidden: no `<header>`
+element in either file, no brand-logo in the header, no screen-name
+span. Content moves up and gains the ~52px the header took.
+
+- **Sign-in screen:** the large logo above the single "Sign in" heading
+  stays — that is where the logo belongs.
+- **About screen:** the logo at the top of the About collapse stays.
+- **Ready / Live / Setup:** no duplicate logo added — the `<h1>` /
+  screen title is enough.
+- **REC pill preserved:** the only functional thing in the header was
+  the REC/DASH indicator. It now lives as a recording-only strip
+  (`#rec`, first child of `.app`, right after the local-prototype
+  banner in the local copy): `display:none`, zero height, unless a
+  stop or the dashcam is actually recording, when it shows as a slim
+  navy strip. `setScreen()` no longer writes a screen name anywhere,
+  and `main` takes the top safe-area padding the header used to
+  provide. Verified 34/34 headless (see `fit-work/verify_v12f.mjs`).
+
 ## Logo + redundant "Sign in" header fixed (v12e, Dec 10, 2026)
 
 Kyle sent a phone screenshot: the app bar at the top said "Sign in" and
