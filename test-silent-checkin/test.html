@@ -1,0 +1,1940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StopSpeak — TEST: Silent Check-in</title>
+<style>
+  :root{--bg:#0b1620;--panel:#102a3d;--panel2:#173d57;--text:#e8edf1;--muted:#a9bcc8;
+    --amber:#e8a90c;--green:#3fae6a;--red:#c81e1e;--line:#2b4558;--blue:#7fa8bd}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    font-size:17px;line-height:1.45}
+  .wrap{max-width:680px;margin:0 auto;padding:12px 14px calc(24px + env(safe-area-inset-bottom))}
+  h1{font-size:22px;margin:6px 0 2px}
+  h2{font-size:18px;margin:20px 0 8px;border-top:1px solid var(--line);padding-top:14px}
+  h3{font-size:16px;margin:14px 0 6px}
+  p{margin:6px 0}
+  .muted{color:var(--muted);font-size:14px}
+  .testband{background:var(--amber);color:#111;font-weight:700;text-align:center;padding:8px;
+    border-radius:8px;margin:8px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+  .card.off{opacity:.55}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button{min-height:48px;min-width:48px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font-size:17px;padding:10px 16px;cursor:pointer}
+  button.primary{background:#1b4766;font-weight:700}
+  button.danger{border-color:var(--red)}
+  button:disabled{opacity:.5;cursor:default}
+  input,select{font-size:17px;padding:10px;border-radius:8px;border:1px solid var(--line);
+    background:#0b1620;color:var(--text);width:100%;margin:4px 0}
+  label{display:block;font-size:14px;color:var(--muted);margin-top:8px}
+  .big{font-size:28px;font-weight:700;text-align:center}
+  .status{text-align:center;font-weight:700;padding:10px;border-radius:8px;margin:10px 0}
+  .status.idle{background:var(--panel2)}
+  .status.wait{background:#3a2f00;color:#ffd84d}
+  .status.safe{background:#0f3d22;color:#7fe0a8}
+  .status.duress{background:#0f3d22;color:#7fe0a8} /* deliberately identical to safe on purpose */
+  .status.missed{background:#3d0f0f;color:#ff9a9a}
+  .dot{width:14px;height:14px;border-radius:50%;background:var(--blue);display:inline-block;
+    vertical-align:middle;margin-right:6px}
+  .grid3{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:10px 0}
+  .grid3 button{width:64px;height:64px;border-radius:50%;font-size:20px;padding:0}
+  .grid3 button.on{background:var(--amber);color:#111}
+  .thumb{font-size:44px;background:none;border:2px solid var(--line);border-radius:12px;
+    width:84px;height:84px}
+  .thumb.sel{border-color:var(--green);background:#0f3d22}
+  #log{list-style:none;margin:0;padding:0}
+  #log li{border-bottom:1px solid var(--line);padding:8px 0;font-size:15px}
+  #log li b{color:#ffd84d}
+  .pill{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:20px;
+    padding:2px 10px;font-size:13px;margin:2px 4px 2px 0}
+  .hidden{display:none}
+  .corner{position:fixed;right:0;bottom:0;width:64px;height:64px;z-index:5;opacity:.02}
+  .note{background:#1a2f42;border-left:4px solid var(--amber);padding:8px 10px;border-radius:6px;
+    font-size:14px;margin:8px 0}
+  .sharegrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+  @media (max-width:520px){.sharegrid{grid-template-columns:1fr}}
+  .sharegrid label{font-size:15px;color:var(--text);margin-top:4px}
+  .contactbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+  .simmsg{background:#0b1620;border:1px dashed var(--muted);border-radius:8px;padding:8px;
+    font-size:14px;margin:6px 0;white-space:pre-wrap}
+  details summary{cursor:pointer;min-height:44px;font-weight:700}
+  #map{width:100%}
+  .leaflet-container{font-size:14px;color:#111}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="testband">TEST ONLY — NOT THE LIVE APP — NOTHING IS REALLY SENT</div>
+  <h1>Silent Check-in — Test</h1>
+  <p class="muted">Test versions of the silent / stealth safe-mark ideas. Every option below is a test
+    option — nothing here is picked or final. No Firebase, no sign-in, no network, no real messages.
+    “Contacts” are simulated on this page only.</p>
+
+  <!-- ============ 1. TEST CONTROLS ============ -->
+  <h2>1. Test controls</h2>
+  <div class="card">
+    <div class="row">
+      <button class="primary" id="btnEndStop">End a test stop</button>
+      <button id="btnReset">Reset test</button>
+    </div>
+    <p class="muted">Tap “End a test stop” to start a check-in window, as if a traffic stop just ended.
+      The timer below is shown <b>only in this test</b> so you can see the deadline.
+      In real use, stealth mode would show nothing at all.</p>
+    <label>Check-in window
+      <select id="selWindow">
+        <option value="5">5 minutes</option>
+        <option value="15" selected>15 minutes</option>
+        <option value="30">30 minutes</option>
+      </select>
+    </label>
+    <label>Mode
+      <select id="selMode">
+        <option value="stealth" selected>Stealth — phone shows NOTHING when the window opens</option>
+        <option value="prompted">Prompted — normal 5-minute prompt on the phone</option>
+      </select>
+    </label>
+    <div class="big" id="timer">— : —</div>
+    <p class="muted" style="text-align:center">TEST ONLY — hidden in real use</p>
+    <h3>Battery (safety feature)</h3>
+    <p class="muted">Battery level: <b id="batteryLevel">reading…</b> <span id="batterySource"></span></p>
+    <p class="muted">Real battery is read with <code>navigator.getBattery</code> where the browser supports it
+      (Android Chrome). iOS Safari does not expose it — the page says so honestly there and never invents a number.</p>
+    <label><input type="checkbox" id="ckSimBattery" style="width:auto"> Use simulated battery level (TEST) — so you can test low-battery behaviour without draining a real phone</label>
+    <label>Simulated battery level: <b id="simBatteryVal">45%</b>
+      <input type="range" id="rngBattery" min="5" max="100" value="45" step="1"></label>
+    <div class="note hidden" id="batteryWarn"><b>Battery low — check in sooner, phone may die.</b>
+      At 10% or lower the page suggests a 5-minute check-in window instead of 15, and prioritises sending /
+      uploading the stop log + last known location first. Contacts are told the battery level, so a dead phone
+      is not read as danger.
+      <div class="row"><button id="btnShortWindow">Switch check-in window to 5 min</button></div>
+    </div>
+    <h3>Battery triggers — automatic and manual (both test options)</h3>
+    <p class="muted">Kyle picked <b>all of the above</b>: both triggers below are in, switchable. Either one logs
+      the last known location + battery level and shows the simulated contacts message. Both are logged.</p>
+    <label><input type="checkbox" id="ckAutoBattery" style="width:auto"> <b>Automatic low-battery alert (OPT-IN only)</b> — when the battery hits the threshold below, or the dead-zone toggle is on, automatically log the last known location + battery level and prepare/show the simulated contacts message with last location + battery.</label>
+    <p class="note">On a real iPhone the web page <b>cannot read battery at all</b> — iOS Safari does not expose it —
+      so the automatic trigger cannot fire from a real reading there. In this test, use the simulated battery
+      slider above to try it. The automatic trigger is opt-in: off unless the driver turns it on in advance.</p>
+    <label>Low-battery threshold
+      <select id="selBatteryThreshold">
+        <option value="5">5%</option>
+        <option value="10" selected>10%</option>
+        <option value="15">15%</option>
+        <option value="20">20%</option>
+      </select>
+    </label>
+    <div class="row"><button class="primary" id="btnSendLowBattery" style="min-height:64px;font-size:19px">Low battery — send my last location</button></div>
+    <p class="muted">Manual trigger: tap any time. It logs the location + battery level and shows the simulated
+      contacts message. Use it when you feel the phone dying, before it is too late.</p>
+    <label><input type="checkbox" id="ckDeadZone" style="width:auto"> Entering a dead zone (TEST) — about to lose signal</label>
+    <div class="note hidden" id="deadZoneWarn"><b>Dead zone ahead.</b> You are about to enter an area with no signal.
+      Check in now and share your location before signal is lost — after that, the server can only use the last
+      known location, honestly labelled stale.</div>
+    <div class="status idle" id="statusBox">No test stop running. Tap “End a test stop”.</div>
+    <div id="promptBox" class="card hidden">
+      <b>You haven't marked safe yet — are you OK?</b>
+      <p class="muted">This prompt appears ONLY in prompted mode. In stealth mode this box never shows.</p>
+      <div class="row"><button id="btnDismissPrompt">Dismiss (counts as responding)</button></div>
+    </div>
+  </div>
+
+  <!-- ============ 2. METHOD TOGGLES ============ -->
+  <h2>2. Which check-in methods are on?</h2>
+  <div class="card" id="toggles">
+    <label><input type="checkbox" data-method="silentBtn" checked style="width:auto"> Hidden silent button (bank-robbery button)</label>
+    <label><input type="checkbox" data-method="words" checked style="width:auto"> Safe word / duress word</label>
+    <label><input type="checkbox" data-method="pin" checked style="width:auto"> Duress PIN</label>
+    <label><input type="checkbox" data-method="pattern" checked style="width:auto"> Android lock-screen pattern</label>
+    <label><input type="checkbox" data-method="gesture" checked style="width:auto"> Tap gesture (triple-tap corner — stand-in for double-blink)</label>
+    <label><input type="checkbox" data-method="question" checked style="width:auto"> Security question</label>
+    <label><input type="checkbox" data-method="image" checked style="width:auto"> Photo / thumbs-up check-in</label>
+  </div>
+
+  <!-- ============ 3. SETUP (test words / PINs / etc) ============ -->
+  <h2>3. Test Setup — your secret words and codes</h2>
+  <div class="card">
+    <p class="muted">Set these in a calm moment, before any stop. In real use they would never be shown
+      on the check-in screen, never written in the log, and never stored as plain text (hashes only).
+      Here they are visible only because this is a test.</p>
+    <label>Safe word (means “I really am safe”) <input id="inSafeWord" value="heading home"></label>
+    <label>Duress word (means “I am NOT safe — do not believe this mark”) <input id="inDuressWord" value="all good here"></label>
+    <label>Safe PIN <input id="inSafePin" value="4821" inputmode="numeric" maxlength="6"></label>
+    <label>Duress PIN <input id="inDuressPin" value="7395" inputmode="numeric" maxlength="6"></label>
+    <label>Security question <input id="inQuestion" value="What street did you grow up on?"></label>
+    <label>Answer to the security question <input id="inAnswer" value="Maple"></label>
+    <p class="note">Good safe words sound ordinary and fit your real conversations. Bad ones are odd
+      phrases nobody would say naturally (“magical carpet ride”, “Pineapple Express”) — a watcher
+      would question them on the spot. Never use the wake word, and never reuse a family code word.</p>
+  </div>
+
+  <!-- ============ 4. CHECK-IN METHODS ============ -->
+  <h2>4. Check in — pick any method that is on</h2>
+
+  <div class="card method" data-method="silentBtn">
+    <h3>Hidden silent button <span class="pill">bank-robbery button</span></h3>
+    <p>An ordinary-looking element only you know is the check-in. In this test it is the small dot below.
+      Pressing it marks you safe silently — no banner, no sound, no vibration.</p>
+    <p><span class="dot" id="silentDot" role="button" tabindex="0" aria-label="Ordinary dot"></span>
+      <span class="muted">Just a dot. Only you know what it does.</span></p>
+    <p class="muted">In real use this could be a normal-looking button, a dot, or part of an ordinary screen.</p>
+  </div>
+
+  <div class="card method" data-method="words">
+    <h3>Safe word / duress word</h3>
+    <p>Type your word (masked), or tap one from the decoy list. Only you know which phrase is which.</p>
+    <label>Type a word <input id="inWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></label>
+    <div class="row"><button id="btnWord">Check in with this word</button></div>
+    <p class="muted">Or tap a phrase:</p>
+    <div class="row" id="decoyList"></div>
+  </div>
+
+  <div class="card method" data-method="pin">
+    <h3>Duress PIN</h3>
+    <p>Enter a PIN. The safe PIN marks you safe; the duress PIN shows the <b>identical</b> screen
+      but silently alerts contacts. A wrong PIN just says “not recognised” — nothing is sent.</p>
+    <label>Enter PIN <input id="inPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></label>
+    <div class="row"><button id="btnPin">Check in with this PIN</button></div>
+  </div>
+
+  <div class="card method" data-method="pattern">
+    <h3>Android lock-screen pattern (3×3)</h3>
+    <p>Draw a pattern by tapping dots in order. Safe pattern = the one you set below; duress pattern =
+      the other one. Tap “Clear” to start again, “Check in” when done.</p>
+    <div class="grid3" id="patternGrid"></div>
+    <p class="muted">Your pattern so far: <b id="patternSoFar">—</b></p>
+    <label>Safe pattern (numbers 1–9 in order, e.g. 1-2-3-6) <input id="inSafePattern" value="1-2-3-6"></label>
+    <label>Duress pattern <input id="inDuressPattern" value="1-4-7-8-9"></label>
+    <div class="row"><button id="btnPatternClear">Clear</button><button id="btnPattern" class="primary">Check in with this pattern</button></div>
+  </div>
+
+  <div class="card method" data-method="gesture">
+    <h3>Tap gesture — triple-tap the corner</h3>
+    <p>Triple-tap the bottom-right corner of this page (the faint square there) to check in silently.</p>
+    <p class="note">TEST STAND-IN: double-blink cannot be tested in a web page without a camera.
+      Triple-tap is the stand-in here. Double-blink itself is native-only, and a gesture is a good
+      <i>duress</i> channel but a poor proof of safety — a coerced driver can also be made to blink.</p>
+    <p class="muted">Triple-taps so far in this test: <b id="tapCount">0</b></p>
+  </div>
+
+  <div class="card method" data-method="question">
+    <h3>Security question</h3>
+    <p class="note">Security questions are <b>weak</b> — answers can be guessed, looked up, or forced out
+      of you. They are a test option only, not a recommended method.</p>
+    <p><b id="qText">—</b></p>
+    <label>Your answer <input id="inQAnswer" autocomplete="off" placeholder="Answer"></label>
+    <div class="row"><button id="btnQuestion">Check in with this answer</button></div>
+  </div>
+
+  <div class="card method" data-method="image">
+    <h3>Photo / thumbs-up check-in</h3>
+    <p class="note">A photo proves <b>presence, not freedom</b> — it can be forced. A thumbs-up is the
+      same. Treat this as a weak, optional signal, never as proof you are safe.</p>
+    <div class="row">
+      <button class="thumb" id="btnThumb" aria-label="Thumbs up">👍</button>
+      <div>
+        <label for="inPhoto">Attach a photo of yourself</label>
+        <input type="file" id="inPhoto" accept="image/*">
+      </div>
+    </div>
+    <p class="muted" id="photoNote">No photo attached.</p>
+    <div class="row"><button id="btnImage" class="primary">Check in with photo / thumbs-up</button></div>
+  </div>
+
+  <!-- ============ 5. SHAREABLE STOP INFORMATION ============ -->
+  <h2>5. What can be shared after a stop?</h2>
+  <div class="card">
+    <p class="muted">Tick, <b>in advance</b>, which pieces of information gathered during a stop may be shared
+      with emergency contacts. Nothing here is forced — anything unticked is never shared. Default: everything
+      OFF except the basic “not confirmed safe” heads-up (time the stop ended + last known location), which is
+      the minimum every auto-notify contact gets.</p>
+    <p class="note">TEST: nothing is really sent. The preview below shows exactly what each contact
+      <i>would</i> receive, using SAMPLE stop data. In real use the real stop data would fill these lines in.</p>
+    <div class="sharegrid" id="sharePicker">
+      <label><input type="checkbox" data-share="score" style="width:auto"> Stop Score (0–100 + breakdown)</label>
+      <label><input type="checkbox" data-share="reason" style="width:auto"> Reason for stop (officer's words as heard)</label>
+      <label><input type="checkbox" data-share="duration" style="width:auto"> Stop duration (Stopwatch)</label>
+      <label><input type="checkbox" data-share="datetime" style="width:auto"> Date / time of the stop</label>
+      <label><input type="checkbox" data-share="location" style="width:auto"> Last known location + coordinates + map link</label>
+      <label><input type="checkbox" data-share="route" style="width:auto"> Route driven</label>
+      <label><input type="checkbox" data-share="speed" style="width:auto"> Top speed (Stop Clock)</label>
+      <label><input type="checkbox" data-share="recording" style="width:auto"> Recording — whether one exists (file itself is NEVER auto-sent)</label>
+      <label><input type="checkbox" data-share="silence" style="width:auto"> Silence count / total silence</label>
+      <label><input type="checkbox" data-share="watch" style="width:auto"> Early-stop watch, if it fired</label>
+      <label><input type="checkbox" data-share="officer" style="width:auto"> Officer name / badge, if given</label>
+      <label><input type="checkbox" data-share="outcome" style="width:auto"> Stop outcome (citation / warning / no action)</label>
+      <label><input type="checkbox" data-share="battery" style="width:auto"> Phone battery level (so contacts know a dead phone does not mean danger)</label>
+    </div>
+    <h3>Per contact — who gets what?</h3>
+    <p class="muted">For the four main items, each contact has its own toggle. An item only reaches a contact
+      if it is ticked above <i>and</i> ticked for that contact. Everything else ticked above goes to all
+      auto-notify contacts.</p>
+    <div class="contactbox">
+      <b>Contact 1</b>
+      <label><input type="checkbox" data-contact="1" data-share="score" checked style="width:auto"> Stop Score</label>
+      <label><input type="checkbox" data-contact="1" data-share="location" checked style="width:auto"> Location + coordinates</label>
+      <label><input type="checkbox" data-contact="1" data-share="reason" style="width:auto"> Reason for stop</label>
+      <label><input type="checkbox" data-contact="1" data-share="duration" style="width:auto"> Stop duration</label>
+    </div>
+    <div class="contactbox">
+      <b>Contact 2</b>
+      <label><input type="checkbox" data-contact="2" data-share="score" style="width:auto"> Stop Score</label>
+      <label><input type="checkbox" data-contact="2" data-share="location" style="width:auto"> Location + coordinates</label>
+      <label><input type="checkbox" data-contact="2" data-share="reason" style="width:auto"> Reason for stop</label>
+      <label><input type="checkbox" data-contact="2" data-share="duration" style="width:auto"> Stop duration</label>
+    </div>
+    <div class="row"><button id="btnSaveShare">Save share selections</button></div>
+    <h3>Preview — what each contact would receive (TEST, sample data)</h3>
+    <div id="sharePreview"></div>
+  </div>
+
+  <!-- ============ 6. TRIP / ARRIVAL CHECK-IN ============ -->
+  <h2>6. Trip / arrival check-in</h2>
+  <div class="card">
+    <p class="muted">Set where you are headed and when you expect to arrive. If you do not check in as arrived
+      by your ETA plus a grace period, the same absence logic fires: a simulated “not confirmed arrived —
+      possible distress” heads-up to auto-notify contacts only, with last known location + time, honestly
+      labelled NOT confirmed danger. A late arrival check-in clears it with an all-clear.</p>
+    <p class="note">TEST: the home address and destination are saved only in this page's local state. They are
+      never sent anywhere. The ETA countdown below is shown only in this test.</p>
+    <label>Home address <input id="inHome" placeholder="e.g. 123 Main St, Kokomo, IN" autocomplete="off"></label>
+    <label>Destination (when it is not home) <input id="inDest" placeholder="e.g. Rochelle's work, 456 Oak Ave, Kokomo, IN" autocomplete="off"></label>
+    <label>Estimated time of arrival <input id="inEta" type="time"></label>
+    <label>Grace period after ETA
+      <select id="selGrace">
+        <option value="5">5 minutes</option>
+        <option value="15" selected>15 minutes</option>
+        <option value="30">30 minutes</option>
+      </select>
+    </label>
+    <div class="row">
+      <button class="primary" id="btnStartTrip">Start trip</button>
+      <button id="btnArrived">Mark arrived</button>
+    </div>
+    <label>Arrival word (safe word = arrived safely; duress word = identical screen, duress alert)
+      <input id="inArrivalWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></label>
+    <div class="row"><button id="btnArrivalWord">Check in arrival with this word</button></div>
+    <div class="big" id="etaTimer">— : —</div>
+    <p class="muted" style="text-align:center">TEST ONLY — ETA countdown hidden in real use</p>
+    <div class="status idle" id="tripStatus">No trip running.</div>
+  </div>
+
+  <!-- ============ 7. MAP ============ -->
+  <h2>7. Map — stops, last known location, home &amp; destination</h2>
+  <div class="card">
+    <p class="muted">Off by default, so it does not distract during a stop. Tap “Show map” to open it.</p>
+    <div class="row"><button id="btnShowMap">Show map</button></div>
+    <div id="mapBox" class="hidden">
+      <p class="note">TEST MAP — simulated locations only, around Kokomo, IN. No real live GPS is used in this
+        test page. The stop point (40.47369, -86.12187) is from Kyle's real test log of Dec 9, 2026.</p>
+      <div id="map" style="height:320px;border-radius:10px;border:1px solid var(--line)"></div>
+      <p class="muted" id="mapLegend">Solid line = route through known locations. Dashed line = after signal loss — no new locations. A duress check-in is <b>never</b> labelled differently on the map itself, so a watcher who sees the map learns nothing.</p>
+      <div class="row">
+        <button id="btnAddStopPin">Add this test stop to the map</button>
+        <button id="btnSimMove">Simulate: driver moves on (new known location)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 8. SIGNAL LOSS ============ -->
+  <h2>8. Signal loss</h2>
+  <div class="card">
+    <p class="muted">Pretend the phone has lost GPS / network signal at a moment of your choosing. The page
+      freezes the last known location honestly — it never pretends the location is current — and the route line
+      on the map stops at that point. The server-side deadline keeps running anyway, because in the real design
+      the server holds the deadline, not the phone.</p>
+    <div class="row">
+      <button class="danger" id="btnLoseSignal">Simulate signal loss</button>
+      <button class="primary" id="btnRestoreSignal">Restore signal</button>
+    </div>
+    <div class="status idle" id="signalStatus">Signal OK — location current (simulated).</div>
+    <p class="muted" id="signalNote">Last known location: —</p>
+    <div class="note"><b>Server timer:</b> <span id="serverTimerNote">No deadline running in this test yet.</span>
+      In the real design the server holds the check-in deadline / arrival ETA, so phone signal loss does not
+      stop the deadline — it still fires, and contacts still get the heads-up, with the location honestly
+      labelled stale.</div>
+  </div>
+
+  <!-- ============ 9. SIMULATED CONTACTS ============ -->
+  <h2>9. Simulated contacts — what they would receive</h2>
+  <div class="card">
+    <p class="muted">Nothing is really sent. These are the people who <i>would</i> be told, and the exact
+      text they <i>would</i> receive. Two contacts must each confirm by voice/video (simulated buttons)
+      before a duress alarm can be stood down.</p>
+    <label><input type="checkbox" id="ckContact2" checked style="width:auto"> Two auto-notify contacts (both must confirm to stand down a duress alarm)</label>
+    <p class="muted">If unchecked, there is one contact, and that one contact alone can stand it down.</p>
+    <div class="row">
+      <button id="btnContact1">Contact 1: confirm by voice/video (simulated)</button>
+      <button id="btnContact2">Contact 2: confirm by voice/video (simulated)</button>
+    </div>
+    <p class="muted">Confirmations so far: <b id="confirmCount">Contact 1: no · Contact 2: no</b></p>
+    <div id="simOut"></div>
+  </div>
+
+
+  <!-- ============ 10. HOLD-TO-SHOW-SAFE (TEST) ============ -->
+  <h2>10. Hold-to-show-safe (TEST)</h2>
+  <div class="card">
+    <p class="muted">A large area you keep a finger on to show you are safe — like walking-safety apps.
+      Releasing it starts a short grace (5 seconds, TEST) to re-press; if you do not re-press, the
+      not-confirmed-safe timer starts.</p>
+    <p class="note"><b>Limits, labelled honestly:</b> this only works while the app is open and the screen
+      is on. It cannot work when the screen locks or the app is backgrounded in a web app. And it must
+      never be presented as proof of safety on its own — a finger can be forced onto a screen.</p>
+    <label><input type="checkbox" id="ckHoldSafe" style="width:auto"> Hold-to-show-safe is ON for this test (opt-in, default off)</label>
+    <div id="holdArea" style="border:2px dashed var(--amber);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;margin:10px 0;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;font-size:19px">KEEP YOUR FINGER HERE<br>TO SHOW YOU ARE SAFE</div>
+    <p class="muted">Status: <b id="holdStatus">Not holding.</b> Grace left to re-press: <b id="holdGrace">—</b></p>
+    <label><input type="checkbox" id="ckHoldSend" style="width:auto"> If I release and do not re-press, prepare the simulated message to my contacts (send-status option — default off, nothing really sent)</label>
+    <div id="holdPreview"></div>
+  </div>
+
+  <!-- ============ 11. VIDEO PRESENCE CHECK (TEST) ============ -->
+  <h2>11. Video presence check — NO facial recognition (TEST)</h2>
+  <div class="card">
+    <p class="muted">Front camera, facing you in the driver&rsquo;s seat. If you go off-screen OR motion
+      stops for a period of time, it logs a trigger for &ldquo;possibly in danger&rdquo; — log-only, never a
+      confirmed-danger claim, never auto-dispatch.</p>
+    <p class="note"><b>No face ID, no face matching, no identity</b> — just presence / motion in frame
+      (frame-difference motion). Nothing is recorded, no video leaves this page, frames are compared in
+      memory and discarded.</p>
+    <p class="note"><b>Limits:</b> only while the app is open, camera on, screen on. Darkness, looking
+      away, leaning out of frame, a covered camera, or the phone being moved will all false-trigger.
+      Motion stopping could just mean you are still, asleep, or reading. A forced driver can be held in
+      frame. So this is a log entry + a prompt to check in, not proof of anything.</p>
+    <label><input type="checkbox" id="ckVideo" style="width:auto"> Video presence check is ON for this test (opt-in, default off)</label>
+    <div class="row"><button id="btnVideoStart" class="primary">Start camera check</button><button id="btnVideoStop">Stop camera</button></div>
+    <video id="videoPrev" muted playsinline autoplay style="width:100%;max-height:240px;background:#000;border-radius:10px;margin:10px 0"></video>
+    <canvas id="videoCanvas" width="160" height="120" style="display:none"></canvas>
+    <p class="muted">Motion indicator: <span id="motionBar" style="display:inline-block;height:14px;width:0%;background:var(--green);border-radius:4px;vertical-align:middle"></span> <b id="motionLevel">—</b></p>
+    <p class="muted">No-motion for: <b id="noMotionFor">—</b> &middot; Off-screen / no-motion limit: <b>10 seconds (TEST — shortened so you can see it)</b></p>
+    <div class="row"><button id="btnSimNoMotion">Simulate: 10 s of no motion</button></div>
+    <label><input type="checkbox" id="ckVideoSend" style="width:auto"> If the check fires, prepare the simulated message to my contacts (send-status option — default off, nothing really sent)</label>
+    <div id="videoPreview"></div>
+  </div>
+
+  <!-- ============ 12. AUDIO + ON-SCREEN CHECK-INS (TEST) ============ -->
+  <h2>12. Audio + on-screen check-ins (TEST)</h2>
+  <div class="card">
+    <p class="muted">The app asks &ldquo;Are you okay?&rdquo; at the interval you pick, and you answer. Quiet by
+      design: calm voice, one question, no flashing, no full-screen takeover — the on-screen prompt is a
+      small bar you can dismiss, never blocking the Live screen. Audio check-ins only at the chosen
+      interval, never constant.</p>
+    <p class="note">A spoken or tapped answer never proves safety on its own. Only while the app is open /
+      during the check-in window.</p>
+    <label><input type="checkbox" id="ckAudioCheck" style="width:auto"> Audio check-ins — the app speaks &ldquo;Are you okay?&rdquo;</label>
+    <label><input type="checkbox" id="ckScreenCheck" style="width:auto"> On-screen check-ins — a small quiet prompt</label>
+    <label>How often should the app check in?
+      <select id="selCheckFreq">
+        <option value="1">Every 1 minute</option>
+        <option value="2">Every 2 minutes</option>
+        <option value="5" selected>Every 5 minutes</option>
+        <option value="10">Every 10 minutes</option>
+        <option value="15">Every 15 minutes</option>
+        <option value="30">Every 30 minutes</option>
+      </select>
+    </label>
+    <p class="muted">Missed-answer grace before the not-confirmed-safe timer starts: <b>60 seconds (TEST — shortened)</b>.
+      In real use the grace is longer and the deadline is held by the server, not the phone.</p>
+    <div class="row">
+      <button id="btnCheckNow" class="primary">Run a check-in now (TEST)</button>
+      <button id="btnCheckStart">Start check-ins at this interval</button>
+      <button id="btnCheckStop">Stop check-ins</button>
+    </div>
+    <div id="checkPrompt" class="hidden" style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--panel2);font-size:15px;margin:10px 0">
+      <b>Are you okay?</b> <span class="muted">(small quiet prompt — dismissible, never blocks the screen)</span>
+      <div class="row" style="margin-top:8px">
+        <button id="btnCheckOk">I&rsquo;m OK</button>
+        <button id="btnCheckDismiss">Dismiss</button>
+      </div>
+    </div>
+    <p class="muted">Next check-in: <b id="checkNext">—</b> &middot; Answered: <b id="checkCount">0</b> &middot; Missed: <b id="checkMissed">0</b></p>
+    <label>Answer a check-in with your safe / duress word (from &sect;3)
+      <input id="inCheckWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></label>
+    <div class="row"><button id="btnCheckWord">Answer with this word</button></div>
+    <label><input type="checkbox" id="ckCheckSend" style="width:auto"> Send my check-in answers to my contacts (per-contact preview below — default off, nothing really sent)</label>
+    <div id="checkPreview"></div>
+  </div>
+
+  <!-- ============ 13. BLUETOOTH DISCONNECT (SIMULATED — TEST) ============ -->
+  <h2>13. Car Bluetooth disconnect (SIMULATED — TEST)</h2>
+  <div class="card">
+    <p class="muted">If the phone disconnects from car Bluetooth, log the time + last known location as a
+      note — log-only, never a danger claim on its own.</p>
+    <p class="note"><b>Honest limit:</b> a web page cannot detect car Bluetooth. Web Bluetooth is
+      BLE-only, Chromium-only, and foreground-only — it cannot see a car hands-free profile disconnect.
+      A native app can. So in this test the disconnect is <b>simulated</b>: tap the button to pretend the
+      car Bluetooth just dropped. Nothing here is a real detection.</p>
+    <label><input type="checkbox" id="ckBtLog" style="width:auto"> Bluetooth disconnect logging is ON for this test (opt-in, default off)</label>
+    <div class="row"><button id="btnBtDrop" class="primary">Simulate: car Bluetooth disconnected</button></div>
+    <p class="muted">Last simulated disconnect: <b id="btLast">—</b></p>
+    <label><input type="checkbox" id="ckBtSend" style="width:auto"> If it fires, prepare the simulated message to my contacts (send-status option — default off, nothing really sent)</label>
+    <div id="btPreview"></div>
+  </div>
+
+  <!-- ============ 14. DRIVING / MOTION SIGNALS + LINE GRAPH (TEST) ============ -->
+  <h2>14. Driving / motion signals + line graph (TEST)</h2>
+  <div class="card">
+    <p class="muted">Notice hard acceleration, heavy braking, and sudden braking — and gyroscope /
+      accelerometer spikes that could mean a physical altercation or a fall — and log them with time +
+      location. Each with its own line graph, with event markers.</p>
+    <p class="note"><b>Log the measured event, never a label:</b> &ldquo;sudden braking, speed fell 35 mph
+      in 2 seconds, 2:41 PM&rdquo; — not &ldquo;reckless&rdquo;. &ldquo;Bad driving&rdquo; is a judgement this app must
+      not make.</p>
+    <p class="note"><b>Honest limits:</b> phone sensors need permission (DeviceMotionEvent); iOS requires
+      a user gesture to grant it. Web sensors stop when backgrounded or locked. A bumpy road, a pothole,
+      or a phone sliding off a seat will false-trigger. A spike never proves an altercation or a fall.</p>
+    <label><input type="checkbox" id="ckMotion" style="width:auto"> Motion-signal logging is ON for this test (opt-in, default off)</label>
+    <div class="row">
+      <button id="btnMotionPerm" class="primary">Allow motion sensors</button>
+      <button id="btnMotionStart">Start motion watch</button>
+      <button id="btnMotionStop">Stop motion watch</button>
+    </div>
+    <p class="muted">Sensor status: <b id="motionStatus">Not started.</b></p>
+    <h3>Simulate an event (TEST — labelled simulated, so you can see the graph without driving)</h3>
+    <div class="row">
+      <button id="btnSimBrake">Simulate: sudden braking (55 &rarr; 20 mph in 2 s)</button>
+      <button id="btnSimAccel">Simulate: sudden acceleration (0 &rarr; 40 mph in 3 s)</button>
+      <button id="btnSimGyro">Simulate: gyroscope spike (phone spun / thrown)</button>
+      <button id="btnSimFall">Simulate: fall-like impact spike</button>
+    </div>
+    <h3>Speed + acceleration — events over the trip</h3>
+    <canvas id="graphSpeed" width="640" height="160" style="width:100%;height:160px;border:1px solid var(--line);border-radius:8px;background:#0b1620"></canvas>
+    <p class="muted">Blue = speed (mph, 0–70). Green = acceleration magnitude (g, 0–3). Markers: red = sudden braking, amber = sudden acceleration, purple = gyroscope spike, dark red = fall-like impact. A flat line means no events — no data is invented.</p>
+    <h3>Gyroscope magnitude — rotation over the trip</h3>
+    <canvas id="graphGyro" width="640" height="160" style="width:100%;height:160px;border:1px solid var(--line);border-radius:8px;background:#0b1620"></canvas>
+    <p class="muted">Rotation rate (degrees/second, 0–500). Markers as above. Simulated events are marked SIM in the log and on the graph.</p>
+    <p class="muted">Events logged: <b id="motionCount">0</b> &middot; Last event: <b id="motionLast">—</b> &middot; Current: <b id="motionNow">—</b></p>
+    <label><input type="checkbox" id="ckMotionSend" style="width:auto"> If an event fires, prepare the simulated message to my contacts (send-status option — default off, nothing really sent)</label>
+    <div id="motionPreview"></div>
+  </div>
+
+  <!-- ============ 15. TEST LOG ============ -->
+  <h2>15. Test log</h2>
+  <div class="card">
+    <p class="muted">Every attempt, with time, method, safe/duress, and what contacts would have received.
+      The duress alert is shown here in the test log only — on the phone itself, a duress check-in
+      looks identical to a safe one.</p>
+    <ul id="log"></ul>
+    <p class="muted" id="logEmpty">No check-in attempts yet.</p>
+  </div>
+
+  <details class="card">
+    <summary>How this test works — the rules it follows</summary>
+    <ul>
+      <li>A duress check-in looks <b>identical</b> to a real safe mark on the phone. The difference only appears in the simulated contacts’ message and in this test log.</li>
+      <li>A later safe mark <b>cannot</b> cancel a duress alarm. Only the simulated contacts, after a voice/video check, can stand it down.</li>
+      <li>A missed silent check-in leads only to a “not confirmed safe” heads-up to contacts — never a claim of danger.</li>
+      <li>Stealth mode shows nothing on the phone. The timer on this page is TEST ONLY.</li>
+      <li>Fingerprint / Face ID are <b>not</b> offered as a safe confirmation — they prove presence, not freedom, and can be forced.</li>
+      <li>Share selections are chosen <b>in advance</b> and are never forced — anything unticked is never shared. The recording file itself is never auto-sent, only whether one exists.</li>
+      <li>A trip / arrival check-in uses the same absence rule as a stop: no arrival by ETA + grace = a “not confirmed arrived” heads-up, never a danger claim. A late arrival clears it.</li>
+      <li>Signal loss freezes the last known location honestly — the heads-up says the location is stale and never claims the driver is there now. The server timer keeps running through signal loss.</li>
+      <li>Battery level is logged at stop start, stop end, and every check-in, and is shared with contacts only if the driver ticked it — so a dead phone is not read as danger. At 10% or lower the page suggests a 5-minute window and prioritises the log + last known location first. iOS Safari does not expose battery level, and the page says so honestly instead of inventing a number.</li>
+      <li>The map uses TEST simulated locations only. A duress check-in is never labelled differently on the map itself.</li>
+      <li>Hold-to-show-safe only works while the app is open and the screen is on, and a finger can be forced onto a screen — it is never proof of safety.</li>
+      <li>The video presence check uses frame-difference motion only — NO facial recognition, no face matching, no identity. Off-screen or no motion logs &ldquo;possibly in danger&rdquo; only, never confirmed danger, never auto-dispatch. Darkness, looking away, or the phone moving will false-trigger.</li>
+      <li>Audio and on-screen check-ins are quiet by design: calm voice, one question, at the interval the driver picks, with a small dismissible prompt that never blocks the screen. A missed answer gets a grace before the not-confirmed-safe timer starts. An answer never proves safety.</li>
+      <li>Bluetooth disconnects in this test are <b>simulated</b> — a web page cannot detect car Bluetooth. The log entry is a note only, never a danger claim.</li>
+      <li>Motion signals log the measured event only (speed change, g-force, rotation rate) with time and location — never a label like &ldquo;reckless&rdquo;. A pothole or a phone sliding off a seat will false-trigger. A spike never proves an altercation or a fall. Simulated events are labelled SIM.</li>
+      <li>Nothing here is a real alert. Nothing leaves this page.</li>
+    </ul>
+  </details>
+
+  <p class="muted" style="text-align:center">StopSpeak — silent check-in TEST prototype · No Firebase · No sign-in · No network · Nothing sent</p>
+</div>
+<div class="corner" id="cornerTap" aria-hidden="true"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+/* ---------- state ---------- */
+const $ = id => document.getElementById(id);
+const state = {
+  running:false, endAt:0, windowMin:15, mode:"stealth",
+  duressActive:false, safeMarked:false, missed:false,
+  promptShown:false, promptDismissed:false,
+  pattern:[], photoAttached:false, thumb:false, taps:0,
+  c1:false, c2:false, log:[],
+  share:{score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,
+    recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false},
+  battery:{real:null,simulated:null,useSim:false,charging:null,autoOptIn:false,threshold:10,autoFired:false,deadFired:false},
+  contactShare:{1:{score:true,location:true,reason:false,duration:false},
+    2:{score:false,location:false,reason:false,duration:false}},
+  trip:{active:false,etaAt:0,deadline:0,graceMin:15,home:"",dest:"",arrived:false,missed:false,duress:false,startedAt:0},
+  signal:{lost:false,lostAt:0,lastKnown:{lat:40.47369,lng:-86.12187,acc:"±62 m",at:0}},
+  map:{inited:false,map:null,route:null,dashed:null,stops:[],lastKnownMarker:null,homeMarker:null,destMarker:null,routeLine:null}
+};
+const now = () => new Date();
+const fmtTime = d => d.toLocaleTimeString("en-US",{hour12:false}) + " " +
+  d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+
+function logEvent(method, kind, detail){
+  const e = {t:now(), method, kind, detail};
+  state.log.push(e);
+  const li = document.createElement("li");
+  li.innerHTML = "<b>" + fmtTime(e.t) + "</b> — " + method + " — <b>" + kind + "</b><br>" + detail;
+  $("log").prepend(li);
+  $("logEmpty").classList.add("hidden");
+}
+function simMsg(text){
+  const d = document.createElement("div");
+  d.className = "simmsg";
+  d.textContent = "SIMULATED message to contacts (TEST — nothing sent):\n" + text;
+  $("simOut").prepend(d);
+}
+function setStatus(text, cls){
+  const b = $("statusBox");
+  b.textContent = text;
+  b.className = "status " + cls;
+}
+/* ---------- test stop / timer ---------- */
+function endTestStop(){
+  state.running = true; state.safeMarked = false; state.duressActive = false;
+  state.missed = false; state.promptShown = false; state.promptDismissed = false;
+  state.c1 = false; state.c2 = false; updateConfirms();
+  state.windowMin = parseInt($("selWindow").value,10);
+  state.mode = $("selMode").value;
+  state.endAt = Date.now() + state.windowMin*60*1000;
+  $("promptBox").classList.add("hidden");
+  setStatus("Stop ended " + fmtTime(now()) + " — check-in window open (" + state.windowMin +
+    " min). Mode: " + state.mode + ".", "wait");
+  logEvent("Test stop", "WINDOW OPEN",
+    "Stop ended. Check-in window: " + state.windowMin + " min. Mode: " + state.mode +
+    ". Battery at stop start: " + batteryText() + ". Contacts would be told only if the window passes with no check-in.");
+  if (state.mode === "prompted"){
+    setTimeout(()=>{ if(state.running && !state.safeMarked && !state.promptShown){
+      state.promptShown = true; $("promptBox").classList.remove("hidden");
+      logEvent("Prompt", "PROMPT SHOWN", "5-minute prompt shown (prompted mode only). In stealth mode this never appears.");
+    }}, 5000); // shortened to 5 s in the test so Kyle can see it; real design is 5 min
+  }
+}
+$("btnEndStop").onclick = endTestStop;
+$("btnDismissPrompt").onclick = () => {
+  state.promptDismissed = true; $("promptBox").classList.add("hidden");
+  logEvent("Prompt", "DISMISSED", "Driver dismissed the 5-minute prompt — counts as responding. Timer keeps running until a check-in or the deadline.");
+};
+setInterval(()=>{
+  if(!state.running){ $("timer").textContent = "— : —"; return; }
+  const left = state.endAt - Date.now();
+  if(left <= 0){
+    if(!state.safeMarked && !state.missed){
+      state.missed = true;
+      setStatus("Window passed — NOT confirmed safe. Simulated contacts would now get a heads-up.", "missed");
+      const stale = state.signal.lost
+        ? "Last known location: " + locText() + ". No new location since " + fmtTime(new Date(state.signal.lostAt)) +
+          " — the phone may be off, out of signal, or taken. The driver is NOT claimed to be at that location now."
+        : "Last known location: " + locText() + ".";
+      const batteryLine = "Phone battery " + batteryText() + " at last check-in — the phone may die soon; a dead phone does not mean danger.";
+      const msg = "StopSpeak: [Name]'s traffic stop ended at " + fmtTime(new Date(state.endAt - state.windowMin*60000)) +
+        ". They have not marked themselves safe, and the check-in time has passed. " + stale + " " + batteryLine +
+        " This is NOT confirmed danger — they may have forgotten, or their phone may be off or out of signal. Please try to reach them. " +
+        "If you're worried and can't reach them, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone." +
+        "\n" + shareSelectionSummary();
+      simMsg(msg);
+      logEvent("Timer", "NOT CONFIRMED SAFE",
+        "Window passed with no check-in. Simulated heads-up sent to auto-notify contacts. " +
+        (state.signal.lost ? "Location in the heads-up is STALE (signal lost) — honestly labelled, not claimed as current. " : "") +
+        "This is NOT a danger claim — most missed check-ins are forgotten ones. A late check-in still clears it. " + shareSelectionSummary());
+    }
+    $("timer").textContent = "0:00";
+    return;
+  }
+  const m = Math.floor(left/60000), s = Math.floor(left%60000/1000);
+  $("timer").textContent = m + ":" + String(s).padStart(2,"0") + " left (TEST ONLY)";
+  /* --- server timer note: the deadline lives on the server, not the phone --- */
+  $("serverTimerNote").textContent = "Check-in deadline running: " + m + ":" + String(s).padStart(2,"0") +
+    " left (TEST ONLY). Server timer still running" + (state.signal.lost ? " — phone signal is LOST, but the deadline does not stop." : " — phone signal OK.");
+  /* --- trip / arrival deadline (server-held, same rule) --- */
+  if(state.trip.active && !state.trip.arrived && !state.trip.missed){
+    const tleft = state.trip.deadline - Date.now();
+    if(tleft <= 0){
+      state.trip.missed = true;
+      setTripStatus("ETA + grace passed — NOT confirmed arrived. Simulated contacts would now get a heads-up.", "missed");
+      const stale = state.signal.lost
+        ? "Last known location: " + locText() + ". No new location since " + fmtTime(new Date(state.signal.lostAt)) +
+          " — the phone may be off, out of signal, or taken. The driver is NOT claimed to be at that location now."
+        : "Last known location: " + locText() + ".";
+      simMsg("StopSpeak: [Name] was expected at " + tripDestLabel() + " by " + fmtTime(new Date(state.trip.etaAt)) +
+        " (grace " + state.trip.graceMin + " min) and has not checked in as arrived. " + stale +
+        " This is NOT confirmed danger — they may have forgotten, or their phone may be off or out of signal. " +
+        "Please try to reach them. If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone.");
+      logEvent("Trip timer", "NOT CONFIRMED ARRIVED",
+        "ETA + grace passed with no arrival check-in. Simulated heads-up sent to auto-notify contacts. " +
+        (state.signal.lost ? "Location in the heads-up is STALE (signal lost). " : "") +
+        "This is NOT a danger claim. A late arrival check-in still clears it.");
+    } else {
+      const tm = Math.floor(tleft/60000), ts = Math.floor(tleft%60000/1000);
+      $("etaTimer").textContent = tm + ":" + String(ts).padStart(2,"0") + " to ETA + grace (TEST ONLY)";
+    }
+  } else if(state.trip.active && state.trip.arrived){
+    $("etaTimer").textContent = "Arrived";
+  }
+}, 500);
+/* Trip deadline also runs on its own tick, so a trip works even when no test stop is running.
+   (The stop timer above returns early when no stop is running.) */
+setInterval(()=>{
+  if(!state.trip.active || state.trip.arrived || state.trip.missed) return;
+  const tleft = state.trip.deadline - Date.now();
+  if(tleft <= 0){
+    state.trip.missed = true;
+    setTripStatus("ETA + grace passed — NOT confirmed arrived. Simulated contacts would now get a heads-up.", "missed");
+    const stale = state.signal.lost
+      ? "Last known location: " + locText() + ". No new location since " + fmtTime(new Date(state.signal.lostAt)) +
+        " — the phone may be off, out of signal, or taken. The driver is NOT claimed to be at that location now."
+      : "Last known location: " + locText() + ".";
+    simMsg("StopSpeak: [Name] was expected at " + tripDestLabel() + " by " + fmtTime(new Date(state.trip.etaAt)) +
+      " (grace " + state.trip.graceMin + " min) and has not checked in as arrived. " + stale +
+      " Phone battery " + batteryText() + " at last check-in — the phone may die soon; a dead phone does not mean danger." +
+      " This is NOT confirmed danger — they may have forgotten, or their phone may be off or out of signal. " +
+      "Please try to reach them. If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone.");
+    logEvent("Trip timer", "NOT CONFIRMED ARRIVED",
+      "ETA + grace passed with no arrival check-in. Simulated heads-up sent to auto-notify contacts. " +
+      (state.signal.lost ? "Location in the heads-up is STALE (signal lost). " : "") +
+      "Battery at last check-in: " + batteryText() + ". " +
+      "This is NOT a danger claim. A late arrival check-in still clears it.");
+    $("etaTimer").textContent = "0:00";
+    return;
+  }
+  const tm = Math.floor(tleft/60000), ts = Math.floor(tleft%60000/1000);
+  $("etaTimer").textContent = tm + ":" + String(ts).padStart(2,"0") + " to ETA + grace (TEST ONLY)";
+  $("serverTimerNote").textContent = "Trip ETA deadline running: " + tm + ":" + String(ts).padStart(2,"0") +
+    " left (TEST ONLY). Server timer still running" + (state.signal.lost ? " — phone signal is LOST, but the deadline does not stop." : " — phone signal OK.");
+}, 500);
+/* ---------- check-in core ---------- */
+function checkIn(method, kind, detailForLog, contactText){
+  // kind: "SAFE" | "DURESS" | "WEAK"
+  detailForLog = detailForLog + " Battery at check-in: " + batteryText() + ".";
+  if(!state.running){
+    logEvent(method, "NO STOP RUNNING", "No test stop is running — tap “End a test stop” first. Nothing was sent.");
+    setStatus("No test stop running — tap “End a test stop” first.", "idle");
+    return;
+  }
+  if(state.duressActive && kind === "SAFE"){
+    // A later safe mark cannot cancel a duress alarm.
+    logEvent(method, "SAFE — BUT DURESS ALARM STILL ACTIVE",
+      "A safe mark was entered after a duress signal. It is recorded, but it does NOT cancel the duress alarm. " +
+      "Only the simulated contacts, after a voice/video check, can stand it down.");
+    simMsg("StopSpeak: [Name] marked themselves safe at " + fmtTime(now()) +
+      ", but a duress alarm is already active. This mark does NOT cancel it. Contacts: please check by voice/video.");
+    return;
+  }
+  if(kind === "DURESS"){
+    state.duressActive = true; state.safeMarked = true;
+    // Phone screen deliberately IDENTICAL to a safe mark:
+    setStatus("Marked safe at " + fmtTime(now()) + ".", "duress");
+    logEvent(method, "DURESS — ALARM RAISED (TEST LOG ONLY)",
+      detailForLog + " On the phone this looks identical to a safe mark. In the test log only: duress alert raised. " +
+      "Tracking would continue; the timer is NOT cancelled; a later safe mark cannot cancel this alarm.");
+    simMsg(contactText);
+    return;
+  }
+  state.safeMarked = true;
+  setStatus("Marked safe at " + fmtTime(now()) + "." + (state.missed ? " (Late — after the window.)" : ""), "safe");
+  logEvent(method, kind === "WEAK" ? "SAFE (WEAK METHOD)" : "SAFE",
+    detailForLog + (state.missed ? " Late check-in — simulated contacts would get an all-clear: “Please disregard the earlier heads-up.”" :
+    " Simulated contacts get a normal all-clear. Tracking stops; the window closes."));
+  if(contactText) simMsg(contactText);
+}
+function safeAllClear(){
+  return "StopSpeak: [Name] marked themselves safe at " + fmtTime(now()) + " — not in custody. " +
+    "Last known location: [coords + map link]. Please disregard the earlier heads-up, if you received one.";
+}
+function duressAlert(){
+  return "StopSpeak: [Name] marked themselves safe at " + fmtTime(now()) +
+    ", BUT they used their duress word/code. Do NOT believe this mark — they may be under pressure and unable to say so. " +
+    "Last known location: [coords + map link] at " + fmtTime(now()) + ". Please try to reach them now. " +
+    "If you cannot reach them, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. " +
+    "Do not confront anyone, and do not tell [Name] you received this message until you have spoken to them.";
+}
+/* ---------- 1. hidden silent button ---------- */
+$("silentDot").addEventListener("click", ()=>{
+  checkIn("Hidden silent button", "SAFE",
+    "Driver pressed the hidden button (the small dot). No banner, no sound, no vibration.",
+    safeAllClear());
+});
+$("silentDot").addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); $("silentDot").click(); }});
+/* ---------- 2. safe / duress word ---------- */
+const DECOYS = ["heading home","all good here","on my way","thanks for checking","stuck in traffic","grabbing dinner","almost there","see you soon"];
+(function(){
+  const box = $("decoyList");
+  DECOYS.forEach(w=>{
+    const b = document.createElement("button");
+    b.textContent = w; b.type = "button";
+    b.onclick = ()=> wordCheckIn(w, "Decoy list");
+    box.appendChild(b);
+  });
+})();
+function wordCheckIn(word, via){
+  const safe = $("inSafeWord").value.trim().toLowerCase();
+  const dur = $("inDuressWord").value.trim().toLowerCase();
+  const w = word.trim().toLowerCase();
+  if(!w){ logEvent("Safe word", "EMPTY", "No word entered."); return; }
+  if(w === dur && dur){
+    checkIn("Safe word (" + via + ")", "DURESS",
+      "Duress word entered via " + via + ".", duressAlert());
+  } else if(w === safe && safe){
+    checkIn("Safe word (" + via + ")", "SAFE",
+      "Safe word entered via " + via + ".", safeAllClear());
+  } else {
+    logEvent("Safe word (" + via + ")", "NOT RECOGNISED",
+      "Word entered did not match the safe word or the duress word. Nothing was sent — guessing leaves no trail.");
+  }
+  $("inWord").value = "";
+}
+$("btnWord").onclick = ()=> wordCheckIn($("inWord").value, "Typed");
+/* ---------- 3. PIN ---------- */
+$("btnPin").onclick = ()=>{
+  const p = $("inPin").value.trim();
+  if(p === $("inDuressPin").value.trim() && p){
+    checkIn("Duress PIN", "DURESS", "Duress PIN entered.", duressAlert());
+  } else if(p === $("inSafePin").value.trim() && p){
+    checkIn("PIN", "SAFE", "Safe PIN entered.", safeAllClear());
+  } else {
+    logEvent("PIN", "NOT RECOGNISED", "PIN did not match. Nothing was sent.");
+  }
+  $("inPin").value = "";
+};
+/* ---------- 4. pattern ---------- */
+(function(){
+  const g = $("patternGrid");
+  for(let i=1;i<=9;i++){
+    const b = document.createElement("button");
+    b.textContent = i; b.type = "button";
+    b.onclick = ()=>{
+      if(state.pattern.includes(i)) return;
+      state.pattern.push(i); b.classList.add("on");
+      $("patternSoFar").textContent = state.pattern.join("-");
+    };
+    g.appendChild(b);
+  }
+})();
+$("btnPatternClear").onclick = ()=>{
+  state.pattern = []; $("patternSoFar").textContent = "—";
+  document.querySelectorAll("#patternGrid button").forEach(b=>b.classList.remove("on"));
+};
+$("btnPattern").onclick = ()=>{
+  const p = state.pattern.join("-");
+  if(!p){ logEvent("Pattern", "EMPTY", "No pattern drawn."); return; }
+  if(p === $("inDuressPattern").value.trim()){
+    checkIn("Pattern", "DURESS", "Duress pattern drawn (" + p + ").", duressAlert());
+  } else if(p === $("inSafePattern").value.trim()){
+    checkIn("Pattern", "SAFE", "Safe pattern drawn (" + p + ").", safeAllClear());
+  } else {
+    logEvent("Pattern", "NOT RECOGNISED", "Pattern " + p + " matched neither the safe nor the duress pattern. Nothing was sent.");
+  }
+  $("btnPatternClear").onclick();
+};
+/* ---------- 5. triple-tap gesture (stand-in for double-blink) ---------- */
+let lastTap = 0, tapRun = 0;
+$("cornerTap").addEventListener("click", ()=>{
+  const t = Date.now();
+  tapRun = (t - lastTap < 600) ? tapRun + 1 : 1;
+  lastTap = t; state.taps++;
+  $("tapCount").textContent = state.taps;
+  if(tapRun >= 3){
+    tapRun = 0;
+    checkIn("Tap gesture (triple-tap corner)", "SAFE",
+      "Triple-tap detected in the bottom-right corner. TEST STAND-IN for double-blink (native-only).",
+      safeAllClear());
+  }
+});
+/* ---------- 6. security question ---------- */
+function refreshQ(){ $("qText").textContent = $("inQuestion").value || "—"; }
+$("inQuestion").addEventListener("input", refreshQ); refreshQ();
+$("btnQuestion").onclick = ()=>{
+  const a = $("inQAnswer").value.trim().toLowerCase();
+  const want = $("inAnswer").value.trim().toLowerCase();
+  if(a && a === want){
+    checkIn("Security question", "WEAK",
+      "Security question answered correctly. WEAK method: answers can be guessed, looked up, or forced — test only.",
+      safeAllClear());
+  } else {
+    logEvent("Security question", "WRONG ANSWER", "Answer did not match. Nothing was sent.");
+  }
+  $("inQAnswer").value = "";
+};
+/* ---------- 7. photo / thumbs-up ---------- */
+$("btnThumb").onclick = ()=>{
+  state.thumb = !state.thumb;
+  $("btnThumb").classList.toggle("sel", state.thumb);
+};
+$("inPhoto").addEventListener("change", e=>{
+  state.photoAttached = e.target.files.length > 0;
+  $("photoNote").textContent = state.photoAttached
+    ? "Photo attached: " + e.target.files[0].name + " (stays on this device, test only)"
+    : "No photo attached.";
+});
+$("btnImage").onclick = ()=>{
+  if(!state.thumb && !state.photoAttached){
+    logEvent("Photo / thumbs-up", "NOTHING CHOSEN", "Tap the thumbs-up or attach a photo first.");
+    return;
+  }
+  checkIn("Photo / thumbs-up", "WEAK",
+    "Checked in with " + (state.photoAttached ? "a photo" : "") + (state.photoAttached && state.thumb ? " and " : "") + (state.thumb ? "a thumbs-up" : "") +
+    ". WEAK method: a photo proves presence, not freedom — it can be forced.",
+    safeAllClear());
+};
+/* ---------- battery ---------- */
+function batteryText(){
+  if(state.battery.useSim && state.battery.simulated !== null) return state.battery.simulated + "% (simulated, TEST)";
+  if(state.battery.real !== null) return state.battery.real + "%" + (state.battery.charging ? " (charging)" : "");
+  return "not available on this device";
+}
+function batteryLevelNum(){
+  if(state.battery.useSim && state.battery.simulated !== null) return state.battery.simulated;
+  return state.battery.real;
+}
+function refreshBatteryDisplay(){
+  $("batteryLevel").textContent = batteryText();
+  $("batterySource").textContent = state.battery.useSim ? "(simulated — TEST)" :
+    (state.battery.real !== null ? "(real, from this device)" : "(this browser does not expose battery level)");
+  const lvl = batteryLevelNum();
+  const low = lvl !== null && lvl <= 10;
+  $("batteryWarn").classList.toggle("hidden", !low);
+  if(low){
+    logEvent("Battery", "LOW BATTERY — URGENCY PLAN",
+      "Battery at " + lvl + "%. Urgency plan: check-in window suggested at 5 min instead of 15 (driver-chosen — tap the button to switch). " +
+      "Priority: stop log + last known location are sent/uploaded first, before anything else. Contacts are told the battery level, " +
+      "so a dead phone is not read as danger.");
+  }
+  /* Automatic trigger (opt-in only): fire once when the battery crosses the threshold. */
+  const th = state.battery.threshold;
+  if(state.battery.autoOptIn && lvl !== null && lvl <= th && !state.battery.autoFired){
+    state.battery.autoFired = true;
+    fireBatteryAlert("AUTOMATIC — battery hit " + lvl + "% (threshold " + th + "%, opt-in on)");
+  } else if(lvl !== null && lvl > th){
+    state.battery.autoFired = false; // battery recovered (e.g. plugged in) — re-arm for the next drop
+  }
+  renderSharePreview();
+}
+function fireBatteryAlert(trigger){
+  const msg = "StopSpeak: [Name]'s phone battery is at " + batteryText() + ". Last known location: " + locText() +
+    ". This message was prepared because " + trigger + ". This is NOT danger — the phone may simply die soon. " +
+    "If you cannot reach them, try again in a few minutes; if worried and still unreachable, call 911, or 1-888-373-7888. Do not confront anyone.";
+  simMsg(msg);
+  logEvent("Battery alert", trigger,
+    "Last known location + battery level logged and simulated contacts message shown. Location: " + locText() +
+    ". Battery: " + batteryText() + ". Priority in the real design: stop log + last known location go first, before anything else.");
+}
+$("btnSendLowBattery").onclick = ()=>{
+  fireBatteryAlert("MANUAL — driver tapped “Low battery — send my last location”");
+};
+$("ckAutoBattery").addEventListener("change", e=>{
+  state.battery.autoOptIn = e.target.checked;
+  if(!state.battery.autoOptIn) state.battery.autoFired = false;
+  logEvent("Battery", "AUTOMATIC LOW-BATTERY ALERT " + (state.battery.autoOptIn ? "OPTED IN" : "OPTED OUT"),
+    state.battery.autoOptIn
+      ? "Automatic trigger ON (opt-in). It will fire once when the battery hits " + state.battery.threshold + "%, or when the dead-zone toggle is turned on. " +
+        "Note: on a real iPhone the web page cannot read battery at all, so the automatic trigger cannot fire from a real reading there — use the simulated slider in this test."
+      : "Automatic trigger OFF. The manual “Low battery — send my last location” button still works any time.");
+  refreshBatteryDisplay();
+});
+$("selBatteryThreshold").addEventListener("change", e=>{
+  state.battery.threshold = parseInt(e.target.value,10);
+  state.battery.autoFired = false; // re-arm so a new threshold can fire
+  logEvent("Battery", "THRESHOLD CHANGED", "Low-battery threshold set to " + state.battery.threshold + "%. Automatic trigger re-armed.");
+  refreshBatteryDisplay();
+});
+if(navigator.getBattery){
+  navigator.getBattery().then(b=>{
+    const upd = ()=>{ state.battery.real = Math.round(b.level*100); state.battery.charging = b.charging; refreshBatteryDisplay(); };
+    b.addEventListener("levelchange", upd); b.addEventListener("chargingchange", upd); upd();
+  }).catch(()=>{ state.battery.real = null; refreshBatteryDisplay(); });
+} else {
+  state.battery.real = null; refreshBatteryDisplay();
+}
+$("ckSimBattery").addEventListener("change", e=>{
+  state.battery.useSim = e.target.checked;
+  if(state.battery.useSim) state.battery.simulated = parseInt($("rngBattery").value,10);
+  refreshBatteryDisplay();
+  logEvent("Battery", "SIMULATED BATTERY " + (state.battery.useSim ? "ON" : "OFF"),
+    state.battery.useSim ? "Simulated battery level " + state.battery.simulated + "% (TEST slider). Real battery is ignored while simulation is on."
+      : "Back to the real battery level from this device (or 'not available' if the browser does not expose it).");
+});
+$("rngBattery").addEventListener("input", e=>{
+  $("simBatteryVal").textContent = e.target.value + "%";
+  state.battery.simulated = parseInt(e.target.value,10);
+  if(state.battery.useSim) refreshBatteryDisplay();
+});
+$("btnShortWindow").onclick = ()=>{
+  $("selWindow").value = "5";
+  logEvent("Battery", "WINDOW SHORTENED", "Check-in window switched to 5 minutes because the battery is low (driver's choice). Next test stop will use 5 min.");
+};
+$("ckDeadZone").addEventListener("change", e=>{
+  $("deadZoneWarn").classList.toggle("hidden", !e.target.checked);
+  if(e.target.checked){
+    logEvent("Dead zone", "DEAD ZONE AHEAD",
+      "Driver is about to enter a known dead zone (TEST toggle). Warning shown: check in now and share location before signal is lost. " +
+      "After entry, only the last known location is available, honestly labelled stale, and the server timer keeps the deadline.");
+    if(state.battery.autoOptIn && !state.battery.deadFired){
+      state.battery.deadFired = true;
+      fireBatteryAlert("AUTOMATIC — dead-zone toggle turned on (opt-in on)");
+    }
+  } else {
+    state.battery.deadFired = false;
+    logEvent("Dead zone", "DEAD ZONE CLEARED", "Dead-zone warning dismissed (TEST toggle off).");
+  }
+});
+
+/* ---------- 5. shareable stop information ---------- */
+const SAMPLE = {
+  score:"Stop Score: 67/100 (reason stated late 12/20, early minutes calm 20/20, orders — app spoke the comply line 20/20, search/tests — app spoke a clear decline — see log, ended normally 20/20)",
+  reason:'Reason for stop (officer\'s words as heard): "you were going 66 in a 50"',
+  duration:"Stop duration (Stopwatch): 00:07",
+  datetime:"Date / time: Dec 10, 2:31:04 PM EST",
+  location:"Last known location: 40.47369, -86.12187 — https://maps.google.com/?q=40.47369,-86.12187",
+  route:"Route driven: 0.04 mi, Kokomo, IN",
+  speed:"Top speed (Stop Clock): 52 mph",
+  recording:"Recording: a recording exists (MP4, ~31 MB) — the file itself is NOT sent, only that it exists",
+  silence:"Silences: 3 silences, 19 s total",
+  watch:"Early-stop watch: fired at 00:24 (2 orders given, reason not stated yet)",
+  officer:"Officer: Johnson, badge 640 (as given by the officer)",
+  outcome:"Stop outcome: Warning — no citation (as recorded)",
+  battery:"Phone battery: [battery at last check-in — fills in from the real / simulated level]"
+};
+const SHARE_LABELS = {score:"Stop Score",reason:"Reason for stop",duration:"Stop duration",
+  datetime:"Date / time",location:"Location + coordinates",route:"Route",speed:"Top speed",
+  recording:"Recording exists",silence:"Silence count",watch:"Early-stop watch",
+  officer:"Officer name / badge",outcome:"Stop outcome",battery:"Phone battery level"};
+const PER_CONTACT = ["score","location","reason","duration"];
+function shareLinesFor(contactNum){
+  const lines = [];
+  Object.keys(SAMPLE).forEach(k=>{
+    if(!state.share[k]) return;
+    if(PER_CONTACT.includes(k) && !state.contactShare[contactNum][k]) return;
+    if(k === "battery") lines.push("Phone battery: " + batteryText() + " at last check-in");
+    else lines.push(SAMPLE[k]);
+  });
+  return lines;
+}
+function renderSharePreview(){
+  const box = $("sharePreview");
+  box.innerHTML = "";
+  [1,2].forEach(n=>{
+    const d = document.createElement("div");
+    d.className = "simmsg";
+    const lines = shareLinesFor(n);
+    d.textContent = "SIMULATED preview for Contact " + n + " (TEST — sample data, nothing sent):\n" +
+      "StopSpeak: [Name]'s traffic stop ended at [time]. They have not marked themselves safe.\n" +
+      "Last known location: [coords + map link] at [time].\n" +
+      (lines.length ? lines.join("\n") : "(No extra items selected for this contact — basic heads-up only.)") +
+      "\nThis is NOT confirmed danger. Please try to reach them. If worried and you cannot reach them, call 911 or 1-888-373-7888. Do not confront anyone.";
+    box.appendChild(d);
+  });
+}
+function shareSelectionSummary(){
+  const on = Object.keys(state.share).filter(k=>state.share[k]).map(k=>SHARE_LABELS[k]);
+  return "Share selections (chosen in advance): " + (on.length ? on.join(", ") : "none — basic heads-up only") +
+    ". Contact 1 gets: " + (PER_CONTACT.filter(k=>state.contactShare[1][k]).map(k=>SHARE_LABELS[k]).join(", ") || "basic only") +
+    ". Contact 2 gets: " + (PER_CONTACT.filter(k=>state.contactShare[2][k]).map(k=>SHARE_LABELS[k]).join(", ") || "basic only") + ".";
+}
+document.querySelectorAll("#sharePicker input[type=checkbox]").forEach(cb=>{
+  cb.addEventListener("change", ()=>{ state.share[cb.dataset.share] = cb.checked; renderSharePreview(); });
+});
+document.querySelectorAll("input[data-contact]").forEach(cb=>{
+  cb.addEventListener("change", ()=>{ state.contactShare[cb.dataset.contact][cb.dataset.share] = cb.checked; renderSharePreview(); });
+});
+$("btnSaveShare").onclick = ()=>{
+  logEvent("Share selections", "SAVED", shareSelectionSummary() + " Nothing is sent unless the driver chooses it — these selections only say what MAY be shared.");
+};
+renderSharePreview();
+
+/* ---------- 6. trip / arrival check-in ---------- */
+function setTripStatus(text, cls){ const b=$("tripStatus"); b.textContent=text; b.className="status "+cls; }
+function tripDestLabel(){ return state.trip.dest || state.trip.home || "(no destination set)"; }
+$("btnStartTrip").onclick = ()=>{
+  const home = $("inHome").value.trim(), dest = $("inDest").value.trim();
+  const eta = $("inEta").value;
+  if(!eta){ logEvent("Trip", "NO ETA", "Pick an estimated time of arrival first."); return; }
+  const parts = eta.split(":"); const d = new Date();
+  d.setHours(parseInt(parts[0],10), parseInt(parts[1],10), 0, 0);
+  if(d.getTime() <= Date.now()) d.setDate(d.getDate()+1); // ETA is later than now; if the time has passed today, it means tomorrow
+  state.trip.active = true; state.trip.arrived = false; state.trip.missed = false; state.trip.duress = false;
+  state.trip.home = home; state.trip.dest = dest;
+  state.trip.etaAt = d.getTime();
+  state.trip.graceMin = parseInt($("selGrace").value,10);
+  state.trip.deadline = state.trip.etaAt + state.trip.graceMin*60*1000;
+  state.trip.startedAt = Date.now();
+  setTripStatus("Trip started — heading to " + tripDestLabel() + ". ETA " + fmtTime(d) +
+    ", grace " + state.trip.graceMin + " min. (TEST ONLY)", "wait");
+  logEvent("Trip", "TRIP STARTED", "Home: " + (home || "—") + ". Destination: " + (dest || "home") +
+    ". ETA " + fmtTime(d) + ", grace " + state.trip.graceMin + " min. If no arrival check-in by ETA + grace, " +
+    "auto-notify contacts get a simulated “not confirmed arrived” heads-up. " + shareSelectionSummary());
+  drawTripOnMap();
+};
+function arrivalCheckIn(kind, via){
+  if(!state.trip.active){
+    logEvent("Arrival", "NO TRIP RUNNING", "No trip is running — tap “Start trip” first. Nothing was sent.");
+    return;
+  }
+  if(state.trip.duress && kind === "SAFE"){
+    logEvent("Arrival", "SAFE — BUT TRIP DURESS ALARM STILL ACTIVE",
+      "An arrival was marked safe after a duress arrival. Recorded, but it does NOT cancel the duress alarm. Only contacts can stand it down.");
+    return;
+  }
+  if(kind === "DURESS"){
+    state.trip.duress = true; state.trip.arrived = true;
+    setTripStatus("Arrived at " + tripDestLabel() + " at " + fmtTime(now()) + ".", "safe");
+    logEvent("Arrival (" + via + ")", "DURESS — ALARM RAISED (TEST LOG ONLY)",
+      "Duress word used for arrival. On the phone this looks identical to a normal arrival. In the test log only: duress alert raised. " +
+      "A later safe arrival cannot cancel it; only contacts, after a voice/video check, can stand it down.");
+    simMsg("StopSpeak: [Name] marked themselves arrived at " + tripDestLabel() + " at " + fmtTime(now()) +
+      ", BUT they used their duress word. Do NOT believe this arrival — they may be under pressure. Last known location: " +
+      locText() + ". Please try to reach them now. If you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone, and do not tell [Name] you received this message until you have spoken to them.");
+    return;
+  }
+  state.trip.arrived = true;
+  setTripStatus("Arrived at " + tripDestLabel() + " at " + fmtTime(now()) +
+    (state.trip.missed ? " (Late — after ETA + grace.)" : "."), "safe");
+  logEvent("Arrival (" + via + ")", "ARRIVED SAFE",
+    "Arrived at " + tripDestLabel() + " at " + fmtTime(now()) + "." +
+    (state.trip.missed ? " Late arrival — simulated contacts get an all-clear: “Please disregard the earlier heads-up.”" :
+    " Simulated contacts get a normal arrival note.") + " " + shareSelectionSummary());
+  simMsg("StopSpeak: [Name] arrived at " + tripDestLabel() + " at " + fmtTime(now()) +
+    (state.trip.missed ? " (late — please disregard the earlier heads-up)." : ".") +
+    " Last known location: " + locText() + ".");
+}
+$("btnArrived").onclick = ()=> arrivalCheckIn("SAFE", "Mark arrived button");
+$("btnArrivalWord").onclick = ()=>{
+  const w = $("inArrivalWord").value.trim().toLowerCase();
+  const safe = $("inSafeWord").value.trim().toLowerCase();
+  const dur = $("inDuressWord").value.trim().toLowerCase();
+  if(!w){ logEvent("Arrival", "EMPTY", "No arrival word entered."); return; }
+  if(w === dur && dur) arrivalCheckIn("DURESS", "Arrival word");
+  else if(w === safe && safe) arrivalCheckIn("SAFE", "Arrival word");
+  else logEvent("Arrival word", "NOT RECOGNISED", "Word did not match the safe word or the duress word. Nothing was sent.");
+  $("inArrivalWord").value = "";
+};
+
+/* ---------- 8. signal loss ---------- */
+function locText(){
+  const lk = state.signal.lastKnown;
+  const at = lk.at ? fmtTime(new Date(lk.at)) : "start of test";
+  if(state.signal.lost){
+    return lk.lat + ", " + lk.lng + " (" + lk.acc + ") — last known at " + at + ", no new location since";
+  }
+  return lk.lat + ", " + lk.lng + " (" + lk.acc + ") at " + at;
+}
+function setSignalStatus(){
+  const b = $("signalStatus");
+  if(state.signal.lost){
+    b.textContent = "SIGNAL LOST since " + fmtTime(new Date(state.signal.lostAt)) +
+      " — last known location frozen, honestly labelled. The server timer is still running.";
+    b.className = "status missed";
+    $("signalNote").textContent = "Last known location: " + locText() + ". No new locations are being recorded.";
+  } else {
+    b.textContent = "Signal OK — location current (simulated).";
+    b.className = "status idle";
+    $("signalNote").textContent = "Last known location: " + locText() + ".";
+  }
+}
+$("btnLoseSignal").onclick = ()=>{
+  if(state.signal.lost){ logEvent("Signal", "ALREADY LOST", "Signal is already lost in this test."); return; }
+  state.signal.lost = true; state.signal.lostAt = Date.now();
+  state.signal.lastKnown.at = Date.now();
+  setSignalStatus();
+  logEvent("Signal", "SIGNAL LOST",
+    "GPS / network signal lost at " + fmtTime(now()) + ". Last known location frozen: " + locText() +
+    ". The map route line now stops at that point (dashed after it). The server-side deadline keeps running — " +
+    "phone signal loss does not stop it.");
+  drawMapRoute();
+};
+$("btnRestoreSignal").onclick = ()=>{
+  if(!state.signal.lost){ logEvent("Signal", "ALREADY OK", "Signal was not lost."); return; }
+  const gapMin = Math.max(0, Math.round((Date.now() - state.signal.lostAt)/60000));
+  const gapSec = Math.max(0, Math.round((Date.now() - state.signal.lostAt)/1000));
+  state.signal.lost = false;
+  // New location on restore (simulated — a little further along the route):
+  state.signal.lastKnown = {lat:40.47520, lng:-86.11890, acc:"±48 m", at:Date.now()};
+  setSignalStatus();
+  logEvent("Signal", "SIGNAL RESTORED",
+    "Signal restored at " + fmtTime(now()) + ". No location for " +
+    (gapMin >= 1 ? gapMin + " min" : gapSec + " s") + " (gap logged honestly). New location: " + locText() +
+    ". A late check-in still clears any heads-up that went out during the gap.");
+  drawMapRoute();
+};
+setSignalStatus();
+
+/* ---------- 7. map (Leaflet + OpenStreetMap, TEST locations only) ---------- */
+const SIM_POINTS = {
+  stop:{lat:40.47369,lng:-86.12187,label:"Stop — 40.47369, -86.12187 (from Kyle's Dec 9 test log)"},
+  moved1:{lat:40.47480,lng:-86.12010,label:"Later known location"},
+  moved2:{lat:40.47520,lng:-86.11890,label:"Last known location"},
+  home:{lat:40.47010,lng:-86.12450,label:"Home (test)"},
+  dest:{lat:40.47890,lng:-86.11520,label:"Destination (test)"}
+};
+let simMoveStep = 0;
+function initMap(){
+  if(state.map.inited) return;
+  if(typeof L === "undefined"){
+    logEvent("Map", "LEAFLET NOT LOADED", "Leaflet CDN did not load (no network in this test run?). The map needs the Leaflet library from unpkg.");
+    return;
+  }
+  const m = L.map("map").setView([SIM_POINTS.stop.lat, SIM_POINTS.stop.lng], 14);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(m);
+  state.map.map = m; state.map.inited = true;
+  // Stop pin (from the current test stop, or the preset if none yet)
+  const stop = L.marker([SIM_POINTS.stop.lat, SIM_POINTS.stop.lng]).addTo(m)
+    .bindPopup("<b>Stop</b><br>Ended: " + (state.running ? fmtTime(new Date(state.endAt - state.windowMin*60000)) : "test stop not started yet") +
+      "<br>Duration (Stopwatch): " + (state.running ? "running" : "—") +
+      "<br>Status: " + (state.duressActive ? "marked safe (test log holds the duress detail — never labelled on the map)" :
+        state.safeMarked ? "marked safe" : state.missed ? "not confirmed safe" : "check-in window open"));
+  state.map.stops.push(stop);
+  state.map.lastKnownMarker = L.marker([SIM_POINTS.moved2.lat, SIM_POINTS.moved2.lng], {title:"Last known location"})
+    .addTo(m).bindPopup("<b>Last known location</b><br>" + SIM_POINTS.moved2.lat + ", " + SIM_POINTS.moved2.lng +
+      "<br>Time: " + fmtTime(now()) + "<br>Accuracy ±48 m (simulated)");
+  drawMapRoute();
+  drawTripOnMap();
+  logEvent("Map", "MAP OPENED", "Map shown with TEST simulated locations around Kokomo, IN. Stop pin, last known location, home and destination pins, route line drawn.");
+}
+function drawMapRoute(){
+  const m = state.map.map; if(!m) return;
+  if(state.map.route) m.removeLayer(state.map.route);
+  if(state.map.dashed) m.removeLayer(state.map.dashed);
+  const pts = [[SIM_POINTS.stop.lat, SIM_POINTS.stop.lng]];
+  if(simMoveStep >= 1) pts.push([SIM_POINTS.moved1.lat, SIM_POINTS.moved1.lng]);
+  if(simMoveStep >= 2) pts.push([SIM_POINTS.moved2.lat, SIM_POINTS.moved2.lng]);
+  state.map.route = L.polyline(pts, {color:"#1b4766", weight:4}).addTo(m);
+  if(state.signal.lost){
+    // Dashed line after the last known point — "no signal, no new locations"
+    const last = pts[pts.length-1];
+    state.map.dashed = L.polyline([last, [last[0]+0.002, last[1]+0.002]], {color:"#e8a90c", weight:3, dashArray:"6 8"})
+      .addTo(m).bindPopup("No signal — no new locations after this point.");
+  }
+  m.fitBounds(state.map.route.getBounds().pad(0.25));
+}
+function drawTripOnMap(){
+  const m = state.map.map; if(!m) return;
+  if(state.map.homeMarker) m.removeLayer(state.map.homeMarker);
+  if(state.map.destMarker) m.removeLayer(state.map.destMarker);
+  if(state.map.routeLine) m.removeLayer(state.map.routeLine);
+  state.map.homeMarker = L.marker([SIM_POINTS.home.lat, SIM_POINTS.home.lng], {title:"Home"})
+    .addTo(m).bindPopup("<b>Home</b><br>" + ($("inHome").value.trim() || SIM_POINTS.home.label) +
+      "<br>" + SIM_POINTS.home.lat + ", " + SIM_POINTS.home.lng + " (test)");
+  const destName = state.trip.dest || state.trip.home || SIM_POINTS.dest.label;
+  state.map.destMarker = L.marker([SIM_POINTS.dest.lat, SIM_POINTS.dest.lng], {title:"Destination"})
+    .addTo(m).bindPopup("<b>Destination</b><br>" + destName + "<br>" + SIM_POINTS.dest.lat + ", " + SIM_POINTS.dest.lng +
+      "<br>ETA: " + (state.trip.active ? fmtTime(new Date(state.trip.etaAt)) + " (grace " + state.trip.graceMin + " min)" : "no trip running") + " (test)");
+  state.map.routeLine = L.polyline(
+    [[SIM_POINTS.home.lat, SIM_POINTS.home.lng],[SIM_POINTS.stop.lat, SIM_POINTS.stop.lng],[SIM_POINTS.dest.lat, SIM_POINTS.dest.lng]],
+    {color:"#3fae6a", weight:3, dashArray:"2 6"}).addTo(m)
+    .bindPopup("Planned route: home → stop → destination (test).");
+}
+$("btnShowMap").onclick = ()=>{
+  const box = $("mapBox");
+  const showing = box.classList.toggle("hidden");
+  $("btnShowMap").textContent = showing ? "Show map" : "Hide map";
+  if(!showing){ initMap(); setTimeout(()=>{ if(state.map.map) state.map.map.invalidateSize(); }, 100); }
+};
+$("btnAddStopPin").onclick = ()=>{
+  if(!state.map.map){ logEvent("Map", "MAP CLOSED", "Open the map first (Show map)."); return; }
+  const status = state.duressActive ? "marked safe" : state.safeMarked ? "marked safe" :
+    state.missed ? "not confirmed safe" : "check-in window open";
+  const mk = L.marker([SIM_POINTS.stop.lat, SIM_POINTS.stop.lng]).addTo(state.map.map)
+    .bindPopup("<b>Stop</b><br>Ended: " + fmtTime(now()) + "<br>Duration (Stopwatch): " +
+      (state.running ? "running" : "—") + "<br>Status: " + status +
+      "<br>(Duress is never labelled differently on the map itself.)");
+  state.map.stops.push(mk);
+  logEvent("Map", "STOP PIN ADDED", "Stop pin added: ended " + fmtTime(now()) + ", status on map: “" + status +
+    "”. Duress detail stays in the test log / contacts panel only, never on the map.");
+};
+$("btnSimMove").onclick = ()=>{
+  if(!state.map.map){ logEvent("Map", "MAP CLOSED", "Open the map first (Show map)."); return; }
+  if(state.signal.lost){
+    logEvent("Map", "MOVE BLOCKED — NO SIGNAL", "Signal is lost, so no new location is recorded. The route line stays frozen at the last known point. Restore signal first.");
+    return;
+  }
+  simMoveStep = Math.min(2, simMoveStep + 1);
+  const pt = simMoveStep === 1 ? SIM_POINTS.moved1 : SIM_POINTS.moved2;
+  state.signal.lastKnown = {lat:pt.lat, lng:pt.lng, acc:"±48 m", at:Date.now()};
+  setSignalStatus();
+  drawMapRoute();
+  logEvent("Map", "MOVED ON", "Driver moved on — new known location " + pt.lat + ", " + pt.lng + " at " + fmtTime(now()) + ". Route line extended.");
+};
+
+/* ---------- 9. simulated contacts stand-down ---------- */
+function updateConfirms(){
+  const needTwo = $("ckContact2").checked;
+  $("btnContact2").disabled = !needTwo;
+  $("confirmCount").textContent = "Contact 1: " + (state.c1 ? "yes" : "no") +
+    " · Contact 2: " + (needTwo ? (state.c2 ? "yes" : "no") : "n/a (one contact)");
+}
+$("ckContact2").addEventListener("change", ()=>{ state.c2 = false; updateConfirms(); });
+$("btnContact1").onclick = ()=>{
+  state.c1 = true; updateConfirms();
+  logEvent("Simulated contact", "CONTACT 1 CONFIRMED", "Contact 1 confirmed by voice/video (simulated) that the driver is free.");
+  tryStandDown();
+};
+$("btnContact2").onclick = ()=>{
+  state.c2 = true; updateConfirms();
+  logEvent("Simulated contact", "CONTACT 2 CONFIRMED", "Contact 2 confirmed by voice/video (simulated) that the driver is free.");
+  tryStandDown();
+};
+function tryStandDown(){
+  if(!state.duressActive && !state.trip.duress) return;
+  const needTwo = $("ckContact2").checked;
+  if(state.c1 && (!needTwo || state.c2)){
+    const wasStop = state.duressActive, wasTrip = state.trip.duress;
+    state.duressActive = false; state.trip.duress = false;
+    setStatus("Duress alarm stood down by contacts at " + fmtTime(now()) + " (simulated).", "safe");
+    if(wasTrip) setTripStatus("Trip duress alarm stood down by contacts at " + fmtTime(now()) + " (simulated).", "safe");
+    logEvent("Simulated contacts", "DURESS ALARM STOOD DOWN",
+      "Required contacts confirmed by voice/video (simulated)" + (wasTrip ? " — this also stood down the trip/arrival duress alarm." : "") +
+      " Only contacts can do this — a later safe mark on the phone could not.");
+    simMsg("StopSpeak: the duress alarm for [Name] has been stood down by their contacts after a voice/video check at " + fmtTime(now()) + ".");
+  } else {
+    logEvent("Simulated contact", "STAND-DOWN NOT YET COMPLETE",
+      "One confirmation received. The duress alarm stays active until the required contacts have all confirmed.");
+  }
+}
+updateConfirms();
+/* ---------- 9. method toggles ---------- */
+document.querySelectorAll("#toggles input[type=checkbox]").forEach(cb=>{
+  cb.addEventListener("change", ()=>{
+    document.querySelectorAll(".method[data-method='" + cb.dataset.method + "']").forEach(el=>{
+      el.classList.toggle("off", !cb.checked);
+    });
+  });
+});
+
+/* ================================================================
+   BUILD 2 (v12l) TEST OPTIONS — sections 10-14.
+   All opt-in, default off. Nothing here is really sent: every
+   "send" is a simulated message shown on this page only.
+   ================================================================ */
+var b2 = {
+  hold:{holding:false, graceTimer:null, graceLeft:0, graceTick:null},
+  video:{stream:null, timer:null, prev:null, lastMotionAt:0, fired:false, dark:false},
+  check:{timer:null, nextAt:0, graceTimer:null, awaiting:false, answered:0, missed:0, askedAt:0},
+  motion:{perm:false, running:false, startAt:0, speed:[], accel:[], gyro:[],
+    events:[], lastEventAt:{}, lastSpeed:null, lastSpeedAt:0, geoWatch:null,
+    drawTimer:null, motionHandler:null}
+};
+function b2SimMsg(text){
+  simMsg(text);
+}
+function b2Preview(boxId, text){
+  var box = $(boxId); if(!box) return;
+  box.innerHTML = "";
+  [1,2].forEach(function(n){
+    var d = document.createElement("div");
+    d.className = "simmsg";
+    d.textContent = "SIMULATED preview for Contact " + n + " (TEST — nothing sent):\n" + text;
+    box.appendChild(d);
+  });
+}
+/* ---------- 10. hold-to-show-safe ---------- */
+function holdSetStatus(t){ $("holdStatus").textContent = t; }
+function holdClearGrace(){
+  if(b2.hold.graceTimer){ clearTimeout(b2.hold.graceTimer); b2.hold.graceTimer = null; }
+  if(b2.hold.graceTick){ clearInterval(b2.hold.graceTick); b2.hold.graceTick = null; }
+  $("holdGrace").textContent = "—";
+}
+function holdStart(){
+  b2.hold.holding = true; holdClearGrace();
+  holdSetStatus("Holding — you are showing safe.");
+  $("holdArea").style.background = "#0f3d22";
+}
+function holdRelease(){
+  if(!b2.hold.holding) return;
+  b2.hold.holding = false;
+  $("holdArea").style.background = "";
+  holdSetStatus("Released — grace to re-press running.");
+  logEvent("Hold-to-show-safe", "RELEASED",
+    "Finger released. 5-second grace to re-press (TEST). If not re-pressed, the not-confirmed-safe timer starts.");
+  b2.hold.graceLeft = 5;
+  $("holdGrace").textContent = "5 s";
+  b2.hold.graceTick = setInterval(function(){
+    b2.hold.graceLeft--;
+    if(b2.hold.graceLeft <= 0){ $("holdGrace").textContent = "0 s"; return; }
+    $("holdGrace").textContent = b2.hold.graceLeft + " s";
+  }, 1000);
+  b2.hold.graceTimer = setTimeout(function(){
+    holdClearGrace();
+    holdSetStatus("Not confirmed safe — hold released, not re-pressed.");
+    logEvent("Hold-to-show-safe", "NOT CONFIRMED SAFE",
+      "Finger released and not re-pressed within the 5-second grace (TEST). " +
+      "Status is now “not confirmed safe”. This is NOT a danger claim — the driver may have put the phone down, or the screen may have gone to sleep. " +
+      "Last known location: " + locText() + ".");
+    if($("ckHoldSend").checked){
+      b2SimMsg("StopSpeak: [Name] released the hold-to-show-safe button at " + fmtTime(now()) +
+        " and did not re-press it. Last known location: " + locText() +
+        ". This is NOT confirmed danger. Please try to reach them. If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone.");
+    }
+    setStatus("Not confirmed safe — hold-to-show-safe released.", "missed");
+  }, 5000);
+}
+(function(){
+  var area = $("holdArea");
+  function needOn(){
+    if(!$("ckHoldSafe").checked){
+      logEvent("Hold-to-show-safe", "OFF", "Hold-to-show-safe is off — turn it on first (opt-in).");
+      return false;
+    }
+    if(!state.running){
+      logEvent("Hold-to-show-safe", "NO STOP RUNNING", "No test stop is running — tap “End a test stop” first. Nothing was sent.");
+      return false;
+    }
+    return true;
+  }
+  area.addEventListener("pointerdown", function(e){ e.preventDefault(); if(needOn()) holdStart(); });
+  ["pointerup","pointercancel","pointerleave"].forEach(function(ev){
+    area.addEventListener(ev, function(){ if(b2.hold.holding) holdRelease(); });
+  });
+  area.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  $("ckHoldSend").addEventListener("change", function(){
+    if(this.checked) b2Preview("holdPreview", "StopSpeak: [Name] released the hold-to-show-safe button at [time] and did not re-press it. Last known location: [coords + map link]. This is NOT confirmed danger. Please try to reach them.");
+    else $("holdPreview").innerHTML = "";
+  });
+})();
+/* ---------- 11. video presence check ---------- */
+function videoMotionLevel(){
+  var v = $("videoPrev"), c = $("videoCanvas");
+  if(!v.videoWidth) return null;
+  var ctx = c.getContext("2d");
+  ctx.drawImage(v, 0, 0, 160, 120);
+  var data;
+  try{ data = ctx.getImageData(0, 0, 160, 120).data; }catch(e){ return null; }
+  var lum = 0, diff = 0, n = 0;
+  for(var i=0;i<data.length;i+=16){
+    var l = (data[i] + data[i+1] + data[i+2]) / 3;
+    lum += l;
+    if(b2.video.prev){
+      var p = b2.video.prev[n];
+      diff += Math.abs(l - p);
+    }
+    if(!b2.video.prev) b2.video.prev = [];
+    b2.video.prev[n] = l;
+    n++;
+  }
+  return {lum: lum / n, diff: diff / n};
+}
+function videoTick(){
+  var m = videoMotionLevel();
+  if(m === null) return;
+  var pct = Math.min(100, Math.round(m.diff * 8));
+  $("motionBar").style.width = pct + "%";
+  $("motionBar").style.background = pct > 30 ? "var(--green)" : (pct > 8 ? "var(--amber)" : "var(--blue)");
+  $("motionLevel").textContent = m.diff.toFixed(1) + " (motion units — movement above ~2 counts as motion)";
+  var dark = m.lum < 8;
+  if(dark !== b2.video.dark){
+    b2.video.dark = dark;
+    if(dark) logEvent("Video presence", "DARK / COVERED FRAME", "Frame went dark (mean brightness " + m.lum.toFixed(1) + ") — camera covered, phone face-down, or a dark car. Counts as no motion; this is a common false trigger, not danger.");
+  }
+  if(m.diff > 2 && !dark){
+    b2.video.lastMotionAt = Date.now();
+    b2.video.fired = false;
+    $("noMotionFor").textContent = "0 s — motion seen";
+  } else {
+    var idle = Math.floor((Date.now() - b2.video.lastMotionAt) / 1000);
+    $("noMotionFor").textContent = idle + " s" + (dark ? " (frame dark)" : "");
+    if(idle >= 10 && !b2.video.fired){
+      b2.video.fired = true;
+      logEvent("Video presence", "POSSIBLY IN DANGER (LOG ONLY)",
+        "Off-screen OR no motion for 10 seconds (TEST limit). Front camera saw no motion" +
+        (dark ? " and the frame is dark" : "") + ". This is logged as “possibly in danger” ONLY — " +
+        "never confirmed danger, never auto-dispatch. The driver may be still, asleep, reading, or out of frame. " +
+        "Last known location: " + locText() + ".");
+      if($("ckVideoSend").checked){
+        b2SimMsg("StopSpeak: [Name] went off-screen, or motion stopped, at " + fmtTime(now()) +
+          ". Last known location: " + locText() +
+          ". This is only “possibly in danger” — never confirmed danger. Please try to reach them. " +
+          "If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone.");
+      }
+    }
+  }
+}
+function videoStop(){
+  if(b2.video.timer){ clearInterval(b2.video.timer); b2.video.timer = null; }
+  if(b2.video.stream){ b2.video.stream.getTracks().forEach(function(t){ t.stop(); }); b2.video.stream = null; }
+  $("videoPrev").srcObject = null;
+  b2.video.prev = null;
+  $("motionLevel").textContent = "—";
+  $("noMotionFor").textContent = "—";
+}
+$("btnVideoStart").onclick = function(){
+  if(!$("ckVideo").checked){
+    logEvent("Video presence", "OFF", "Video presence check is off — turn it on first (opt-in).");
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    logEvent("Video presence", "CAMERA NOT AVAILABLE", "This browser has no camera API (headless test run, or an old browser). The check is NOT faked — try it on a real phone.");
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:false}).then(function(stream){
+    b2.video.stream = stream;
+    $("videoPrev").srcObject = stream;
+    b2.video.lastMotionAt = Date.now();
+    b2.video.fired = false;
+    b2.video.prev = null;
+    if(b2.video.timer) clearInterval(b2.video.timer);
+    b2.video.timer = setInterval(videoTick, 500);
+    logEvent("Video presence", "CAMERA STARTED",
+      "Front camera on. Frame-difference motion is compared in memory and discarded — nothing is recorded, no video leaves this page. " +
+      "No facial recognition, no face matching, no identity. Off-screen / no-motion limit: 10 seconds (TEST).");
+  }).catch(function(err){
+    logEvent("Video presence", "CAMERA DENIED / UNAVAILABLE",
+      "Camera could not be started (" + (err && err.name ? err.name : "unknown") + "). The check is NOT faked — allow the camera and try again, or use a real phone.");
+  });
+};
+$("btnVideoStop").onclick = function(){
+  videoStop();
+  logEvent("Video presence", "CAMERA STOPPED", "Front camera off. No frames are kept.");
+};
+$("btnSimNoMotion").onclick = function(){
+  if(!$("ckVideo").checked){
+    logEvent("Video presence", "OFF", "Video presence check is off — turn it on first (opt-in).");
+    return;
+  }
+  b2.video.lastMotionAt = Date.now() - 10000;
+  b2.video.fired = false;
+  logEvent("Video presence", "SIMULATED NO-MOTION",
+    "Simulated 10 seconds of no motion (TEST button — the camera was not actually frozen). The same handler fires as for real no-motion.");
+  videoTick();
+};
+$("ckVideoSend").addEventListener("change", function(){
+  if(this.checked) b2Preview("videoPreview", "StopSpeak: [Name] went off-screen, or motion stopped, at [time]. Last known location: [coords + map link]. This is only “possibly in danger” — never confirmed danger. Please try to reach them.");
+  else $("videoPreview").innerHTML = "";
+});
+/* ---------- 12. audio + on-screen check-ins ---------- */
+function checkFreqMin(){ return parseInt($("selCheckFreq").value, 10); }
+function checkFreqText(){ return "checks in every " + checkFreqMin() + " minutes"; }
+function checkAsk(){
+  if(!state.running && !b2.check.timer){
+    logEvent("Check-in", "NO STOP RUNNING", "No test stop is running — tap “End a test stop” first, so there is a check-in window to answer in.");
+  }
+  b2.check.awaiting = true;
+  b2.check.askedAt = Date.now();
+  var audio = $("ckAudioCheck").checked, screen = $("ckScreenCheck").checked;
+  if(!audio && !screen){
+    logEvent("Check-in", "NOTHING ON", "Neither audio nor on-screen check-ins are on — turn one on first (opt-in).");
+    b2.check.awaiting = false;
+    return;
+  }
+  if(audio){
+    try{
+      if("speechSynthesis" in window){
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance("Are you okay?");
+        u.rate = 0.88; u.pitch = 1;
+        window.speechSynthesis.speak(u);
+      }
+    }catch(e){}
+    logEvent("Check-in (audio)", "ASKED", "App asked “Are you okay?” in a calm voice (one question). Waiting for an answer — 60-second grace (TEST) before it counts as missed.");
+  }
+  if(screen){
+    $("checkPrompt").classList.remove("hidden");
+    logEvent("Check-in (on-screen)", "ASKED", "Small quiet prompt shown — dismissible, never full-screen, never blocking the Live screen. Waiting for an answer — 60-second grace (TEST).");
+  }
+  if(b2.check.graceTimer) clearTimeout(b2.check.graceTimer);
+  b2.check.graceTimer = setTimeout(function(){
+    if(!b2.check.awaiting) return;
+    b2.check.awaiting = false;
+    b2.check.missed++;
+    $("checkMissed").textContent = b2.check.missed;
+    $("checkPrompt").classList.add("hidden");
+    logEvent("Check-in", "MISSED — NOT CONFIRMED SAFE TIMER",
+      "No answer within the 60-second grace (TEST). Counts as a missed check-in — the not-confirmed-safe timer would start here. " +
+      "This is NOT a danger claim. Last known location: " + locText() + ".");
+    if($("ckCheckSend").checked){
+      b2SimMsg("StopSpeak: [Name] did not answer the check-in at " + fmtTime(now()) +
+        " (" + checkFreqText() + "). Last known location: " + locText() +
+        ". This is NOT confirmed danger — they may have missed it. Please try to reach them.");
+    }
+  }, 60000);
+}
+function checkAnswer(kind, detail, contactText){
+  if(!b2.check.awaiting){
+    logEvent("Check-in", "NO CHECK-IN WAITING", "No check-in is waiting for an answer right now — run one first (or wait for the next interval).");
+    return;
+  }
+  b2.check.awaiting = false;
+  if(b2.check.graceTimer){ clearTimeout(b2.check.graceTimer); b2.check.graceTimer = null; }
+  b2.check.answered++;
+  $("checkCount").textContent = b2.check.answered;
+  $("checkPrompt").classList.add("hidden");
+  if(kind === "DURESS"){
+    logEvent("Check-in", "DURESS — ALARM RAISED (TEST LOG ONLY)",
+      detail + " On the phone this looks identical to a safe answer. In the test log only: duress alert raised.");
+    if($("ckCheckSend").checked) b2SimMsg(contactText);
+    checkIn("Audio check-in", "DURESS", detail, contactText);
+    return;
+  }
+  logEvent("Check-in", "ANSWERED — SAFE", detail + " " + checkFreqText() + ".");
+  if($("ckCheckSend").checked) b2SimMsg(contactText);
+  if(state.running) checkIn("Audio check-in", "SAFE", detail, contactText);
+}
+function checkSchedule(){
+  if(b2.check.timer){ clearInterval(b2.check.timer); b2.check.timer = null; }
+  b2.check.nextAt = Date.now() + checkFreqMin()*60*1000;
+  b2.check.timer = setInterval(function(){
+    if(Date.now() >= b2.check.nextAt){
+      checkAsk();
+      b2.check.nextAt = Date.now() + checkFreqMin()*60*1000;
+    }
+    var left = Math.max(0, b2.check.nextAt - Date.now());
+    $("checkNext").textContent = Math.floor(left/60000) + ":" + String(Math.floor(left%60000/1000)).padStart(2,"0") + " (" + checkFreqText() + ", TEST)";
+  }, 1000);
+  $("checkNext").textContent = checkFreqMin() + ":00 (" + checkFreqText() + ", TEST)";
+  logEvent("Check-in", "SCHEDULED", "Check-ins started at " + checkFreqText() + " (gap between check-ins). Only while the app is open / during the check-in window. Change the interval any time in the selector above.");
+}
+$("btnCheckNow").onclick = function(){ checkAsk(); };
+$("btnCheckStart").onclick = function(){
+  if(!$("ckAudioCheck").checked && !$("ckScreenCheck").checked){
+    logEvent("Check-in", "NOTHING ON", "Neither audio nor on-screen check-ins are on — turn one on first (opt-in).");
+    return;
+  }
+  checkSchedule();
+};
+$("btnCheckStop").onclick = function(){
+  if(b2.check.timer){ clearInterval(b2.check.timer); b2.check.timer = null; }
+  if(b2.check.graceTimer){ clearTimeout(b2.check.graceTimer); b2.check.graceTimer = null; }
+  b2.check.awaiting = false;
+  $("checkPrompt").classList.add("hidden");
+  $("checkNext").textContent = "—";
+  logEvent("Check-in", "STOPPED", "Check-ins stopped.");
+};
+$("btnCheckOk").onclick = function(){
+  checkAnswer("SAFE", "Driver tapped “I’m OK” on the on-screen prompt.",
+    "StopSpeak: [Name] answered the check-in at " + fmtTime(now()) + ": safe. " + checkFreqText() + " (checks in every " + checkFreqMin() + " minutes).");
+};
+$("btnCheckDismiss").onclick = function(){
+  /* Dismissing the prompt counts as responding — the driver has the phone and is answering. */
+  checkAnswer("SAFE", "Driver dismissed the on-screen prompt — counts as responding (they have the phone and are answering).",
+    "StopSpeak: [Name] answered the check-in at " + fmtTime(now()) + ": safe. " + checkFreqText() + ".");
+};
+$("btnCheckWord").onclick = function(){
+  var w = $("inCheckWord").value.trim().toLowerCase();
+  var safe = $("inSafeWord").value.trim().toLowerCase();
+  var dur = $("inDuressWord").value.trim().toLowerCase();
+  if(!w){ logEvent("Check-in word", "EMPTY", "No word entered."); return; }
+  if(w === dur && dur){
+    checkAnswer("DURESS", "Duress word used to answer the check-in.",
+      "StopSpeak: [Name] answered the check-in at " + fmtTime(now()) + ", BUT they used their duress word. Do NOT believe this answer — they may be under pressure. Last known location: " + locText() + ". Please try to reach them now. If you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone, and do not tell [Name] you received this message until you have spoken to them.");
+  } else if(w === safe && safe){
+    checkAnswer("SAFE", "Safe word used to answer the check-in.",
+      "StopSpeak: [Name] answered the check-in at " + fmtTime(now()) + ": safe. " + checkFreqText() + ".");
+  } else {
+    logEvent("Check-in word", "NOT RECOGNISED", "Word did not match the safe word or the duress word. Nothing was sent — guessing leaves no trail.");
+  }
+  $("inCheckWord").value = "";
+};
+$("selCheckFreq").addEventListener("change", function(){
+  if(b2.check.timer) checkSchedule();
+  renderCheckPreview();
+  logEvent("Check-in", "FREQUENCY CHANGED", "Check-in interval set to every " + checkFreqMin() + " minutes. Contacts are told the interval (" + checkFreqText() + "), so they know what to expect.");
+});
+function renderCheckPreview(){
+  if(!$("ckCheckSend").checked){ $("checkPreview").innerHTML = ""; return; }
+  b2Preview("checkPreview", "StopSpeak: [Name] answered the check-in at [time]: safe. They check in every " + checkFreqMin() + " minutes while the app is open.");
+}
+$("ckCheckSend").addEventListener("change", renderCheckPreview);
+/* ---------- 13. Bluetooth disconnect (simulated) ---------- */
+$("btnBtDrop").onclick = function(){
+  if(!$("ckBtLog").checked){
+    logEvent("Bluetooth", "OFF", "Bluetooth disconnect logging is off — turn it on first (opt-in).");
+    return;
+  }
+  $("btLast").textContent = fmtTime(now()) + " (SIMULATED)";
+  logEvent("Bluetooth disconnect (SIMULATED)", "LOGGED",
+    "SIMULATED car Bluetooth disconnect at " + fmtTime(now()) + ". Last known location: " + locText() + ". " +
+    "Log-only — disconnects happen for ordinary reasons too, and this is NOT a real detection: a web page cannot detect car Bluetooth. " +
+    "A native app could detect a real disconnect.");
+  if($("ckBtSend").checked){
+    b2SimMsg("StopSpeak: [Name]'s phone disconnected from car Bluetooth at " + fmtTime(now()) +
+      ". Last known location: " + locText() +
+      ". This is a note only — disconnects happen for ordinary reasons too.");
+  }
+};
+$("ckBtSend").addEventListener("change", function(){
+  if(this.checked) b2Preview("btPreview", "StopSpeak: [Name]'s phone disconnected from car Bluetooth at [time]. Last known location: [coords + map link]. This is a note only — disconnects happen for ordinary reasons too.");
+  else $("btPreview").innerHTML = "";
+});
+/* ---------- 14. driving / motion signals + line graphs ---------- */
+function motionSetStatus(t){ $("motionStatus").textContent = t; }
+function motionNow(){
+  return Date.now() - b2.motion.startAt;
+}
+function motionPush(series, v){
+  series.push({t: motionNow(), v: v});
+  if(series.length > 600) series.shift();
+}
+function motionEvent(type, detail, color, sim){
+  var now = Date.now();
+  if(b2.motion.lastEventAt[type] && now - b2.motion.lastEventAt[type] < 3000) return;
+  b2.motion.lastEventAt[type] = now;
+  var ev = {t: motionNow(), type: type, detail: detail, color: color, sim: !!sim};
+  b2.motion.events.push(ev);
+  $("motionCount").textContent = b2.motion.events.length;
+  $("motionLast").textContent = type + " — " + fmtTime(now()) + (sim ? " (SIMULATED)" : "");
+  logEvent("Motion signal", type + (sim ? " (SIMULATED)" : ""),
+    detail + " Last known location: " + locText() + ". " +
+    "Measured event only — never a label like “reckless”, and never proof of an altercation or a fall.");
+  if($("ckMotionSend").checked){
+    b2SimMsg("StopSpeak: [Name]'s phone recorded a sudden movement at " + fmtTime(now()) +
+      " (" + detail + "). Last known location: " + locText() +
+      ". This is a measured event only — it does not prove anything happened.");
+  }
+  drawMotionGraphs();
+}
+function drawMotionGraphs(){
+  drawMotionGraph($("graphSpeed"), [
+      {data: b2.motion.speed, color: "#5aa9e6", max: 70, label: "speed mph"},
+      {data: b2.motion.accel, color: "#3fae6a", max: 3, label: "accel g"}
+    ], "Speed (mph) + acceleration (g)");
+  drawMotionGraph($("graphGyro"), [
+      {data: b2.motion.gyro, color: "#b07fe8", max: 500, label: "deg/s"}
+    ], "Gyroscope (deg/s)");
+}
+function drawMotionGraph(canvas, series, title){
+  if(!canvas) return;
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#a9bcc8"; ctx.font = "12px system-ui, sans-serif";
+  var span = 60000; /* show the last 60 s, or everything if shorter */
+  var tMax = b2.motion.startAt ? Math.max(motionNow(), 1000) : 1000;
+  var tMin = Math.max(0, tMax - span);
+  var hasData = series.some(function(s){ return s.data.length > 0; });
+  if(!hasData && !b2.motion.events.length){
+    ctx.fillText("No data yet — start the motion watch, or use a Simulate button.", 10, H/2);
+    return;
+  }
+  /* gridlines */
+  ctx.strokeStyle = "#1c3547"; ctx.lineWidth = 1;
+  for(var g=0; g<=4; g++){
+    var y = 8 + (H-24) * g / 4;
+    ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(W-6, y); ctx.stroke();
+  }
+  function x(t){ return 30 + (W - 36) * (t - tMin) / Math.max(1, tMax - tMin); }
+  series.forEach(function(s){
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath();
+    var started = false;
+    s.data.forEach(function(p){
+      if(p.t < tMin) return;
+      var y = H - 16 - (H - 24) * Math.min(1, p.v / s.max);
+      if(!started){ ctx.moveTo(x(p.t), y); started = true; }
+      else ctx.lineTo(x(p.t), y);
+    });
+    ctx.stroke();
+  });
+  /* event markers */
+  b2.motion.events.forEach(function(ev){
+    if(ev.t < tMin) return;
+    ctx.strokeStyle = ev.color; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(x(ev.t), 8); ctx.lineTo(x(ev.t), H - 16); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ev.color;
+    ctx.fillText((ev.sim ? "SIM " : "") + ev.type, Math.min(x(ev.t) + 3, W - 110), 18);
+  });
+  ctx.fillStyle = "#a9bcc8";
+  ctx.fillText(title, 30, H - 3);
+}
+function motionOnEvent(e){
+  if(!b2.motion.running) return;
+  var a = e.acceleration, r = e.rotationRate;
+  var ax = 0, gx = 0;
+  if(a && (a.x != null || a.y != null || a.z != null)){
+    ax = Math.sqrt((a.x||0)*(a.x||0) + (a.y||0)*(a.y||0) + (a.z||0)*(a.z||0)) / 9.81;
+  } else if(e.accelerationIncludingGravity){
+    var g = e.accelerationIncludingGravity;
+    var mag = Math.sqrt((g.x||0)*(g.x||0) + (g.y||0)*(g.y||0) + (g.z||0)*(g.z||0)) / 9.81;
+    ax = Math.abs(mag - 1); /* change from resting 1g — rough, labelled as such */
+  }
+  if(r && (r.alpha != null || r.beta != null || r.gamma != null)){
+    gx = Math.sqrt((r.alpha||0)*(r.alpha||0) + (r.beta||0)*(r.beta||0) + (r.gamma||0)*(r.gamma||0));
+  }
+  motionPush(b2.motion.accel, ax);
+  motionPush(b2.motion.gyro, gx);
+  $("motionNow").textContent = ax.toFixed(2) + " g · " + Math.round(gx) + " deg/s";
+  if(ax > 2.5){
+    motionEvent("Fall-like impact", "Impact spike, " + ax.toFixed(1) + " g (linear acceleration). A spike never proves a fall — a dropped phone reads the same.", "#c81e1e", false);
+  } else if(ax > 0.6){
+    motionEvent("Sudden movement", "Sudden movement spike, " + ax.toFixed(2) + " g (linear acceleration).", "#e8a90c", false);
+  }
+  if(gx > 300){
+    motionEvent("Gyroscope spike", "Rotation rate " + Math.round(gx) + " deg/s — the phone rotated sharply (spun, thrown, or dropped).", "#b07fe8", false);
+  }
+}
+$("btnMotionPerm").onclick = function(){
+  if(typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission){
+    DeviceMotionEvent.requestPermission().then(function(res){
+      b2.motion.perm = (res === "granted");
+      motionSetStatus(b2.motion.perm ? "Motion sensors allowed (iOS permission granted)." : "Motion sensors NOT allowed — permission was " + res + ".");
+      logEvent("Motion sensors", "PERMISSION " + (b2.motion.perm ? "GRANTED" : "DENIED"),
+        "iOS DeviceMotionEvent permission: " + res + ". A user gesture was needed to ask.");
+    }).catch(function(err){
+      motionSetStatus("Motion sensors: permission request failed.");
+      logEvent("Motion sensors", "PERMISSION ERROR", "DeviceMotionEvent.requestPermission failed: " + (err && err.message ? err.message : err));
+    });
+  } else if(typeof DeviceMotionEvent !== "undefined"){
+    b2.motion.perm = true;
+    motionSetStatus("Motion sensors available (no permission prompt needed on this browser).");
+    logEvent("Motion sensors", "AVAILABLE", "DeviceMotionEvent exists on this browser and needs no permission prompt (Android Chrome).");
+  } else {
+    b2.motion.perm = false;
+    motionSetStatus("Motion sensors NOT available in this browser — use the Simulate buttons to see the graphs.");
+    logEvent("Motion sensors", "NOT AVAILABLE", "This browser has no DeviceMotionEvent (headless test run, or desktop). Real sensor data needs a phone. The Simulate buttons below still show the graphs and the log, labelled SIMULATED.");
+  }
+};
+$("btnMotionStart").onclick = function(){
+  if(!$("ckMotion").checked){
+    logEvent("Motion watch", "OFF", "Motion-signal logging is off — turn it on first (opt-in).");
+    return;
+  }
+  if(b2.motion.running){
+    logEvent("Motion watch", "ALREADY RUNNING", "The motion watch is already running.");
+    return;
+  }
+  b2.motion.running = true;
+  b2.motion.startAt = Date.now();
+  b2.motion.speed = []; b2.motion.accel = []; b2.motion.gyro = []; b2.motion.events = [];
+  b2.motion.lastEventAt = {}; b2.motion.lastSpeed = null;
+  $("motionCount").textContent = "0";
+  $("motionLast").textContent = "—";
+  if(b2.motion.perm && typeof DeviceMotionEvent !== "undefined"){
+    b2.motion.motionHandler = motionOnEvent;
+    window.addEventListener("devicemotion", b2.motion.motionHandler);
+    motionSetStatus("Motion watch running — listening to this phone's motion sensors.");
+  } else {
+    motionSetStatus("Motion watch running — no real sensors here, so only simulated events will appear. Use the Simulate buttons.");
+  }
+  if(b2.motion.drawTimer) clearInterval(b2.motion.drawTimer);
+  b2.motion.drawTimer = setInterval(drawMotionGraphs, 1000);
+  drawMotionGraphs();
+  logEvent("Motion watch", "STARTED",
+    "Motion watch started. Real sensors: " + (b2.motion.perm ? "on (DeviceMotionEvent)" : "not available here — simulated events only") +
+    ". Thresholds: sudden movement above 0.6 g, fall-like impact above 2.5 g, gyroscope spike above 300 deg/s. " +
+    "A bumpy road, a pothole, or a phone sliding off a seat will false-trigger.");
+};
+$("btnMotionStop").onclick = function(){
+  if(!b2.motion.running){ logEvent("Motion watch", "NOT RUNNING", "The motion watch is not running."); return; }
+  b2.motion.running = false;
+  if(b2.motion.motionHandler){ window.removeEventListener("devicemotion", b2.motion.motionHandler); b2.motion.motionHandler = null; }
+  if(b2.motion.drawTimer){ clearInterval(b2.motion.drawTimer); b2.motion.drawTimer = null; }
+  motionSetStatus("Motion watch stopped. " + b2.motion.events.length + " event(s) logged.");
+  logEvent("Motion watch", "STOPPED", "Motion watch stopped. " + b2.motion.events.length + " event(s) logged this run. Graphs stay on screen for review.");
+};
+function motionEnsureStarted(){
+  if(!b2.motion.running){
+    if(!$("ckMotion").checked){
+      logEvent("Motion signal", "OFF", "Motion-signal logging is off — turn it on first (opt-in).");
+      return false;
+    }
+    $("btnMotionStart").onclick();
+  }
+  return b2.motion.running;
+}
+function motionSimSpeed(from, to, secs, label, detail, color, type){
+  if(!motionEnsureStarted()) return;
+  var steps = Math.round(secs * 5), i = 0;
+  var startSpeed = b2.motion.lastSpeed != null ? b2.motion.lastSpeed : from;
+  var iv = setInterval(function(){
+    i++;
+    var f = i / steps;
+    var v = startSpeed + (to - startSpeed) * f;
+    motionPush(b2.motion.speed, v);
+    b2.motion.lastSpeed = v;
+    motionPush(b2.motion.accel, Math.abs(to - startSpeed) / secs / 22);
+    drawMotionGraphs();
+    if(i >= steps){
+      clearInterval(iv);
+      motionEvent(type, detail, color, true);
+    }
+  }, 200);
+}
+$("btnSimBrake").onclick = function(){
+  motionSimSpeed(55, 20, 2, "brake", "Sudden braking (SIMULATED): speed fell 55 → 20 mph in 2 seconds.", "#c81e1e", "Sudden braking");
+};
+$("btnSimAccel").onclick = function(){
+  motionSimSpeed(0, 40, 3, "accel", "Sudden acceleration (SIMULATED): speed rose 0 → 40 mph in 3 seconds.", "#e8a90c", "Sudden acceleration");
+};
+$("btnSimGyro").onclick = function(){
+  if(!motionEnsureStarted()) return;
+  var i = 0;
+  var iv = setInterval(function(){
+    i++;
+    motionPush(b2.motion.gyro, 380 + Math.random()*60);
+    drawMotionGraphs();
+    if(i >= 5){
+      clearInterval(iv);
+      motionEvent("Gyroscope spike", "Gyroscope spike (SIMULATED): rotation rate ~400 deg/s for 1 second — the phone rotated sharply.", "#b07fe8", true);
+    }
+  }, 200);
+};
+$("btnSimFall").onclick = function(){
+  if(!motionEnsureStarted()) return;
+  motionPush(b2.motion.accel, 3.2);
+  motionPush(b2.motion.gyro, 420);
+  drawMotionGraphs();
+  motionEvent("Fall-like impact", "Fall-like impact spike (SIMULATED): 3.2 g linear acceleration with a 420 deg/s rotation spike. A spike never proves a fall — a dropped phone reads the same.", "#c81e1e", true);
+};
+$("ckMotionSend").addEventListener("change", function(){
+  if(this.checked) b2Preview("motionPreview", "StopSpeak: [Name]'s phone recorded a sudden movement at [time] (measured event, e.g. sudden braking). Last known location: [coords + map link]. This is a measured event only — it does not prove anything happened.");
+  else $("motionPreview").innerHTML = "";
+});
+/* ---------- Build 2 reset (called from the main Reset button) ---------- */
+function resetBuild2Test(){
+  holdClearGrace();
+  b2.hold.holding = false;
+  holdSetStatus("Not holding.");
+  $("holdArea").style.background = "";
+  videoStop();
+  if(b2.check.timer){ clearInterval(b2.check.timer); b2.check.timer = null; }
+  if(b2.check.graceTimer){ clearTimeout(b2.check.graceTimer); b2.check.graceTimer = null; }
+  b2.check.awaiting = false; b2.check.answered = 0; b2.check.missed = 0;
+  $("checkPrompt").classList.add("hidden");
+  $("checkNext").textContent = "—";
+  $("checkCount").textContent = "0"; $("checkMissed").textContent = "0";
+  $("btLast").textContent = "—";
+  if(b2.motion.running) $("btnMotionStop").onclick();
+  b2.motion.speed = []; b2.motion.accel = []; b2.motion.gyro = []; b2.motion.events = [];
+  $("motionCount").textContent = "0"; $("motionLast").textContent = "—"; $("motionNow").textContent = "—";
+  motionSetStatus("Not started.");
+  drawMotionGraphs();
+  ["holdPreview","videoPreview","checkPreview","btPreview","motionPreview"].forEach(function(id){
+    var box = $(id); if(box) box.innerHTML = "";
+  });
+  renderCheckPreview();
+}
+
+/* ---------- 10. reset ---------- */
+$("btnReset").onclick = ()=>{
+  state.running = false; state.duressActive = false; state.safeMarked = false; state.missed = false;
+  state.c1 = false; state.c2 = false; state.log = []; state.pattern = [];
+  state.photoAttached = false; state.thumb = false; state.taps = 0;
+  state.trip = {active:false,etaAt:0,deadline:0,graceMin:15,home:"",dest:"",arrived:false,missed:false,duress:false,startedAt:0};
+  state.signal = {lost:false,lostAt:0,lastKnown:{lat:40.47369,lng:-86.12187,acc:"±62 m",at:0}};
+  state.battery.autoFired = false; state.battery.deadFired = false;
+  simMoveStep = 0;
+  Object.keys(state.share).forEach(k=>{ state.share[k] = false; });
+  document.querySelectorAll("#sharePicker input[type=checkbox]").forEach(cb=>{ cb.checked = false; });
+  state.contactShare = {1:{score:true,location:true,reason:false,duration:false},2:{score:false,location:false,reason:false,duration:false}};
+  document.querySelectorAll("input[data-contact]").forEach(cb=>{
+    cb.checked = state.contactShare[cb.dataset.contact][cb.dataset.share];
+  });
+  renderSharePreview();
+  setTripStatus("No trip running.", "idle");
+  $("etaTimer").textContent = "— : —";
+  $("inHome").value = ""; $("inDest").value = ""; $("inEta").value = "";
+  setSignalStatus();
+  $("serverTimerNote").textContent = "No deadline running in this test yet.";
+  $("log").innerHTML = ""; $("simOut").innerHTML = "";
+  $("logEmpty").classList.remove("hidden");
+  $("promptBox").classList.add("hidden");
+  $("tapCount").textContent = "0"; $("patternSoFar").textContent = "—";
+  $("photoNote").textContent = "No photo attached.";
+  $("btnThumb").classList.remove("sel");
+  document.querySelectorAll("#patternGrid button").forEach(b=>b.classList.remove("on"));
+  resetBuild2Test();
+  updateConfirms();
+  setStatus("Test reset. Tap “End a test stop” to run another test.", "idle");
+  logEvent("Reset", "TEST RESET", "Share selections reset to defaults (everything OFF except the basic heads-up; Contact 1 gets Stop Score + location). Trip, signal, and map state cleared.");
+};
+</script>
+</body>
+</html>
