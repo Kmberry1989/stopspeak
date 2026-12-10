@@ -7,7 +7,7 @@
   },
   "description": "StopSpeak Firebase Cloud Functions \u2014 SCAFFOLD, NOT DEPLOYED. See README.md.",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "name": "stopspeak-functions",
