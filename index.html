@@ -549,7 +549,11 @@ var profile = {
   safeWord:"", duressWord:"", safetyVideoPresence:"no", safetyHoldSafe:"no",
   safetyBluetooth:"no", safetyMotion:"no", safetyDriveExport:"no",
   sendLowBattery:"no", sendNotSafe:"no", sendAudioCheck:"no", sendScreenCheck:"no",
-  sendVideoPresence:"no", sendHoldSafe:"no", sendBluetooth:"no", sendMotion:"no"
+  sendVideoPresence:"no", sendHoldSafe:"no", sendBluetooth:"no", sendMotion:"no",
+  /* v12m comprehensive sharing — every one defaults to No (off). */
+  driveUpload:"no", sheetsIndex:"no", driveShareAdvance:"no",
+  driveFolderId:"", driveFolderLink:"", driveSharedAt:"", driveSharedWith:"",
+  driveTestOpened:"no", driveTestOpenedAt:"", sheetCreated:"no", driveLinkSentAt:""
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -574,7 +578,10 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "safetyAudioCheck","safetyScreenCheck","checkinFreq","safeWord","duressWord",
   "safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","safetyDriveExport",
   "sendLowBattery","sendNotSafe","sendAudioCheck","sendScreenCheck",
-  "sendVideoPresence","sendHoldSafe","sendBluetooth","sendMotion"];
+  "sendVideoPresence","sendHoldSafe","sendBluetooth","sendMotion",
+  "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
+  "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
+  "sheetCreated","driveLinkSentAt"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
@@ -2961,6 +2968,30 @@ var steps = [
       ["10","Last 10 minutes"]]) +
       '<p class="note">Longer loops use more storage. Video loops are much larger than audio.</p>';
   }},
+/* ---------- v12m: comprehensive sharing setup (Setup questions) ----------
+   Kyle, Dec 10, 2026, 03:00 EST — picked the MOST COMPREHENSIVE,
+   ALL-INCLUSIVE setup. Do NOT pick a narrow option: upload to Drive
+   AND Firebase, a Sheets row as the index, and the Drive folder
+   shared viewer-only in advance with the emergency contact.
+   All opt-in, default off. Honest states throughout — nothing is
+   faked as shared or uploaded. The web app cannot change Drive
+   sharing silently; the driver confirms in Drive or taps Send. */
+ {id:"driveUpload", title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
+    return opts("driveUpload",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">After a stop, the recording, the log, and the report card go to BOTH Firebase Storage (existing — only if you picked “Phone and upload” and you are signed in) AND Google Drive (new). Same files, timestamped names. Drive upload needs Google sign-in, the narrow drive.file scope (files this app creates, never your whole Drive), and network. Drive is not connected yet — this saves your choice, and the upload starts working once Drive is connected.</p>' +
+      (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so Drive upload is not available here — your choice is saved for the main app.</p>' : "");
+  }},
+ {id:"sheetsIndex", title:"Do you want a Sheet row for each stop?", body:function(){
+    return opts("sheetsIndex",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">One row per stop in your Google Sheet — date/time, duration, reason, Stop Score, location + Maps link, battery, status, officer name/badge, outcome, Drive link, Firebase path. The Sheet is the index pointing at the Drive folder. It needs the Apps Script webhook / Cloud Function route; rows queue offline and sync when you are back online. Not set up yet — this saves your choice.</p>' +
+      (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so the Sheet index is not available here — your choice is saved for the main app.</p>' : "");
+  }},
+ {id:"driveShareAdvance", when:function(){ return !!profile.contactName.trim(); }, title:"Do you want your Drive folder shared viewer-only with your contact in advance?", body:function(){
+    return opts("driveShareAdvance",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Your StopSpeak Drive folder is shared viewer-only with ' + esc(profile.contactName.trim()) + ' ahead of time, so the link works the moment it is sent — never editor, never anyone-with-the-link, never public. It needs ' + esc(profile.contactName.trim()) + '’s Google account for viewer access. The web app cannot change Drive sharing silently — you confirm it in Drive, or the app opens the share flow for you.</p>';
+  }},
+ {id:"sharingChecklist", title:"Sharing checklist", body:function(){ return sharingChecklistHtml(); }},
+ {id:"sendSharedLink", when:function(){ return !!profile.contactName.trim(); }, title:"Send the shared Drive link to your contact?", body:function(){ return sendSharedLinkHtml(); }},
  {id:"video", title:"Record video too?", body:function(){
     return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) +
       '<p class="note">Audio only is the default. Video uses the camera, much more battery, ' +
@@ -3043,6 +3074,79 @@ function safetySendStepHtml(){
       opts(t.send, [["no","No — log only"],["yes","Yes — send to " + profile.contactName.trim()]]) +
       (profile[t.send] === "yes" ? '<p class="note">Exactly what ' + esc(profile.contactName.trim()) + ' would receive:</p><div class="box share-msg">' + esc(safetySendPreviewText(t.send)) + '</div>' : "");
   });
+  return h;
+}
+
+/* ---------- v12m: comprehensive sharing setup helpers ----------
+   Honest states: "not yet shared / queued / uploaded / shared".
+   Anything the driver confirms by tapping is labelled as
+   driver-confirmed — the app cannot verify Drive sharing by itself.
+   Nothing here is ever sent automatically; contacts only, never
+   police, public, or court. */
+function isLocalProto(){ return document.title.indexOf("LOCAL PROTOTYPE") !== -1; }
+function driveLinkMessage(){
+  var link = profile.driveFolderLink || "[Drive folder link — not created yet]";
+  return "StopSpeak: my stop files (recording, log, report card) are in this Drive folder, shared viewer-only with you in advance: " + link +
+    ". You can open it any time — no need to wait for me to send it after a stop." +
+    (profile.sheetsIndex === "yes" ? " Each stop also gets a row in my Google Sheet index, pointing at its folder." : "") +
+    checkinFreqLine();
+}
+function sharingChecklistHtml(){
+  var c = profile.contactName.trim();
+  function row(label, state, action){
+    return '<div class="score-factor"><span>' + label + '<br><small>' + state + '</small></span>' +
+      (action ? '<span>' + action + '</span>' : '') + '</div>';
+  }
+  var h = '<p class="note">Reminders, so the Drive link actually reaches your contact. Anything marked ✓ by you is your confirmation — the app cannot verify Drive sharing by itself.</p><div class="score-factors">';
+  h += row("Firebase upload",
+    profile.storage === "upload" ? "On — Phone and upload (only when signed in)" : "Off — Phone only", "");
+  h += row("Google Drive upload",
+    profile.driveUpload === "yes"
+      ? "On — waiting for Drive to be connected (Google sign-in + drive.file scope + network still needed)"
+      : "Off", "");
+  h += row("Drive folder",
+    profile.driveFolderLink ? "Folder link saved: " + profile.driveFolderLink : "No Drive folder yet — connect Drive first, then the folder link goes here.", "");
+  h += row("Drive folder shared with " + (c || "your contact") + "?",
+    profile.driveSharedAt
+      ? "Shared ✓ with " + profile.driveSharedWith + " on " + profile.driveSharedAt + " (you confirmed)"
+      : "Not yet shared",
+    profile.driveUpload === "yes" && !profile.driveSharedAt
+      ? '<button type="button" class="menu-btn" data-act="sharing-confirm" data-item="shared">I shared it in Drive — mark shared</button>'
+      : "");
+  h += row("Sheet index created?",
+    profile.sheetsIndex !== "yes" ? "Off — turn on “a Sheet row for each stop?” first."
+      : (profile.sheetCreated === "yes" ? "Created ✓ (you confirmed)"
+        : "Not created yet — needs the Apps Script webhook / Cloud Function setup; rows queue offline until then"),
+    profile.sheetsIndex === "yes" && profile.sheetCreated !== "yes"
+      ? '<button type="button" class="menu-btn" data-act="sharing-confirm" data-item="sheet">I created the Sheet index — mark created</button>'
+      : "");
+  h += row("Test link opened?",
+    profile.driveTestOpened === "yes" ? "Opened ✓ on " + profile.driveTestOpenedAt + " (you confirmed)"
+      : "Not yet — open the folder link as your contact would, to prove it works.",
+    profile.driveSharedAt && profile.driveTestOpened !== "yes"
+      ? '<button type="button" class="menu-btn" data-act="sharing-confirm" data-item="testlink">I opened the test link — mark opened</button>'
+      : "");
+  h += '</div><h2 style="margin-top:14px">How to share the folder (step by step)</h2><div class="score-factors">' +
+    '<div class="score-factor"><span>1. Turn on Drive upload above.</span></div>' +
+    '<div class="score-factor"><span>2. Connect Google Drive (sign in, allow the drive.file scope) — the connection step is still to come; until then this choice is saved.</span></div>' +
+    '<div class="score-factor"><span>3. In Drive, open the StopSpeak folder → Share → add ' + esc(c || "your contact") + '’s Google account → Viewer → Send (or copy the link).</span></div>' +
+    '<div class="score-factor"><span>4. Tap “I shared it in Drive” above.</span></div>' +
+    '<div class="score-factor"><span>5. Open the link yourself, as a test — or ask ' + esc(c || "your contact") + ' to open it — then tap “I opened the test link”.</span></div>' +
+    '<div class="score-factor"><span>6. Use “Send the shared Drive link” (next step) to text it to ' + esc(c || "your contact") + '.</span></div></div>';
+  return h;
+}
+function sendSharedLinkHtml(){
+  var c = profile.contactName.trim();
+  var h = '<p class="note">Contacts only — nothing automatic to police, public, or court, ever.</p>';
+  h += '<p class="note">Exactly what ' + esc(c) + ' would receive:</p><div class="box share-msg">' + esc(driveLinkMessage()) + '</div>';
+  if(profile.driveFolderLink){
+    h += '<div class="menu"><a class="menu-btn" data-act="text-drive-link" href="' + esc(smsHref(profile.contactPhone, driveLinkMessage())) + '">Text ' + esc(c) + ' the shared link</a>' +
+      '<button type="button" class="menu-btn" data-act="share-drive-link">Share the link…</button></div>';
+    if(profile.driveLinkSentAt)
+      h += '<p class="note"><b>Shared with ' + esc(c) + ' on ' + esc(profile.driveLinkSentAt) + '.</b></p>';
+  } else {
+    h += '<p class="note"><b>No Drive folder link yet, so there is nothing to send.</b> Turn on Drive upload, connect Drive, and share the folder (previous step) — then this step shows the real link and the Send button. The walkthrough is on the checklist step.</p>';
+  }
   return h;
 }
 function visibleSteps(){ return steps.filter(function(s){ return !s.when || s.when(); }); }
@@ -3550,6 +3654,7 @@ function render(){
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, car Bluetooth disconnect logging, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, Bluetooth, and motion options are test options first, in the silent check-in test page. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
+      '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>',
@@ -4907,6 +5012,7 @@ function notSafeMessage(){
     safeMarkLocationText() + ", at " + fmtWall(stop.notSafeFlippedAt || Date.now()) +
     ". This is NOT confirmed danger — I may have forgotten, or my phone may be off or out of signal. Please try to reach me. " +
     "If you are worried and cannot reach me, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone." +
+    (profile.driveFolderLink ? " Stop files (recording, log, report card) are in my Drive folder, shared viewer-only with you in advance: " + profile.driveFolderLink + "." : "") +
     checkinFreqLine();
 }
 function markSafeNow(){
@@ -5390,6 +5496,23 @@ document.addEventListener("click", function(e){
   else if(act === "text-safemark" || act === "text-notsafe"){ markAlertPrepared(); }
   else if(act === "download-csv"){
     saveBlob(new Blob([stopCsv()], {type:"text/csv"}), csvFileName(stop.createdAt));
+  }
+  else if(act === "sharing-confirm"){
+    var item = b.dataset.item;
+    if(item === "sheet"){ profile.sheetCreated = "yes"; }
+    if(item === "shared"){ profile.driveSharedAt = fmtWall(Date.now()); profile.driveSharedWith = profile.contactName.trim(); }
+    if(item === "testlink"){ profile.driveTestOpened = "yes"; profile.driveTestOpenedAt = fmtWall(Date.now()); }
+    markProfileDirty(); render();
+  }
+  else if(act === "text-drive-link"){
+    profile.driveLinkSentAt = fmtWall(Date.now());
+    markProfileDirty();
+    /* let the sms: link open — do not preventDefault */
+  }
+  else if(act === "share-drive-link"){
+    profile.driveLinkSentAt = fmtWall(Date.now());
+    markProfileDirty();
+    shareText(driveLinkMessage(), "StopSpeak Drive folder");
   }
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
   else if(act === "again"){ go("ready"); }
