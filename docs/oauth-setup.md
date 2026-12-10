@@ -147,6 +147,16 @@ This is the **cheaper interim route** for the Sheets row (F163) — it needs no 
 - [x] Step 5 — Client ID wired into `index.html` + `local-prototype/index.html` as `GOOGLE_OAUTH_CLIENT_ID` (v12q, Dec 10, 2026)
 - [ ] Step 6 (interim) — Apps Script webhook deployed, URL pasted in Setup on the driver's phone only
 
+## Dec 10, 2026 — Google sign-in redirect failure, fixed in code (v12s)
+
+Live iPhone test (Dec 10, 04:31–04:32 EST, twice): the Google chooser appeared, the account was picked, Google returned a code to the Firebase handler, the handler redirected back to `stopspeak.netlify.app` — and the app stayed signed out with the app's own "Google sign-in didn't complete" message. No Firebase error anywhere.
+
+**Root cause:** not the API key (that 403 was already fixed and the handler returns 200). The redirect round trip reads the result back through a hidden cross-origin iframe from the auth domain (`just-genius-423911-r8.firebaseapp.com/__/auth/iframe`), and browsers that partition third-party storage — Safari 16.1+, Chrome 115+, Firefox 109+ — give that iframe a separate storage bucket when the app is served from another domain (`stopspeak.netlify.app`). The iframe cannot see what the handler stored, so `getRedirectResult()` resolves `null` and `onAuthStateChanged` fires `null`. The app's own `stopspeak-auth-redirect` sessionStorage flag survived (which is why the "didn't complete" message showed), but Firebase's own pending-redirect read is what failed. The v12g diagnosis (popup strands iOS users) was wrong — the popup failure then was the API-key 403, not popup mechanics.
+
+**Fix in code (v12s, no Console change):** `signInWithPopup` first for Google and Facebook everywhere; the pop-up posts the result back with `postMessage` and does not depend on the partitioned iframe read. Full-page redirect is kept only as a fallback when a pop-up cannot open at all (`auth/popup-blocked`, `auth/operation-not-supported-in-this-environment`), and a redirect that comes back empty now says why and points at the pop-up retry / open-in-Safari. **Still needs a live phone re-test** — tap Sign in with Google on iPhone and confirm it lands signed in.
+
+**Durable fix for redirect (NOT done — needs Kyle's approval + a Console step):** serve `/__/auth` from the app's own domain so the iframe is same-origin. Two ways: (a) Netlify proxy — add to `netlify.toml` a `[[redirects]]` from `/__/auth/*` to `https://just-genius-423911-r8.firebaseapp.com/__/auth/:splat` with `status = 200, force = true` (a transparent proxy, NOT a 302), then set `authDomain` in the app config to `stopspeak.netlify.app`; (b) move hosting to Firebase Hosting. Either way, the Console step is: Google Cloud Console → Auth Platform → Clients → the Web client → add `https://stopspeak.netlify.app/__/auth/handler` to Authorized redirect URIs, and confirm `stopspeak.netlify.app` is in Firebase Authentication → Authorized domains (it already is). Do NOT change `authDomain` in code before that redirect URI is added — Google will answer `redirect_uri_mismatch` and sign-in will break entirely. Only do this if the pop-up-first fix proves insufficient (e.g. pop-ups also fail inside the in-app browser Kyle uses).
+
 ## Sources
 
 - Google Cloud Console: https://console.cloud.google.com/ (project `just-genius-423911-r8`)

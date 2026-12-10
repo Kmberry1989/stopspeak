@@ -446,27 +446,37 @@ function initAuth(){
     firebaseAuth = firebase.auth();
     initFirestore();
     try{ if(firebase.storage) firebaseStorage = firebase.storage(); }catch(e){ firebaseStorage = null; }
-    /* ---------- Google sign-in: popup vs redirect (v12g) ----------
-       Root cause of the iPhone failure (Dec 10, 2026): signInWithPopup was
-       the primary path everywhere. On iOS Safari and in in-app browsers
-       (WKWebView — e.g. the Muse in-app browser Kyle was using) window.open
-       opens as a separate tab with no opener link back to the app, so the
-       Firebase auth handler at just-genius-423911-r8.firebaseapp.com
-       __/auth/handler cannot post the result back. It renders its generic
-       "The requested action is invalid." page and strands the user on
-       firebaseapp.com with no way back to StopSpeak and no error in the app.
-       Fix: on iOS / in-app browsers use signInWithRedirect as the primary
-       path — the handler then redirects straight back to
-       stopspeak.netlify.app (an authorized domain). Popup is kept only on
-       desktop browsers, where window.open keeps its opener. If the
-       environment supports neither, Firebase throws
-       auth/operation-not-supported-in-this-environment and the app says so
-       honestly instead of stranding the user. Note: Google may also refuse
-       OAuth inside some embedded WebViews entirely — then the honest
-       fallback is opening StopSpeak in Safari, or email sign-in, or
-       continuing without signing in. No Firebase Console change is needed:
-       stopspeak.netlify.app is already an authorized domain, and the
-       redirect returns to the page the app was loaded from. */
+    /* ---------- Google sign-in: popup first, redirect only as fallback (v12s) ----------
+       Dec 10, 2026, corrected twice in one day. The first fix (v12g) blamed
+       signInWithPopup for the iPhone failure — wrong: the failure then was
+       the Firebase browser key not allowing the auth handler host, so the
+       handler answered 403 ("The requested action is invalid"). That is
+       fixed now, and a live iPhone test (Dec 10, 04:31) proved the chooser
+       appears and Google returns a code to the handler.
+       What still fails is the REDIRECT round trip itself. signInWithRedirect
+       + getRedirectResult reads the result back through a hidden
+       cross-origin iframe from the auth domain
+       (just-genius-423911-r8.firebaseapp.com/__/auth/iframe), and browsers
+       that partition third-party storage — Safari 16.1+, Chrome 115+,
+       Firefox 109+ — give that iframe a separate storage bucket when the
+       app is served from another domain (stopspeak.netlify.app), so it
+       cannot see what the handler stored. getRedirectResult then resolves
+       null, onAuthStateChanged fires null, no error anywhere — exactly the
+       Dec 10 live test: chooser yes, code returned, app still signed out.
+       Fix (Firebase's own smallest fix): signInWithPopup first everywhere.
+       The pop-up flow posts the result back to the opener with postMessage,
+       so it does not depend on the partitioned iframe read. Redirect is
+       kept only as a fallback when the pop-up cannot open at all
+       (auth/popup-blocked, auth/operation-not-supported-in-this-
+       environment) — and a redirect that comes back empty now says why
+       instead of a bare "didn't complete". The durable fix for redirect
+       is hosting-side (serve /__/auth from the app's own domain — a
+       Netlify proxy to the Firebase handler, or Firebase Hosting) and
+       needs a Console step (add the app-domain handler URL to the OAuth
+       client's redirect URIs); see docs/oauth-setup.md. It is NOT done
+       here. If the pop-up also fails inside an in-app browser, the honest
+       fallback stays: open StopSpeak in Safari, use email sign-in, or
+       continue without signing in. */
     var redirectProvider = "";
     try{ redirectProvider = sessionStorage.getItem("stopspeak-auth-redirect") || ""; }catch(e){}
     var redirectPending = redirectProvider === "google" || redirectProvider === "facebook";
@@ -479,7 +489,7 @@ function initAuth(){
       if(result && result.user){ authBusy = false; authMsg = ""; }
       else if(redirectPending){
         authBusy = false;
-        authMsg = (redirectProvider === "facebook" ? "Facebook" : "Google") + " sign-in didn\u2019t complete. Try again, or continue without signing in.";
+        authMsg = (redirectProvider === "facebook" ? "Facebook" : "Google") + " sign-in didn\u2019t finish \u2014 this browser blocked the return step. Tap the button again to try a pop-up instead, or open StopSpeak in Safari (share \u2192 Open in Safari). You can also continue without signing in.";
         if(view.name === "signin") render();
       }
     }).catch(function(err){
@@ -502,6 +512,24 @@ function initAuth(){
     if(view.name === "signin") render();
   }
 }
+function authRedirectFallback(provider, who){
+  /* Full-page redirect, only when the pop-up cannot open at all. Known
+     limit (v12s): the redirect return step reads the result through a
+     hidden cross-origin iframe from the auth domain, and browsers that
+     partition third-party storage (Safari 16.1+, Chrome 115+, Firefox
+     109+) block that read when the app is not served from the auth
+     domain — StopSpeak is on stopspeak.netlify.app, the auth domain is
+     just-genius-423911-r8.firebaseapp.com. A redirect round trip can
+     therefore come back signed out with no error; getRedirectResult
+     resolves null and the app says so honestly (see initAuth). */
+  try{ sessionStorage.setItem("stopspeak-auth-redirect", who === "Facebook" ? "facebook" : "google"); }catch(e){}
+  firebaseAuth.signInWithRedirect(provider).catch(function(err){
+    try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
+    authBusy = false;
+    authMsg = authErrorMessage(err, who);
+    if(view.name === "signin") render();
+  });
+}
 function signInGoogle(){
   if(authBusy) return;
   if(!firebaseAuth){
@@ -512,42 +540,29 @@ function signInGoogle(){
   authBusy = true; authMsg = ""; render();
   var provider = new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({prompt:"select_account"});
-  if(googleSignInNeedsRedirect()){
-    try{ sessionStorage.setItem("stopspeak-auth-redirect", "google"); }catch(e){}
-    firebaseAuth.signInWithRedirect(provider).catch(function(err){
-      try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
-      authBusy = false;
-      authMsg = authErrorMessage(err);
-      if(view.name === "signin") render();
-    });
-    return;
-  }
-  firebaseAuth.signInWithPopup(provider).catch(function(err){
-    if(err && err.code === "auth/popup-blocked"){
-      try{ sessionStorage.setItem("stopspeak-auth-redirect", "google"); }catch(e){}
-      return firebaseAuth.signInWithRedirect(provider);
-    }
-    authBusy = false;
-    authMsg = authErrorMessage(err);
-    if(view.name === "signin") render();
+  firebaseAuth.signInWithPopup(provider).then(function(){
+    /* Signed in — onAuthStateChanged moves the app on. */
   }).catch(function(err){
-    try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
+    if(err && (err.code === "auth/popup-blocked" ||
+               err.code === "auth/operation-not-supported-in-this-environment")){
+      return authRedirectFallback(provider, "Google");
+    }
     authBusy = false;
     authMsg = authErrorMessage(err);
     if(view.name === "signin") render();
   });
 }
 function signInFacebook(){
-  /* Facebook sign-in (v12p). Same shape as Google: redirect on iOS /
-     in-app browsers, popup on desktop. Needs a Meta app + the Facebook
-     provider enabled in Firebase Console (docs/facebook-setup.md).
-     Until then Firebase throws auth/operation-not-allowed and the app
-     says so honestly ("That sign-in method isn’t turned on") instead of
-     pretending to sign in. No App ID or secret lives in this file —
-     both live in the Firebase Console. Facebook may also refuse OAuth
-     inside some embedded WebViews — then the honest fallback is
-     opening StopSpeak in Safari, or email sign-in, or continuing
-     without signing in. */
+  /* Facebook sign-in (v12p, pop-up first since v12s — same partitioned-
+     storage redirect break as Google, see the v12s note in initAuth).
+     Needs a Meta app + the Facebook provider enabled in Firebase Console
+     (docs/facebook-setup.md). Until then Firebase throws
+     auth/operation-not-allowed and the app says so honestly ("That
+     sign-in method isn\u2019t turned on") instead of pretending to sign
+     in. No App ID or secret lives in this file — both live in the
+     Firebase Console. Facebook may also refuse OAuth inside some embedded
+     WebViews — then the honest fallback is opening StopSpeak in Safari,
+     or email sign-in, or continuing without signing in. */
   if(authBusy) return;
   if(!firebaseAuth){
     authMsg = "Sign-in unavailable. Continue without signing in.";
@@ -557,38 +572,17 @@ function signInFacebook(){
   authBusy = true; authMsg = ""; render();
   var provider = new firebase.auth.FacebookAuthProvider();
   provider.addScope("email");
-  if(googleSignInNeedsRedirect()){
-    try{ sessionStorage.setItem("stopspeak-auth-redirect", "facebook"); }catch(e){}
-    firebaseAuth.signInWithRedirect(provider).catch(function(err){
-      try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
-      authBusy = false;
-      authMsg = authErrorMessage(err, "Facebook");
-      if(view.name === "signin") render();
-    });
-    return;
-  }
-  firebaseAuth.signInWithPopup(provider).catch(function(err){
-    if(err && err.code === "auth/popup-blocked"){
-      try{ sessionStorage.setItem("stopspeak-auth-redirect", "facebook"); }catch(e){}
-      return firebaseAuth.signInWithRedirect(provider);
+  firebaseAuth.signInWithPopup(provider).then(function(){
+    /* Signed in — onAuthStateChanged moves the app on. */
+  }).catch(function(err){
+    if(err && (err.code === "auth/popup-blocked" ||
+               err.code === "auth/operation-not-supported-in-this-environment")){
+      return authRedirectFallback(provider, "Facebook");
     }
     authBusy = false;
     authMsg = authErrorMessage(err, "Facebook");
     if(view.name === "signin") render();
-  }).catch(function(err){
-    try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
-    authBusy = false;
-    authMsg = authErrorMessage(err, "Facebook");
-    if(view.name === "signin") render();
   });
-}
-function googleSignInNeedsRedirect(){
-  var ua = navigator.userAgent || "";
-  var iOS = /iPhone|iPad|iPod/i.test(ua) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var iOSBrowser = /CriOS|FxiOS|EdgiOS/i.test(ua); /* Chrome/Firefox/Edge on iOS: all WKWebView */
-  var inApp = /Muse|FBAN|FBAV|Instagram|Line|Twitter|GSA|\bwv\b|WebView/i.test(ua);
-  return iOS || iOSBrowser || inApp;
 }
 function submitEmailAuth(){
   if(authBusy) return;
@@ -4250,7 +4244,7 @@ function render(){
         (authBusy ? " disabled" : "")+
         '><span class="f-mark" aria-hidden="true">f</span>Sign in with Facebook</button>' +
       '<p class="note">Facebook sign-in is new — it needs a Meta app connected first (see docs/facebook-setup.md). Until then it will say the method isn’t turned on.</p>' +
-      ((window.firebase && googleSignInNeedsRedirect()) ? '<p class="note">On iPhone, sign-in opens Google or Facebook, then returns you to StopSpeak.</p>' : '') +
+      '<p class="note">Sign-in opens a Google or Facebook pop-up. If your browser blocks pop-ups, it falls back to a full-page sign-in instead.</p>' +
       '<p class="or">or with email</p>' +
       '<form id="authForm" novalidate>' +
         '<div class="field"><label for="authEmail">Email</label>' +
@@ -4704,7 +4698,8 @@ function render(){
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope — connect it in the sharing checklist (Client ID wired Dec 10, 2026); Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
-      '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is on the sign-in screen, next to Google and email — same redirect-on-iPhone rule as Google. It needs a Meta app + the Facebook provider enabled in Firebase (docs/facebook-setup.md); until then it honestly says the method isn’t turned on. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
+      '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is on the sign-in screen, next to Google and email — pop-up first, same as Google (v12s). It needs a Meta app + the Facebook provider enabled in Firebase (docs/facebook-setup.md); until then it honestly says the method isn’t turned on. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
+      '<div><b>Google / Facebook sign-in fix (v12s)</b><span>Dec 10, 2026: Google sign-in used to fail on iPhone after the chooser — the code came back but the app stayed signed out, with no error. Root cause: the redirect round trip reads the result through a hidden cross-origin iframe from the auth domain, and browsers that partition third-party storage (Safari 16.1+, Chrome 115+, Firefox 109+) block that read when the app is served from another domain (stopspeak.netlify.app vs just-genius-423911-r8.firebaseapp.com). Fix: pop-up sign-in first for Google and Facebook everywhere; the pop-up posts the result back directly and does not depend on that iframe read. A full-page redirect is kept only if the pop-up cannot open at all, and a redirect that comes back empty now says why instead of a bare “didn’t complete”. Still to prove on a real phone: tap Sign in with Google on iPhone and confirm it lands signed in.</span></div>' +
       '<div><b>Logo (v12r)</b><span>Interim logo supplied by Kyle Dec 10, 2026 — teal speech bubble with white sound waves and dark navy StopSpeak wordmark on white. Shown on a white backing so the dark wordmark reads on light and dark themes. A different design may come later. The previous v12e logo is kept in the repo as assets/stopspeak-logo-v12e.png.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
