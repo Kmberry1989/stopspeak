@@ -175,6 +175,14 @@ a.menu-btn{text-decoration:none;color:inherit}
   background:var(--panel2);z-index:0;font-family:inherit}
 #map .map-fallback{padding:18px;font-size:16px;color:var(--muted)}
 .leaflet-container{font-family:inherit}
+.res-911{display:block;background:#b91c1c;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:8px 0;text-decoration:none}
+.viz-canvas{width:100%;height:80px;border-radius:8px;background:#0f2a3d;display:block;margin-top:8px}
+.layer-box{border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0}
+.tl-bar{position:relative;height:14px;background:var(--surface-muted,#e5e7eb);border-radius:7px;margin:6px 0}
+.tl-mark{position:absolute;top:1px;width:4px;height:12px;border-radius:2px;background:#0b6bcb;transform:translateX(-2px)}
+.tl-watch{background:#b45309}.tl-silence{background:#6b7280}
+.tl-key{display:inline-block;width:10px;height:10px;border-radius:2px;background:#0b6bcb;vertical-align:middle}
+.tl-key.tl-watch{background:#b45309}.tl-key.tl-silence{background:#6b7280}
 .drive-status{font-size:15px;color:var(--muted);margin:10px 2px 0;min-height:22px}
 .drive-status b{color:var(--ink)}
 .about-rows{display:grid;gap:0;font-size:15.5px}
@@ -205,6 +213,23 @@ a.menu-btn{text-decoration:none;color:inherit}
 .score-box small{color:#a9bcc8}
 .notrec-banner{background:#c81e1e;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:18px}
 .safemark-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0}
+.sc-dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#7fa8bd;vertical-align:middle;cursor:pointer}
+.sc-grid3{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:10px 0}
+.sc-grid3 button{width:64px;height:64px;border-radius:50%;font-size:20px;padding:0}
+.sc-grid3 button.on{background:var(--amber);color:var(--amber-ink)}
+.sc-thumb{font-size:40px;background:none;border:2px solid var(--line);border-radius:12px;width:84px;height:84px}
+.sc-thumb.sel{border-color:#1a7f37;background:#0f3d22}
+.sc-hold{border:2px dashed var(--amber);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;margin:10px 0;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;font-size:19px}
+.sc-hold.holding{background:#0f3d22}
+.sc-corner{position:fixed;right:0;bottom:0;width:64px;height:64px;z-index:5;opacity:.02}
+.sc-simmsg{background:#0b1620;border:1px dashed var(--muted);border-radius:8px;padding:8px;font-size:14px;margin:6px 0;white-space:pre-wrap}
+.sc-contactbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
+.sc-sharegrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+@media (max-width:520px){.sc-sharegrid{grid-template-columns:1fr}}
+.sc-sharegrid label{font-size:15px;margin-top:4px}
+.sc-graph{width:100%;height:160px;border:1px solid var(--line);border-radius:8px;background:#0b1620}
+.sc-video{width:100%;max-height:240px;background:#000;border-radius:10px;margin:10px 0}
+.sc-motionbar{display:inline-block;height:14px;width:0%;background:#1a7f37;border-radius:4px;vertical-align:middle}
 .score-head{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700}
 .score-head b{font-size:34px}
 .score-head small{font-size:16px}
@@ -328,6 +353,7 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
   <footer id="footer"></footer>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
@@ -335,6 +361,17 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 <script>
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
+/* ---------- private / test-only options (Kyle, Dec 10, 2026) ----------
+   Anything not actually live and working stays OUT of the public UI:
+   Drive/Sheets sharing (not connected), car Bluetooth disconnect logging
+   (simulated only — the web cannot detect it), and every "Simulate"
+   button. They live in the test page (test-silent-checkin/test.html) and
+   in docs/ only, and in this file behind PRIVATE_OPTIONS. Default:
+   hidden. Kyle can open the app with ?private=1 to see and change the
+   private options himself; the public link never has it. */
+var PRIVATE_OPTIONS = /[?&]private=1/.test(location.search);
+/* Google OAuth Client ID is defined in the Dec 10, 2026 fold-in block
+   (GOOGLE_OAUTH_CLIENT_ID, next to the GIS/Drive/Sheets code below). */
 function esc(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;")
   .replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
@@ -552,8 +589,19 @@ var profile = {
   sendVideoPresence:"no", sendHoldSafe:"no", sendBluetooth:"no", sendMotion:"no",
   /* v12m comprehensive sharing — every one defaults to No (off). */
   driveUpload:"no", sheetsIndex:"no", driveShareAdvance:"no",
+  sheetsWebhookUrl:"", sheetsId:"", googleEmail:"",
   driveFolderId:"", driveFolderLink:"", driveSharedAt:"", driveSharedWith:"",
-  driveTestOpened:"no", driveTestOpenedAt:"", sheetCreated:"no", driveLinkSentAt:""
+  driveTestOpened:"no", driveTestOpenedAt:"", sheetCreated:"no", driveLinkSentAt:"",
+  /* v12n silent check-in fold-in + recording quality — all defaults OFF / Standard. */
+  recordQuality:"standard", recordingDisclosure:"no",
+  safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
+  safetySilentDot:"no", safetyTripleTap:"no", safetyPhoto:"no",
+  contactName2:"", contactPhone2:"",
+  tripHome:"", tripGrace:"15",
+  batteryThreshold:"10", batterySim:"no", batterySimLevel:"45",
+  shareSel:{score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false},
+  shareC1:{score:true,location:true,reason:false,duration:false},
+  shareC2:{score:false,location:false,reason:false,duration:false}
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -581,7 +629,11 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "sendVideoPresence","sendHoldSafe","sendBluetooth","sendMotion",
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
-  "sheetCreated","driveLinkSentAt"];
+  "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
+  "recordQuality","recordingDisclosure","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
+  "tripHome","tripGrace","batteryThreshold","batterySim","batterySimLevel",
+  "shareSel","shareC1","shareC2"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
@@ -597,6 +649,9 @@ function applyProfileData(d){
   PROFILE_FIELDS.forEach(function(k){
     if(d[k] !== undefined && d[k] !== null){ profile[k] = d[k]; changed = true; }
   });
+  if(!profile.shareSel || typeof profile.shareSel !== "object") profile.shareSel = {score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false};
+  if(!profile.shareC1 || typeof profile.shareC1 !== "object") profile.shareC1 = {score:true,location:true,reason:false,duration:false};
+  if(!profile.shareC2 || typeof profile.shareC2 !== "object") profile.shareC2 = {score:false,location:false,reason:false,duration:false};
   return changed;
 }
 function saveProfileLocal(){
@@ -804,6 +859,7 @@ var STR = {
   stopTracking:{en:"Stop tracking", es:"Detener seguimiento"},
   clearRoute:{en:"Clear route", es:"Borrar ruta"},
   futureOptions:{en:"Future options", es:"Opciones futuras"},
+  aboutTitle:{en:"About StopSpeak", es:"Acerca de StopSpeak"},
   route:{en:"Route", es:"Ruta"}, viewRoute:{en:"View route map", es:"Ver mapa de la ruta"},
   backToLog:{en:"Back to log", es:"Volver al registro"},
   log:{en:"Log", es:"Registro"}, share:{en:"Share", es:"Compartir"},
@@ -2563,7 +2619,16 @@ var CUSTOM = [
   {key:"borrowed", label:"This isn’t my vehicle",
    line:"Officer, this is not my vehicle. I do not have its registration with me. I will keep my hands on the wheel — please tell me what you need.",
    lineEs:"Oficial, este no es mi vehículo. No tengo su registro conmigo. Mantendré las manos en el volante; por favor, dígame qué necesita.",
-   does:"Hands on the wheel."}
+   does:"Hands on the wheel."},
+  {key:"officer-name", label:"May I have your name and badge number?",
+   line:"Officer, may I have your name and badge number, please?",
+   does:"Wait for the answer. Write down what the officer says — do not guess it later."},
+  {key:"officer-bodycam", label:"Is your body camera on?",
+   line:"Officer, is your body camera on?",
+   does:"Wait for the answer. The app does not record whether the officer answers yes or no."},
+  {key:"recording-disclosure", label:"I am recording this stop",
+   line:"Officer, I want you to know I am recording this stop.",
+   does:"Only offered when the recording-disclosure setting is on in Setup. Draft wording — attorney review owed."}
 ];
 var PASSENGER_CUSTOM = [
   {key:"passenger-id", label:"I’m a passenger, not the driver", line:PASSENGER_ID,
@@ -2747,6 +2812,9 @@ function reportCardHtml(){
   }).join("");
   return '<div class="rows compact">' +
     '<div><span>Reason for the stop</span><b>' + esc(stopReasonText()) + '</b></div>' +
+    (stop.officerName ? '<div><span>Officer name</span><b>' + esc(stop.officerName) + '</b></div>' : "") +
+    (stop.officerBadge ? '<div><span>Badge number</span><b>' + esc(stop.officerBadge) + '</b></div>' : "") +
+    (stop.outcome ? '<div><span>Outcome</span><b>' + esc(stop.outcome) + '</b></div>' : "") +
     '<div><span>Date / time</span><b>' + esc(fmtWall(stop.createdAt)) + '</b></div>' +
     '<div><span>Stopwatch</span><b>' + esc(stop.duration || fmtElapsed(elapsed())) + '</b></div>' +
     '<div><span>Status</span><b>' + (stop.interrupted ? "Interrupted" : "Ended normally") + '</b></div>' +
@@ -2761,6 +2829,7 @@ function reportCardHtml(){
     '</div>' +
     (sc ? stopScoreHtml() : '<p class="note">Stop Score was not calculated for this stop.</p>') +
     '<h2 style="margin-top:14px">Trigger log</h2><div class="score-factors">' + (logRows || '<p class="note">Nothing was logged.</p>') + '</div>' +
+    triggerTimelineHtml() +
     '<p class="score-disclaimer">' + esc(STOP_SCORE_DISCLAIMER) + '</p>';
 }
 function reportCardText(){
@@ -2772,6 +2841,9 @@ function reportCardText(){
   for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "WATCH"){ w = stop.used[i]; break; }
   var lines = ["REPORT CARD",
     "Reason for the stop: " + stopReasonText(),
+    "Officer name: " + (stop.officerName || "Not recorded"),
+    "Badge number: " + (stop.officerBadge || "Not recorded"),
+    "Outcome: " + (stop.outcome || "Not recorded"),
     "Date / time: " + fmtWall(stop.createdAt),
     "Stopwatch: " + (stop.duration || fmtElapsed(elapsed())),
     "Status: " + (stop.interrupted ? "Interrupted" : "Ended normally"),
@@ -2877,6 +2949,10 @@ var steps = [
     return opts("alertWhen",[["never","Never"],["start","A stop starts"],
       ["stopped","Recording stops"],["long","Stop lasts over 15 minutes"]]);
   }},
+ {id:"contact2", when:function(){ return !!profile.contactName.trim(); }, title:"A second emergency contact?", body:function(){
+    return '<p class="sub">Optional. Leave blank for none. Two contacts are needed for the duress stand-down: both must confirm by voice or video before a duress alarm can be stood down.</p>' +
+      textField("contactName2","Second contact — name","") + textField("contactPhone2","Second contact — mobile","", "tel");
+  }},
  {id:"location", title:"Use your location during a stop?", body:function(){
     return opts("locationPerm",[["precise","Yes, precise"],["approx","Approximate only"],["off","No"]]);
   }},
@@ -2890,12 +2966,17 @@ var steps = [
    Nothing in this group auto-sends, auto-shares, or auto-posts.
    Items that need a server or native code stay as preferences with an
    honest "not active in web prototype" note, never faked. The check-in,
-   video, hold-to-show-safe, Bluetooth, and motion options are test
-   options first, in the silent check-in test page. */
+   video, hold-to-show-safe, and motion options are live in the app now
+   (v12n). Car Bluetooth disconnect logging is simulated only and stays
+   in the private / test area (?private=1), never in the public UI. */
  {id:"safetyLowBattery", title:"Quietly log your last location if your battery gets low?", body:function(){
     return '<p class="note">Safety choices — each one defaults to No, and nothing here sends, shares, or posts anything on its own.</p>' +
       opts("safetyLowBattery",[["no","No"],["yes","Yes"]]) +
       '<p class="note">Yes only writes a note in the log — the time and your last known location — so a dying phone is not read as danger. Nothing is sent unless you also choose to send it. On an iPhone, Safari does not expose the battery level, so this cannot fire from a real reading there.</p>';
+  }},
+ {id:"batteryThreshold", when:function(){ return profile.safetyLowBattery==="yes"; }, title:"At what battery level should the low-battery alert fire?", body:function(){
+    return opts("batteryThreshold",[["5","5%"],["10","10%"],["15","15%"],["20","20%"]]) +
+      '<p class="note">Only if you also choose to send it (last step in this group). The reading comes from the phone itself on Android Chrome. On an iPhone, Safari does not expose the battery level, so the automatic trigger cannot fire from a real reading there.</p>';
   }},
  {id:"safetyLocationHold", title:"Keep your last known location after a stop?", body:function(){
     return opts("safetyLocationHold",[["no","No"],["yes","Yes"]]) +
@@ -2915,7 +2996,7 @@ var steps = [
   }},
  {id:"safetyAudioCheck", title:"Audio check-ins — should the app ask “Are you okay?”", body:function(){
     return opts("safetyAudioCheck",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">Test option first — try it in the silent check-in test page before relying on it. A calm voice, one question, only at the interval you choose. A spoken answer never proves safety on its own — a driver can be forced to answer.</p>';
+      '<p class="note">A calm voice, one question, only at the interval you choose. A spoken answer never proves safety on its own — a driver can be forced to answer.</p>';
   }},
  {id:"checkinFreq", when:function(){ return profile.safetyAudioCheck==="yes" || profile.safetyScreenCheck==="yes"; }, title:"How often should the app check in?", body:function(){
     return opts("checkinFreq",[["1","Every 1 minute"],["2","Every 2 minutes"],["5","Every 5 minutes"],["10","Every 10 minutes"],["15","Every 15 minutes"],["30","Every 30 minutes"]]) +
@@ -2925,32 +3006,57 @@ var steps = [
     return opts("safetyScreenCheck",[["no","No"],["yes","Yes"]]) +
       '<p class="note">Same interval as audio check-ins. A small, quiet prompt you can dismiss — no flashing, no full-screen takeover, never blocking the Live screen. Audio check-ins stay at the interval you choose, calm voice, one question.</p>';
   }},
- {id:"safeWords", when:function(){ return profile.safetyAudioCheck==="yes"; }, title:"Set a safe word and a duress word?", body:function(){
+ {id:"safeWords", when:function(){ return profile.safetyMarkSafe==="yes" || profile.safetyAudioCheck==="yes"; }, title:"Set a safe word and a duress word?", body:function(){
     return textField("safeWord","Safe word — means “I really am safe”","e.g. heading home") +
       textField("duressWord","Duress word — shows the identical safe screen, but alerts your contact differently","e.g. all good here") +
-      '<p class="note">Leave blank for none. Agree them with your contact in advance, out loud, never in a message. Never use a published example — a published code is a compromised code. In real use they are never shown on the check-in screen and never written in the log.</p>';
+      '<p class="note">Leave blank for none. Agree them with your contact in advance, out loud, never in a message. Never use a published example — a published code is a compromised code. In real use they are never shown on the check-in screen and never written in the log.</p>' +
+      textField("safePin","Safe PIN","e.g. 4821","password") +
+      textField("duressPin","Duress PIN — shows the identical safe screen, but alerts your contact differently","e.g. 7395","password") +
+      textField("safePattern","Safe pattern (numbers 1–9 in order, e.g. 1-2-3-6)","e.g. 1-2-3-6") +
+      textField("duressPattern","Duress pattern","e.g. 1-4-7-8-9") +
+      textField("secQuestion","Security question (weak method — answers can be guessed or forced)","e.g. What street did you grow up on?") +
+      textField("secAnswer","Answer to the security question","e.g. Maple");
+  }},
+ {id:"silentDot", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"A hidden silent button to mark safe?", body:function(){
+    return opts("safetySilentDot",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes adds a small, ordinary-looking dot on the log screen after a stop — tap it and you are marked safe, with no banner, no sound, no vibration. Like a bank-robbery button: it looks like nothing.</p>';
+  }},
+ {id:"silentTripleTap", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"Triple-tap the corner to mark safe?", body:function(){
+    return opts("safetyTripleTap",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes turns the bottom-right corner of the log screen into a silent check-in: three quick taps there mark you safe. A stand-in for a double-blink check, which needs a native app and a front camera that watches your eyes.</p>';
+  }},
+ {id:"silentPhoto", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"Photo or thumbs-up check-in?", body:function(){
+    return opts("safetyPhoto",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes lets you check in with a thumbs-up tap or a photo after a stop. Weak method, said plainly: a photo proves presence, not freedom — it can be forced. The photo stays on this phone; it is never sent.</p>';
   }},
  {id:"safetyVideoPresence", title:"Video presence check?", body:function(){
     return opts("safetyVideoPresence",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">Test option first, in the silent check-in test page. The front camera watches for presence and motion only — NO facial recognition, no face matching, no identity. If you go off-screen or motion stops for a while, it logs “possibly in danger” only — never confirmed danger, never auto-dispatch. Darkness, looking away, leaning out of frame, a covered camera, or the phone moving will all false-trigger.</p>';
+      '<p class="note">The front camera watches for presence and motion only — NO facial recognition, no face matching, no identity. If you go off-screen or motion stops for a while, it logs “possibly in danger” only — never confirmed danger, never auto-dispatch. Darkness, looking away, leaning out of frame, a covered camera, or the phone moving will all false-trigger.</p>';
   }},
  {id:"safetyHoldSafe", title:"Hold-to-show-safe button?", body:function(){
     return opts("safetyHoldSafe",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">Test option first, in the silent check-in test page. A large area you keep a finger on to show you are safe; releasing it starts the not-confirmed-safe timer after a short grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
+      '<p class="note">A large area you keep a finger on to show you are safe; releasing it starts the not-confirmed-safe timer after a short grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
   }},
- {id:"safetyBluetooth", title:"Log it if your phone disconnects from car Bluetooth?", body:function(){
+ {id:"safetyBluetooth", when:function(){ return PRIVATE_OPTIONS; }, title:"Log it if your phone disconnects from car Bluetooth?", body:function(){
     return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) +
       '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. Honest limit: a web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. In this web app this is a saved preference, not active; try the simulated version in the test page.</p>';
   }},
  {id:"safetyMotion", title:"Log hard braking, sudden acceleration, and big phone movements?", body:function(){
     return opts("safetyMotion",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">Test option first, in the silent check-in test page. Measured events only — e.g. “sudden braking, speed fell 35 mph in 2 seconds” — never a label like “reckless”. A pothole, a bumpy road, or a phone sliding off a seat will false-trigger.</p>';
+      '<p class="note">Measured events only — e.g. “sudden braking, speed fell 35 mph in 2 seconds” — never a label like “reckless”. A pothole, a bumpy road, or a phone sliding off a seat will false-trigger.</p>';
   }},
- {id:"safetyDriveExport", title:"Also save a copy to Google Drive after a stop?", body:function(){
+ {id:"safetyDriveExport", when:function(){ return PRIVATE_OPTIONS; }, title:"Also save a copy to Google Drive after a stop?", body:function(){
     return opts("safetyDriveExport",[["no","No"],["yes","Yes"]]) +
       '<p class="note">Not active in the web prototype yet — it needs Google sign-in and a server step to upload reliably. Your choice is saved for when it is built. Only the narrow drive.file scope would ever be used — files this app creates, never your whole Drive. Sharing a Drive file is always your action in Drive, afterwards.</p>';
   }},
- {id:"safetySend", when:function(){ return !!profile.contactName.trim() && SAFETY_SEND_TRIGGERS.some(function(t){ return profile[t.on]==="yes"; }); }, title:"Send status updates to your contact?", body:function(){ return safetySendStepHtml(); }},
+ {id:"safetySend", when:function(){ return !!profile.contactName.trim() && safetySendTriggersShown().some(function(t){ return profile[t.on]==="yes"; }); }, title:"Send status updates to your contact?", body:function(){ return safetySendStepHtml(); }},
+ {id:"shareLists", when:function(){ return !!profile.contactName.trim(); }, title:"What may be shared with each contact?", body:function(){ return shareListsStepHtml(); }},
+ {id:"tripSetup", title:"Trip / arrival check-in — where is home?", body:function(){
+    return '<p class="note">Optional. Set your home address once, and the trip check-in on the Ready screen is ready to go: pick a destination and an ETA, and if you do not check in as arrived by ETA plus the grace period, your contact gets a “not confirmed arrived” heads-up — never a danger claim, never to the police, never public. A late arrival clears it.</p>' +
+      textField("tripHome","Home address","e.g. 123 Main St, Kokomo, IN") +
+      opts("tripGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) +
+      '<p class="note">The grace period after your ETA before the heads-up.</p>';
+  }},
  {id:"storage", title:"Save the recording where?", body:function(){
     return opts("storage",[["local","Phone only"],["upload","Phone and upload"]]) +
       '<p class="note">Phone only is the default. Upload only happens if you pick it ' +
@@ -2976,26 +3082,37 @@ var steps = [
    All opt-in, default off. Honest states throughout — nothing is
    faked as shared or uploaded. The web app cannot change Drive
    sharing silently; the driver confirms in Drive or taps Send. */
- {id:"driveUpload", title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
+ {id:"driveUpload", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
     return opts("driveUpload",[["no","No"],["yes","Yes"]]) +
       '<p class="note">After a stop, the recording, the log, and the report card go to BOTH Firebase Storage (existing — only if you picked “Phone and upload” and you are signed in) AND Google Drive (new). Same files, timestamped names. Drive upload needs Google sign-in, the narrow drive.file scope (files this app creates, never your whole Drive), and network. Drive is not connected yet — this saves your choice, and the upload starts working once Drive is connected.</p>' +
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so Drive upload is not available here — your choice is saved for the main app.</p>' : "");
   }},
- {id:"sheetsIndex", title:"Do you want a Sheet row for each stop?", body:function(){
+ {id:"recordingDisclosure", title:"Tell the officer you are recording?", body:function(){
+    return opts("recordingDisclosure",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">When Yes, the \u201cTell the officer\u201d screen offers one extra calm tap line: \u201cOfficer, I want you to know I am recording this stop.\u201d It is never spoken automatically — you tap it. Draft wording, attorney review owed. It does not change the opening line.</p>';
+  }},
+ {id:"sheetsIndex", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want a Sheet row for each stop?", body:function(){
     return opts("sheetsIndex",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">One row per stop in your Google Sheet — date/time, duration, reason, Stop Score, location + Maps link, battery, status, officer name/badge, outcome, Drive link, Firebase path. The Sheet is the index pointing at the Drive folder. It needs the Apps Script webhook / Cloud Function route; rows queue offline and sync when you are back online. Not set up yet — this saves your choice.</p>' +
+      '<p class="note">One row per stop in your Google Sheet — date/time, duration, reason, Stop Score, location + Maps link, battery, status, officer name/badge, outcome, Drive link, Firebase path. The Sheet is the index pointing at the Drive folder. Rows queue offline and sync when you are back online.</p>' +
+      textField("sheetsWebhookUrl", "Apps Script webhook URL (interim route — paste yours)", "https://script.google.com/macros/s/…/exec") +
+      textField("sheetsId", "Google Sheet ID (Sheets API route — only if Google is connected)", "From your Sheet URL, between /d/ and /edit") +
+      '<p class="note">Two routes, webhook first: paste the Apps Script web-app URL from docs/oauth-setup.md Step 6 (no Google sign-in needed for this route), or connect Google and set a Sheet ID for the Sheets API v4 route. The webhook URL lives only on this phone — never hard-coded in the shared page. Until one is set, rows queue on this phone and say so honestly.</p>' +
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so the Sheet index is not available here — your choice is saved for the main app.</p>' : "");
   }},
- {id:"driveShareAdvance", when:function(){ return !!profile.contactName.trim(); }, title:"Do you want your Drive folder shared viewer-only with your contact in advance?", body:function(){
+ {id:"driveShareAdvance", when:function(){ return PRIVATE_OPTIONS && !!profile.contactName.trim(); }, title:"Do you want your Drive folder shared viewer-only with your contact in advance?", body:function(){
     return opts("driveShareAdvance",[["no","No"],["yes","Yes"]]) +
       '<p class="note">Your StopSpeak Drive folder is shared viewer-only with ' + esc(profile.contactName.trim()) + ' ahead of time, so the link works the moment it is sent — never editor, never anyone-with-the-link, never public. It needs ' + esc(profile.contactName.trim()) + '’s Google account for viewer access. The web app cannot change Drive sharing silently — you confirm it in Drive, or the app opens the share flow for you.</p>';
   }},
- {id:"sharingChecklist", title:"Sharing checklist", body:function(){ return sharingChecklistHtml(); }},
- {id:"sendSharedLink", when:function(){ return !!profile.contactName.trim(); }, title:"Send the shared Drive link to your contact?", body:function(){ return sendSharedLinkHtml(); }},
+ {id:"sharingChecklist", when:function(){ return PRIVATE_OPTIONS; }, title:"Sharing checklist", body:function(){ return sharingChecklistHtml(); }},
+ {id:"sendSharedLink", when:function(){ return PRIVATE_OPTIONS && !!profile.contactName.trim(); }, title:"Send the shared Drive link to your contact?", body:function(){ return sendSharedLinkHtml(); }},
  {id:"video", title:"Record video too?", body:function(){
     return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) +
       '<p class="note">Audio only is the default. Video uses the camera, much more battery, ' +
       'and much more storage than audio.</p>';
+  }},
+ {id:"recordQuality", when:function(){ return profile.recordVideo==="on"; }, title:"Recording quality?", body:function(){
+    return opts("recordQuality",[["standard","Standard — about 8 MB a minute"],["compact","Compact — about 4 MB a minute"],["audio","Audio-only — about 0.5 MB a minute"]]) +
+      '<p class="note">Standard is the default and stays the default: MP4 (H.264/AAC), 720p / 24 fps, about 1 Mbps video + 64 kbps audio — a 4-minute stop is about 30 MB. Compact drops to about 0.5 Mbps video at 540p, about 4 MB a minute. Audio-only records no video at all. Bitrates are hints — some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</p>';
   }},
  {id:"firearm", title:"Mention a firearm in your car?", body:function(){
     return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
@@ -3042,6 +3159,13 @@ var steps = [
    in Setup (abductor-takeover concern). In this web app, sending is
    always a draft the driver taps Send on — true automatic sending
    needs a server (Twilio / Firebase push) and is not built yet. */
+function safetySendTriggersShown(){
+  /* Private-only triggers (Bluetooth: simulated only) stay out of the
+     public send list. Everything shown here is a live-working check. */
+  return SAFETY_SEND_TRIGGERS.filter(function(t){
+    return PRIVATE_OPTIONS || t.on !== "safetyBluetooth";
+  });
+}
 var SAFETY_SEND_TRIGGERS = [
   {on:"safetyLowBattery", send:"sendLowBattery", label:"Battery low — last known location"},
   {on:"safetyMarkSafe", send:"sendNotSafe", label:"Not marked safe after the grace period"},
@@ -3068,7 +3192,7 @@ function safetySendPreviewText(send){
 }
 function safetySendStepHtml(){
   var h = '<p class="note">For each safety check you turned on, choose whether your contact (' + esc(profile.contactName.trim()) + ') should also get a status message about it. Each defaults to No. In this web app a message is a draft you tap Send on — nothing sends itself; true automatic sending needs a server and is not built yet.</p>';
-  SAFETY_SEND_TRIGGERS.forEach(function(t){
+  safetySendTriggersShown().forEach(function(t){
     if(profile[t.on] !== "yes") return;
     h += '<p class="sub" style="margin:12px 0 4px"><b>' + esc(t.label) + '</b></p>' +
       opts(t.send, [["no","No — log only"],["yes","Yes — send to " + profile.contactName.trim()]]) +
@@ -3104,6 +3228,13 @@ function sharingChecklistHtml(){
     profile.driveUpload === "yes"
       ? "On — waiting for Drive to be connected (Google sign-in + drive.file scope + network still needed)"
       : "Off", "");
+  h += row("Google Drive connection",
+    googleStatusText() + (googleMsg ? " " + googleMsg : ""),
+    googleConnected()
+      ? '<button type="button" class="menu-btn" data-act="google-disconnect">Disconnect Google</button>'
+      : (googleClientIdReady()
+        ? '<button type="button" class="menu-btn" data-act="google-connect">Connect Google Drive / Sheets</button>'
+        : '<span class="note">Needs Google sign-in in Cloud Console first — see docs/oauth-setup.md.</span>'));
   h += row("Drive folder",
     profile.driveFolderLink ? "Folder link saved: " + profile.driveFolderLink : "No Drive folder yet — connect Drive first, then the folder link goes here.", "");
   h += row("Drive folder shared with " + (c || "your contact") + "?",
@@ -3128,7 +3259,7 @@ function sharingChecklistHtml(){
       : "");
   h += '</div><h2 style="margin-top:14px">How to share the folder (step by step)</h2><div class="score-factors">' +
     '<div class="score-factor"><span>1. Turn on Drive upload above.</span></div>' +
-    '<div class="score-factor"><span>2. Connect Google Drive (sign in, allow the drive.file scope) — the connection step is still to come; until then this choice is saved.</span></div>' +
+    '<div class="score-factor"><span>2. Tap \u201cConnect Google Drive / Sheets\u201d above and sign in (drive.file scope — only files StopSpeak creates). Until then, this choice is saved and nothing uploads.</span></div>' +
     '<div class="score-factor"><span>3. In Drive, open the StopSpeak folder → Share → add ' + esc(c || "your contact") + '’s Google account → Viewer → Send (or copy the link).</span></div>' +
     '<div class="score-factor"><span>4. Tap “I shared it in Drive” above.</span></div>' +
     '<div class="score-factor"><span>5. Open the link yourself, as a test — or ask ' + esc(c || "your contact") + ' to open it — then tap “I opened the test link”.</span></div>' +
@@ -3144,6 +3275,7 @@ function sendSharedLinkHtml(){
       '<button type="button" class="menu-btn" data-act="share-drive-link">Share the link…</button></div>';
     if(profile.driveLinkSentAt)
       h += '<p class="note"><b>Shared with ' + esc(c) + ' on ' + esc(profile.driveLinkSentAt) + '.</b></p>';
+  h += scDriveLinkPreviewsHtml();
   } else {
     h += '<p class="note"><b>No Drive folder link yet, so there is nothing to send.</b> Turn on Drive upload, connect Drive, and share the folder (previous step) — then this step shows the real link and the Send button. The walkthrough is on the checklist step.</p>';
   }
@@ -3160,6 +3292,7 @@ function stepIndex(id){
 function setScreen(where, pct, mainHtml, footerHtml){
   if(leafletMap){ try{ leafletMap.remove(); }catch(e){} leafletMap = null;
     routeLine = null; posMarker = null; }
+  scMapReset();
   /* v12f: no header / screen-name span any more — the <h1> is the title. */
   $("bar").style.width = pct + "%";
   $("main").innerHTML = mainHtml;
@@ -3167,6 +3300,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
   $("main").scrollTop = 0;
   updateRecPill();
   attachPreview();
+  scAfterRender();
   document.querySelectorAll("[data-bind]").forEach(function(el){
     el.addEventListener("input", function(){
       if(el.dataset.bind === "speechRate"){
@@ -3201,6 +3335,829 @@ function trLabel(label){
 function backBtn(label){ return '<button type="button" class="btn" data-act="back">'+trLabel(label||"Back")+'</button>'; }
 function nextBtn(label){ return '<button type="button" class="btn primary" data-act="next">'+trLabel(label||"Next")+'</button>'; }
 
+/* ============================================================================
+   StopSpeak — Dec 10, 2026 fold-in (v12n base, HEAD 78df3f3)
+   1. Emergency / Resources (assets/emergency-resources.json)
+   2. Pre-trip map layers: ALPR / cameras (Overpass/OSM) + INDOT WZDx
+   3. Real Google Drive export + Sheets append (GIS OAuth, placeholder ID)
+   4. Optional audio visualizer (off by default, never labels a sound)
+   5. Officer name/badge + outcome fields (opt-in, never invented)
+   Nothing here auto-dials, auto-texts, auto-posts, or auto-sends anything.
+   Attorney-review wording elsewhere in the app is untouched.
+   ========================================================================== */
+
+/* ---------- Google Identity Services (Drive + Sheets) ---------- */
+/* Placeholder only — replace with the real Client ID from Google Cloud
+   Console (docs/oauth-setup.md Step 4). While this placeholder is here,
+   every Drive/Sheets button honestly says "Not connected" and does
+   nothing fake. The Client ID is public by design; the access token
+   lives in memory only and is never written to storage. */
+var GOOGLE_OAUTH_CLIENT_ID = "YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com";
+var DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+var SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+var googleToken = null, googleTokenClient = null, googleMsg = "", driveExportMsg = "", sheetsMsg = "";
+function googleClientIdReady(){
+  return GOOGLE_OAUTH_CLIENT_ID && GOOGLE_OAUTH_CLIENT_ID.indexOf("YOUR_GOOGLE") !== 0 &&
+    GOOGLE_OAUTH_CLIENT_ID.indexOf(".apps.googleusercontent.com") > 0;
+}
+function googleConnected(){ return !!googleToken; }
+function googleStatusText(){
+  if(googleConnected()) return "Connected as " + (profile.googleEmail || "your Google account") +
+    " — drive.file scope only (files StopSpeak creates, never your whole Drive).";
+  if(!googleClientIdReady()) return "Not connected — needs Google sign-in in Cloud Console. " +
+    "No Client ID is set up yet, so nothing is uploaded or shared. See docs/oauth-setup.md.";
+  return "Not connected — tap Connect Google Drive and sign in (drive.file + Sheets scopes).";
+}
+function loadGisScript(cb){
+  if(window.google && google.accounts && google.accounts.oauth2) return cb(true);
+  var s = document.createElement("script");
+  s.src = "https://accounts.google.com/gsi/client";
+  s.onload = function(){ cb(!!(window.google && google.accounts && google.accounts.oauth2)); };
+  s.onerror = function(){ cb(false); };
+  document.head.appendChild(s);
+}
+function connectGoogle(){
+  if(!googleClientIdReady()){
+    googleMsg = "Not connected — needs Google sign-in in Cloud Console. " +
+      "Create the OAuth Client ID first (docs/oauth-setup.md Steps 1–4), then replace " +
+      "GOOGLE_OAUTH_CLIENT_ID in this page. Nothing was connected and nothing was uploaded.";
+    render(); return;
+  }
+  loadGisScript(function(ok){
+    if(!ok){ googleMsg = "Could not load Google sign-in (network?). Try again when you are online."; render(); return; }
+    try{
+      if(!googleTokenClient){
+        googleTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_OAUTH_CLIENT_ID,
+          scope: DRIVE_SCOPE + " " + SHEETS_SCOPE + " openid email",
+          callback: function(resp){
+            if(resp && resp.access_token){
+              googleToken = resp.access_token;
+              driveApi("https://www.googleapis.com/drive/v3/about?fields=user", {})
+                .then(function(r){ return r.json(); }).then(function(j){
+                  if(j && j.user && j.user.emailAddress){ profile.googleEmail = j.user.emailAddress; saveProfileNow(false); }
+                }).catch(function(){});
+              googleMsg = "Connected to Google Drive / Sheets.";
+              flushExportQueue();
+              render();
+            } else {
+              googleMsg = "Google sign-in did not return a token. Nothing was connected.";
+              render();
+            }
+          }
+        });
+      }
+      googleTokenClient.requestAccessToken({prompt:"consent"});
+    }catch(e){ googleMsg = "Google sign-in failed: " + (e && e.message ? e.message : "unknown error"); render(); }
+  });
+}
+function disconnectGoogle(){
+  googleToken = null; googleTokenClient = null;
+  profile.googleEmail = ""; saveProfileNow(false);
+  googleMsg = "Disconnected from Google. Nothing further will upload until you connect again.";
+  render();
+}
+function driveApi(url, opts){
+  opts = opts || {};
+  opts.headers = opts.headers || {};
+  opts.headers["Authorization"] = "Bearer " + googleToken;
+  return fetch(url, opts);
+}
+
+/* ---------- Offline export queue (IndexedDB "exportQueue") ---------- */
+function queueExportJob(job){
+  job.id = job.kind + ":" + (job.stopId || "nostop") + ":" + Date.now();
+  job.queuedAt = new Date().toISOString();
+  job.status = "queued";
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("exportQueue", "readwrite");
+      tx.objectStore("exportQueue").put(job);
+      tx.oncomplete = function(){ resolve(job); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  }).catch(function(){ return null; });
+}
+function listExportQueue(){
+  return openDb().then(function(db){
+    return new Promise(function(resolve, reject){
+      var req = db.transaction("exportQueue", "readonly").objectStore("exportQueue").getAll();
+      req.onsuccess = function(){ resolve(req.result || []); };
+      req.onerror = function(){ reject(req.error); };
+    });
+  }).catch(function(){ return []; });
+}
+function deleteExportJob(id){
+  return openDb().then(function(db){
+    return new Promise(function(resolve){
+      var tx = db.transaction("exportQueue", "readwrite");
+      tx.objectStore("exportQueue").delete(id);
+      tx.oncomplete = function(){ resolve(); }; tx.onerror = function(){ resolve(); };
+    });
+  }).catch(function(){});
+}
+/* Best-effort retry of queued jobs. Only runs when the thing a job needs
+   is actually available (Google connected / webhook URL set). Honest
+   states only: a job stays "queued" until its upload really succeeds. */
+function flushExportQueue(){
+  listExportQueue().then(function(jobs){
+    jobs.forEach(function(job){
+      if(job.kind === "sheets" && (profile.sheetsWebhookUrl || (googleConnected() && profile.sheetsId))){
+        sheetsAppendRow(job.row).then(function(ok){ if(ok) deleteExportJob(job.id); });
+      } else if(job.kind === "drive" && googleConnected()){
+        driveUploadStopFiles(job.stopId, true).then(function(ok){ if(ok) deleteExportJob(job.id); });
+      }
+    });
+  });
+}
+
+/* ---------- Drive: folder + resumable upload ---------- */
+function driveFileName(base, ext){
+  var d = stop ? new Date(stop.createdAt) : new Date();
+  function p(n){ return (n < 10 ? "0" : "") + n; }
+  return "stopspeak-" + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    "-" + p(d.getHours()) + p(d.getMinutes()) + "-" + base + "." + ext;
+}
+function ensureDriveFolder(){
+  var q = encodeURIComponent("name = 'StopSpeak' and mimeType = 'application/vnd.google-apps.folder' and trashed = false");
+  return driveApi("https://www.googleapis.com/drive/v3/files?q=" + q + "&fields=files(id,name,webViewLink)")
+    .then(function(r){ if(!r.ok) throw new Error("drive search " + r.status); return r.json(); })
+    .then(function(j){
+      if(j.files && j.files.length){
+        profile.driveFolderId = j.files[0].id;
+        profile.driveFolderLink = j.files[0].webViewLink || ("https://drive.google.com/drive/folders/" + j.files[0].id);
+        saveProfileNow(false); return j.files[0].id;
+      }
+      return driveApi("https://www.googleapis.com/drive/v3/files", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:"StopSpeak", mimeType:"application/vnd.google-apps.folder"})
+      }).then(function(r){ if(!r.ok) throw new Error("drive mkdir " + r.status); return r.json(); })
+      .then(function(f){
+        profile.driveFolderId = f.id;
+        profile.driveFolderLink = "https://drive.google.com/drive/folders/" + f.id;
+        saveProfileNow(false); return f.id;
+      });
+    });
+}
+function driveUploadFile(name, blob, folderId){
+  return driveApi("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({name:name, parents:[folderId], mimeType:blob.type || "application/octet-stream"})
+  }).then(function(r){
+    if(!r.ok) throw new Error("drive upload init " + r.status);
+    var loc = r.headers.get("Location");
+    if(!loc) throw new Error("drive upload: no session URL");
+    return fetch(loc, {method:"PUT", headers:{"Content-Type":blob.type || "application/octet-stream"}, body:blob});
+  }).then(function(r){ if(!r.ok) throw new Error("drive upload " + r.status); return r.json(); });
+}
+function stopExportFiles(){
+  var files = [];
+  try{ files.push({name:driveFileName("log", "txt"), blob:new Blob([logText().join("\n")], {type:"text/plain"})}); }catch(e){}
+  try{ files.push({name:driveFileName("report-card", "txt"), blob:new Blob([reportCardText().join("\n")], {type:"text/plain"})}); }catch(e){}
+  return files;
+}
+/* Upload this stop's log + report card (+ recording when it is on this
+   phone) to the StopSpeak folder in the driver's Drive. Returns a promise
+   of true/false. Never changes sharing — sharing is always the driver's
+   own action in Drive, afterwards. */
+function driveUploadStopFiles(stopId, fromQueue){
+  if(!stop || (stopId && stop.incidentId !== stopId)) return Promise.resolve(false);
+  if(!googleConnected()) return Promise.resolve(false);
+  driveExportMsg = "Uploading to Google Drive…";
+  if(view.name === "log") render();
+  return ensureDriveFolder().then(function(folderId){
+    var files = stopExportFiles();
+    var chain = Promise.resolve();
+    files.forEach(function(f){
+      chain = chain.then(function(){ return driveUploadFile(f.name, f.blob, folderId); });
+    });
+    /* Recording, when it is saved on this phone. */
+    chain = chain.then(function(){
+      return loadPersistedChunks(stop.incidentId).catch(function(){ return []; });
+    }).then(function(rows){
+      if(!rows || !rows.length) return null;
+      var seen = {}, parts = [];
+      rows.forEach(function(r){ if(!seen[r.seq]){ seen[r.seq] = true; parts.push(r); } });
+      parts.sort(function(a, b){ return a.seq - b.seq; });
+      var type = (stop && stop.mime) || parts[0].type || "audio/webm";
+      var ext = type.indexOf("mp4") >= 0 ? "mp4" : (type.indexOf("ogg") >= 0 ? "ogg" : "webm");
+      return driveUploadFile(driveFileName("recording", ext),
+        new Blob(parts.map(function(p){ return p.data; }), {type:type}), folderId);
+    });
+    return chain.then(function(){
+      driveExportMsg = "Uploaded to your Drive StopSpeak folder" +
+        (profile.driveFolderLink ? " — " + profile.driveFolderLink : "") + ".";
+      if(view.name === "log") render();
+      return true;
+    });
+  }).catch(function(e){
+    driveExportMsg = "Drive upload failed (" + (e && e.message ? e.message : "network") +
+      "). The files are still on this phone — try again when you are online.";
+    if(view.name === "log") render();
+    return false;
+  });
+}
+function driveUploadNow(){
+  if(!googleConnected()){
+    if(!googleClientIdReady()){
+      driveExportMsg = "Not connected — needs Google sign-in in Cloud Console. " +
+        "No Client ID is set up yet, so nothing was uploaded. The stop is still on this phone.";
+    } else {
+      driveExportMsg = "Not connected to Google yet — tap Connect Google Drive in Setup first. " +
+        "This stop is queued and will upload when you connect.";
+      queueExportJob({kind:"drive", stopId:stop ? stop.incidentId : ""});
+    }
+    render(); return;
+  }
+  driveUploadStopFiles(stop ? stop.incidentId : "", false);
+}
+
+/* ---------- Sheets: one row per stop ---------- */
+function sheetsRowForStop(){
+  if(!stop) return null;
+  var triggers = stop.used.map(function(u){ return u.id + " " + u.at; }).join("; ");
+  var notes = [];
+  if(stop.officerName) notes.push("Officer: " + stop.officerName);
+  if(stop.officerBadge) notes.push("Badge: " + stop.officerBadge);
+  if(stop.outcome) notes.push("Outcome: " + stop.outcome);
+  return {
+    stopId: stop.incidentId || "",
+    startedAt: stop.startedClock || "",
+    endedAt: stop.endedClock || "",
+    durationSeconds: String(stop.tick || 0),
+    location: stop.locationText || "",
+    score: stop.stopScore ? String(stop.stopScore.score) : "",
+    triggersFired: triggers,
+    notes: notes.join(" — ")
+  };
+}
+/* Apps Script webhook route first (GET with query params — Apps Script web
+   apps do not send CORS headers, so the browser cannot confirm delivery;
+   the state says so honestly). Sheets API v4 append when connected and a
+   Sheet ID is set. Offline / unconfigured: queue in IndexedDB. */
+function sheetsAppendRow(row){
+  var params = Object.keys(row).map(function(k){
+    return encodeURIComponent(k) + "=" + encodeURIComponent(row[k]);
+  }).join("&");
+  if(profile.sheetsWebhookUrl){
+    return fetch(profile.sheetsWebhookUrl + (profile.sheetsWebhookUrl.indexOf("?") >= 0 ? "&" : "?") + params,
+      {mode:"no-cors"}).then(function(){
+        sheetsMsg = "Sent to your Sheet webhook. The browser cannot confirm delivery " +
+          "(Apps Script does not send a confirmation the page can read) — check your Sheet.";
+        return true;
+      }).catch(function(){
+        sheetsMsg = "Could not reach your Sheet webhook — check the connection and try again.";
+        return false;
+      });
+  }
+  if(googleConnected() && profile.sheetsId){
+    return driveApi("https://sheets.googleapis.com/v4/spreadsheets/" + encodeURIComponent(profile.sheetsId) +
+      "/values/Stops!A1:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({values:[[row.stopId, row.startedAt, row.endedAt, row.durationSeconds,
+        row.location, row.score, row.triggersFired, row.notes]]})
+    }).then(function(r){
+      if(!r.ok) throw new Error("sheets " + r.status);
+      sheetsMsg = "Added to your Google Sheet.";
+      return true;
+    }).catch(function(e){
+      sheetsMsg = "Sheets append failed (" + (e && e.message ? e.message : "network") + "). Row queued.";
+      return false;
+    });
+  }
+  return Promise.resolve(false);
+}
+function sheetsAppendNow(){
+  var row = sheetsRowForStop();
+  if(!row){ sheetsMsg = "No stop to add yet."; render(); return; }
+  if(!profile.sheetsWebhookUrl && !(googleConnected() && profile.sheetsId)){
+    queueExportJob({kind:"sheets", stopId:row.stopId, row:row});
+    sheetsMsg = "Queued — no Sheet destination is set up yet. Paste your Apps Script webhook URL " +
+      "(or connect Google and set a Sheet ID) in Setup, and the queued row will send then.";
+    render(); return;
+  }
+  sheetsMsg = "Sending row to your Sheet…";
+  render();
+  sheetsAppendRow(row).then(function(ok){
+    if(!ok) queueExportJob({kind:"sheets", stopId:row.stopId, row:row});
+    render();
+  });
+}
+
+/* ---------- Emergency / Resources ---------- */
+/* Data is the single source of truth (assets/emergency-resources.json).
+   Nothing here dials, texts, or reports by itself: every tel:/sms: link
+   is a plain anchor the driver taps, and the phone still asks them to
+   press Call / Send. No lookup runs until the driver taps. */
+var resourcesData = null, resourcesFailed = false, resourcesLoading = false;
+function loadResources(cb){
+  if(resourcesData || resourcesFailed) return cb(resourcesData);
+  if(resourcesLoading) return setTimeout(function(){ loadResources(cb); }, 200);
+  resourcesLoading = true;
+  var path = isLocalProto() ? "../assets/emergency-resources.json" : "assets/emergency-resources.json";
+  fetch(path).then(function(r){
+    if(!r.ok) throw new Error("resources json " + r.status);
+    return r.json();
+  }).then(function(j){ resourcesData = j; resourcesLoading = false; cb(j); })
+  .catch(function(){ resourcesFailed = true; resourcesLoading = false; cb(null); });
+}
+function resTelLink(tel, label){
+  return tel ? '<a class="menu-btn" href="' + esc(tel) + '">' + esc(label || "Call") + '</a>' : "";
+}
+function resWebLink(url, label){
+  return url ? '<a class="menu-btn" href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label || "Website") + '</a>' : "";
+}
+function resHotlineRow(h){
+  var btns = "";
+  if(h.tel) btns += resTelLink(h.tel, h.number ? "Call " + h.number : "Call");
+  if(h.sms) btns += '<a class="menu-btn" href="' + esc(h.sms) + '">' + esc(h.text || "Text") + '</a>';
+  if(h.chat_url) btns += resWebLink(h.chat_url, "Chat");
+  else if(h.url) btns += resWebLink(h.url, "Website");
+  var note = h.notes || "";
+  if(h.tty) note += " TTY: " + h.tty + ".";
+  if(h.hours) note += " (" + h.hours + ")";
+  return '<div class="score-factor"><span><b>' + esc(h.name) + '</b><br><small>' + esc(note) + '</small></span>' +
+    '<span>' + btns + '</span></div>';
+}
+function resLocalRow(name, desc, phones, url, mapsUrl){
+  var btns = "";
+  (phones || []).forEach(function(p){
+    if(p.tel) btns += resTelLink(p.tel, (p.label ? p.label + " " : "") + p.num);
+  });
+  if(url) btns += resWebLink(url, "Website");
+  if(mapsUrl) btns += resWebLink(mapsUrl, "Map");
+  return '<div class="score-factor"><span><b>' + esc(name) + '</b><br><small>' + esc(desc || "") + '</small></span>' +
+    '<span>' + btns + '</span></div>';
+}
+function fmtResDate(iso){
+  if(!iso) return "";
+  var parts = iso.split("-");
+  var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  if(parts.length !== 3) return iso;
+  return months[Number(parts[1]) - 1] + " " + Number(parts[2]) + ", " + parts[0];
+}
+function nearbyMapsUrl(kind){
+  var c = (route && route.current) || (stop && stop.lat != null ? [stop.lat, stop.lon] : null);
+  if(!c || c[0] == null) return null;
+  return "https://www.google.com/maps/search/" + kind + "/@" + c[0] + "," + c[1] + ",15z";
+}
+function resourcesHtml(){
+  var rules = (resourcesData && resourcesData.rules) || {};
+  var meta = (resourcesData && resourcesData.meta) || {};
+  var h = '<h1>' + esc(rules.header || "Emergency / Resources") + '</h1>' +
+    '<a class="res-911" href="tel:911">' + esc(rules.emergency_banner || "In immediate danger, call 911.") + '</a>' +
+    '<p class="sub">' + esc(rules.choice_label || "These are links and calls you choose — StopSpeak does not dispatch, does not auto-call, and does not report on your behalf.") + '</p>' +
+    '<p class="note">' + esc(rules.safety_note || "Tapping a phone number opens your phone app with the number filled in. You still have to press Call. Tapping a text link opens your messaging app with a draft — you still have to press Send. StopSpeak never places a call or sends a message by itself.") + '</p>';
+  if(!resourcesData){
+    h += '<p class="note"><b>Could not load the resources list — check your connection. In immediate danger, call 911.</b></p>';
+    return h;
+  }
+  h += '<h2>National hotlines</h2><div class="score-factors">' +
+    resourcesData.hotlines.map(resHotlineRow).join("") + '</div>';
+  var loc = resourcesData.local_default || {};
+  h += '<h2 style="margin-top:14px">' + esc(loc.label || "Local — Kokomo / Howard County / Indiana") + '</h2><div class="score-factors">';
+  if(loc.kokomo_police){
+    var kp = loc.kokomo_police;
+    h += resLocalRow(kp.name, kp.non_emergency_note || "", [
+      {label:"Non-emergency", num:kp.non_emergency, tel:kp.non_emergency_tel},
+      {label:"Admin", num:kp.admin, tel:kp.admin_tel},
+      {label:"Records", num:kp.records, tel:kp.records_tel}
+    ].concat(kp.alt_number ? [{label:"Alt.", num:kp.alt_number, tel:kp.alt_number_tel}] : []), kp.url);
+    h += '<p class="note">' + esc(kp.address || "") + (kp.alt_number_note ? " " + kp.alt_number_note : "") + '</p>';
+  }
+  if(loc.howard_county_sheriff){
+    var sh = loc.howard_county_sheriff;
+    h += resLocalRow(sh.name, sh.dispatch_note || "", [
+      {label:"Dispatch", num:sh.dispatch, tel:sh.dispatch_tel},
+      {label:"Admin", num:sh.admin, tel:sh.admin_tel}
+    ], sh.url);
+    h += '<p class="note">' + esc(sh.address || "") + '</p>';
+  }
+  if(loc.indiana_state_police){
+    var isp = loc.indiana_state_police;
+    h += resLocalRow(isp.name, isp.note || "", [
+      {label:"", num:isp.phone, tel:isp.phone_tel},
+      {label:"Toll-free", num:isp.toll_free, tel:isp.toll_free_tel}
+    ], isp.url);
+    h += '<p class="note">' + esc(isp.address || "") + '</p>';
+  }
+  (loc.hospitals || []).forEach(function(hp){
+    h += resLocalRow(hp.name, (hp.er || "") + (hp.address ? " — " + hp.address : "") + (hp.note ? " " + hp.note : ""),
+      hp.phone ? [{label:"", num:hp.phone, tel:hp.phone_tel}] : [], hp.url || null, hp.maps_url || null);
+  });
+  h += '</div>';
+  if(loc.find_your_local){
+    h += '<h2 style="margin-top:14px">Find your local department</h2><div class="score-factors">' +
+      loc.find_your_local.map(function(f){
+        return '<div class="score-factor"><span><b>' + esc(f.name) + '</b><br><small>' + esc(f.notes || "") + '</small></span>' +
+          '<span>' + resWebLink(f.url, "Open") + '</span></div>';
+      }).join("") + '</div>';
+  }
+  h += '<h2 style="margin-top:14px">Missing persons</h2><div class="score-factors">' +
+    (resourcesData.missing_persons || []).map(function(m){
+      var btns = "";
+      if(m.phone_tel) btns += resTelLink(m.phone_tel, m.phone_label ? "Call " + m.phone_label : "Call " + (m.phone || ""));
+      if(m.url) btns += resWebLink(m.url, "Website");
+      return '<div class="score-factor"><span><b>' + esc(m.name) + '</b><br><small>' + esc(m.notes || "") + '</small></span>' +
+        '<span>' + btns + '</span></div>';
+    }).join("") + '</div>';
+  h += '<h2 style="margin-top:14px">Nearby help</h2>' +
+    '<p class="note">' + esc(rules.nearby_label || "Nearby places use your location only when you tap — nothing is looked up or shared automatically.") + '</p>' +
+    '<div class="menu compact">' +
+    '<button type="button" class="menu-btn" data-act="nearby" data-kind="hospital">Nearest hospital</button>' +
+    '<button type="button" class="menu-btn" data-act="nearby" data-kind="police">Nearest police</button>' +
+    '<button type="button" class="menu-btn" data-act="nearby" data-kind="gas+station">Nearest gas station</button></div>' +
+    '<p class="note" id="nearbyMsg">' + esc(nearbyMapsUrl("hospital") ? "Uses your last known location (the one the Drive screen already holds)." : "Location off — showing Kokomo defaults above.") + '</p>' +
+    '<p class="note">Check hours and that this is the right place before you drive there. In a medical emergency, call 911 — do not drive yourself to a hospital.</p>';
+  h += '<p class="note" style="margin-top:14px">' + esc(rules.after_stop_note || "") + '</p>';
+  h += '<p class="note">Verified ' + esc(fmtResDate(meta.verified_date)) +
+    (meta.review_due ? ' — re-check due ' + esc(fmtResDate(meta.review_due)) : "") + '.</p>';
+  return h;
+}
+
+/* ---------- Pre-trip map layers (Drive screen only) ---------- */
+/* OFF by default. For checking BEFORE you drive — not during a stop, and
+   not to evade law enforcement. ALPR + camera positions come from
+   OpenStreetMap volunteers (community data — incomplete, no plate reads,
+   no tracking). INDOT work zones come from INDOT's own public WZDx feed
+   (CC0, CORS-open, verified live Dec 10, 2026: 701 features). INDOT
+   closures/crashes/cameras have no usable direct feed for this page, so
+   those link out to INDOT TrafficWise instead of showing faked data. */
+var mapLayers = {alpr:false, cameras:false, indot:false,
+  alprData:null, camData:null, indotData:null, indotUpdated:"",
+  alprLayer:null, camLayer:null, indotLayer:null, loading:{}, msg:""};
+var KOKOMO = [40.4864, -86.1336];
+function mapCenter(){
+  if(route && route.current) return route.current;
+  if(leafletMap) { var c = leafletMap.getCenter(); return [c.lat, c.lng]; }
+  return KOKOMO;
+}
+function clearMapLayer(kind){
+  var key = kind + "Layer";
+  if(mapLayers[key] && leafletMap){
+    try{ leafletMap.removeLayer(mapLayers[key]); }catch(e){}
+  }
+  mapLayers[key] = null;
+}
+function overpassQuery(q){
+  return fetch("https://overpass-api.de/api/interpreter", {
+    method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"},
+    body:"data=" + encodeURIComponent(q)
+  }).then(function(r){ if(!r.ok) throw new Error("overpass " + r.status); return r.json(); });
+}
+function alprPopup(tags){
+  var bits = [];
+  if(tags.operator) bits.push("Operator: " + tags.operator);
+  if(tags["surveillance:type"]) bits.push("Type: " + tags["surveillance:type"]);
+  if(tags.direction) bits.push("Facing: " + tags.direction);
+  if(tags["surveillance:zone"]) bits.push("Zone: " + tags["surveillance:zone"]);
+  return "<b>ALPR camera</b><br>" + (bits.length ? bits.join("<br>") : "Community-reported ALPR camera.") +
+    "<br><small>OpenStreetMap community data — incomplete. No plate reads, no tracking.</small>";
+}
+function loadAlprLayer(){
+  if(!window.L){ mapLayers.loading.alpr = false; mapLayers.msg = "Map couldn't load — layers need the map."; updateLayerStatus(); return; }
+  var c = mapCenter();
+  var q = '[out:json][timeout:25];(node["surveillance:type"="ALPR"](around:25000,' + c[0] + ',' + c[1] + ');' +
+    'way["surveillance:type"="ALPR"](around:25000,' + c[0] + ',' + c[1] + '););out center tags;';
+  mapLayers.loading.alpr = true; mapLayers.msg = "Loading ALPR cameras…"; updateLayerStatus();
+  overpassQuery(q).then(function(j){
+    mapLayers.loading.alpr = false;
+    mapLayers.alprData = j;
+    var els = (j.elements || []);
+    var group = L.layerGroup();
+    els.forEach(function(el){
+      var lat = el.lat != null ? el.lat : (el.center && el.center.lat);
+      var lon = el.lon != null ? el.lon : (el.center && el.center.lon);
+      if(lat == null) return;
+      var tags = el.tags || {};
+      var m = L.circleMarker([lat, lon], {radius:7, color:"#7c3aed", weight:2, fillColor:"#a78bfa", fillOpacity:.9})
+        .bindPopup(alprPopup(tags));
+      group.addLayer(m);
+      /* Facing / view cone where the community recorded a direction. */
+      var dir = parseFloat(tags.direction || tags["surveillance:direction"]);
+      if(!isNaN(dir)){
+        var rad = dir * Math.PI / 180, len = 0.0018;
+        var tip = [lat + Math.cos(rad) * len, lon + Math.sin(rad) * len / Math.cos(lat * Math.PI / 180)];
+        var left = [lat + Math.cos(rad - 0.35) * len * 0.6, lon + Math.sin(rad - 0.35) * len * 0.6 / Math.cos(lat * Math.PI / 180)];
+        var right = [lat + Math.cos(rad + 0.35) * len * 0.6, lon + Math.sin(rad + 0.35) * len * 0.6 / Math.cos(lat * Math.PI / 180)];
+        group.addLayer(L.polygon([[lat, lon], left, tip, right], {color:"#7c3aed", weight:1, fillColor:"#a78bfa", fillOpacity:.25}));
+      }
+    });
+    mapLayers.alprLayer = group;
+    if(mapLayers.alpr && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = els.length ? els.length + " ALPR camera(s) within 25 km (OpenStreetMap — community data, incomplete)." :
+      "No ALPR cameras found within 25 km in OpenStreetMap — that means none are mapped here, not that none exist.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.alpr = false;
+    mapLayers.msg = "Could not load ALPR data (Overpass is a donated public service — try again later).";
+    updateLayerStatus();
+  });
+}
+function loadCameraLayer(){
+  if(!window.L){ mapLayers.loading.cameras = false; mapLayers.msg = "Map couldn't load — layers need the map."; updateLayerStatus(); return; }
+  var c = mapCenter();
+  var q = '[out:json][timeout:25];(node["highway"="speed_camera"](around:25000,' + c[0] + ',' + c[1] + ');' +
+    'node["enforcement"~"maxspeed|red_light"](around:25000,' + c[0] + ',' + c[1] + '););out tags;';
+  mapLayers.loading.cameras = true; mapLayers.msg = "Loading speed / red-light cameras…"; updateLayerStatus();
+  overpassQuery(q).then(function(j){
+    mapLayers.loading.cameras = false;
+    var els = (j.elements || []);
+    var group = L.layerGroup();
+    els.forEach(function(el){
+      if(el.lat == null) return;
+      var tags = el.tags || {};
+      var kind = tags["highway"] === "speed_camera" ? "Speed camera" :
+        (String(tags.enforcement || "").indexOf("red_light") >= 0 ? "Red-light camera" : "Enforcement camera");
+      var m = L.circleMarker([el.lat, el.lon], {radius:7, color:"#b45309", weight:2, fillColor:"#f59e0b", fillOpacity:.9})
+        .bindPopup("<b>" + kind + "</b><br><small>OpenStreetMap community data — incomplete. " +
+          "For live camera alerts, use Waze or Radarbot (links below).</small>");
+      group.addLayer(m);
+    });
+    mapLayers.camLayer = group;
+    if(mapLayers.cameras && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = els.length ? els.length + " speed / red-light camera(s) within 25 km (OpenStreetMap — community data, incomplete)." :
+      "No speed / red-light cameras found within 25 km in OpenStreetMap — that means none are mapped here, not that none exist.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.cameras = false;
+    mapLayers.msg = "Could not load camera data (Overpass is a donated public service — try again later).";
+    updateLayerStatus();
+  });
+}
+function loadIndotLayer(){
+  if(!window.L){ mapLayers.loading.indot = false; mapLayers.msg = "Map couldn't load — layers need the map."; updateLayerStatus(); return; }
+  mapLayers.loading.indot = true; mapLayers.msg = "Loading INDOT work zones…"; updateLayerStatus();
+  fetch("https://in.carsprogram.org/carsapi_v1/api/wzdx").then(function(r){
+    if(!r.ok) throw new Error("wzdx " + r.status);
+    return r.json();
+  }).then(function(j){
+    mapLayers.loading.indot = false;
+    mapLayers.indotData = j;
+    var info = j.road_event_feed_info || {};
+    mapLayers.indotUpdated = info.update_date || "";
+    var c = mapCenter();
+    var group = L.layerGroup();
+    var shown = 0, total = 0;
+    (j.features || []).forEach(function(f){
+      var p = (f.properties && f.properties.core_details) || {};
+      var g = f.geometry || {};
+      total++;
+      var pts = [];
+      if(g.type === "Point") pts = [g.coordinates];
+      else if(g.type === "MultiPoint") pts = g.coordinates;
+      else if(g.type === "LineString") pts = g.coordinates;
+      else if(g.type === "MultiLineString") { g.coordinates.forEach(function(l){ pts = pts.concat(l); }); }
+      if(!pts.length) return;
+      /* Keep the map readable: only work zones within 60 km of the centre. */
+      var near = pts.some(function(pt){
+        return haversineM([pt[1], pt[0]], c) <= 60000;
+      });
+      if(!near) return;
+      shown++;
+      var roads = (p.road_names || []).join(", ");
+      var label = "<b>Work zone" + (roads ? " — " + roads : "") + "</b><br>" +
+        (p.description || "Roadwork") + (p.direction ? " (" + p.direction + ")" : "") +
+        (f.properties && f.properties.start_date ? "<br>From " + String(f.properties.start_date).slice(0, 10) : "") +
+        (f.properties && f.properties.end_date ? " to " + String(f.properties.end_date).slice(0, 10) : "") +
+        "<br><small>INDOT TrafficWise / WZDx feed (public domain).</small>";
+      if(g.type === "LineString" || g.type === "MultiLineString"){
+        pts.forEach(function(pt){ /* fall through to markers below */ });
+        var linePts = pts.map(function(pt){ return [pt[1], pt[0]]; });
+        group.addLayer(L.polyline(linePts, {color:"#ea580c", weight:4, opacity:.85}).bindPopup(label));
+      } else {
+        pts.forEach(function(pt){
+          group.addLayer(L.circleMarker([pt[1], pt[0]], {radius:6, color:"#ea580c", weight:2, fillColor:"#fb923c", fillOpacity:.9}).bindPopup(label));
+        });
+      }
+    });
+    mapLayers.indotLayer = group;
+    if(mapLayers.indot && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = "INDOT work zones: " + shown + " within 60 km of the map centre (" + total + " statewide)" +
+      (mapLayers.indotUpdated ? ", feed updated " + String(mapLayers.indotUpdated).slice(0, 16).replace("T", " ") + " UTC" : "") +
+      ". Closures, crashes and live cameras are on INDOT TrafficWise (link below) — no direct feed for those.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.indot = false;
+    mapLayers.msg = "Could not load the INDOT work-zone feed. Open INDOT TrafficWise (link below) for closures and cameras.";
+    updateLayerStatus();
+  });
+}
+function updateLayerStatus(){
+  var el = $("layerStatus");
+  if(el) el.textContent = mapLayers.msg;
+  ["alpr","cameras","indot"].forEach(function(k){
+    var b = document.querySelector('[data-act="layer-toggle"][data-layer="' + k + '"]');
+    if(b) b.setAttribute("aria-pressed", String(!!mapLayers[k]));
+  });
+}
+function toggleMapLayer(kind){
+  mapLayers[kind] = !mapLayers[kind];
+  if(!mapLayers[kind]){ clearMapLayer(kind); mapLayers.msg = ""; updateLayerStatus(); return; }
+  if(kind === "alpr" && !mapLayers.alprLayer) loadAlprLayer();
+  else if(kind === "cameras" && !mapLayers.camLayer) loadCameraLayer();
+  else if(kind === "indot" && !mapLayers.indotLayer) loadIndotLayer();
+  else if(leafletMap && mapLayers[kind + "Layer"]) mapLayers[kind + "Layer"].addTo(leafletMap);
+  updateLayerStatus();
+}
+function applyMapLayers(){
+  if(!leafletMap || !window.L) return;
+  ["alpr","cameras","indot"].forEach(function(k){
+    if(mapLayers[k] && mapLayers[k + "Layer"]) mapLayers[k + "Layer"].addTo(leafletMap);
+  });
+  updateLayerStatus();
+}
+function mapLayersHtml(){
+  return '<div class="layer-box"><b>Before you drive — map layers</b>' +
+    '<p class="note">Off by default. For checking before you drive — not during a stop, and not to evade law enforcement. ' +
+    'ALPR and camera positions are community-mapped in OpenStreetMap and incomplete.</p>' +
+    '<div class="toggles">' +
+    '<button type="button" data-act="layer-toggle" data-layer="alpr" aria-pressed="' + !!mapLayers.alpr + '">ALPR cameras</button>' +
+    '<button type="button" data-act="layer-toggle" data-layer="cameras" aria-pressed="' + !!mapLayers.cameras + '">Speed / red-light cameras</button>' +
+    '<button type="button" data-act="layer-toggle" data-layer="indot" aria-pressed="' + !!mapLayers.indot + '">INDOT work zones</button>' +
+    '</div>' +
+    '<p class="drive-status" id="layerStatus">' + esc(mapLayers.msg) + '</p>' +
+    '<p class="note">Live closures, crashes and INDOT cameras: ' +
+    '<a href="https://511in.org" target="_blank" rel="noopener">INDOT TrafficWise (511in.org)</a>. ' +
+    'Live camera alerts: <a href="https://www.waze.com/live-map/" target="_blank" rel="noopener">Waze live map</a> · ' +
+    '<a href="https://www.radarbot.com/" target="_blank" rel="noopener">Radarbot</a>. ' +
+    'StopSpeak does not scrape these and shows no data from them.</p></div>';
+}
+
+/* ---------- Audio visualizer (optional, off by default) ---------- */
+/* Shows sound LEVELS only — a peak is just a peak. It never labels a
+   sound, never says "siren" or "voice", and never runs during a stop.
+   Uses the siren detector's AnalyserNode when it exists, otherwise its
+   own microphone stream (stopped when the visualizer is turned off). */
+var viz = {mode:"off", raf:0, audioCtx:null, analyser:null, stream:null, freqData:null, timeData:null, msg:""};
+function vizAnalyser(){
+  if(siren && siren.analyser) return siren.analyser;
+  return viz.analyser;
+}
+function vizStart(mode){
+  viz.mode = mode;
+  viz.msg = "";
+  if(mode === "off"){ vizStop(); render(); return; }
+  var an = vizAnalyser();
+  if(an){
+    viz.freqData = new Uint8Array(an.frequencyBinCount);
+    viz.timeData = new Uint8Array(an.fftSize);
+    vizDraw();
+    render();
+    return;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    viz.msg = "Microphone unavailable in this browser — sound levels need the microphone.";
+    viz.mode = "off"; render(); return;
+  }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    viz.stream = stream;
+    viz.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    var src = viz.audioCtx.createMediaStreamSource(stream);
+    viz.analyser = viz.audioCtx.createAnalyser();
+    viz.analyser.fftSize = 2048;
+    viz.analyser.smoothingTimeConstant = 0.3;
+    src.connect(viz.analyser);
+    viz.freqData = new Uint8Array(viz.analyser.frequencyBinCount);
+    viz.timeData = new Uint8Array(viz.analyser.fftSize);
+    vizDraw();
+    render();
+  }).catch(function(){
+    viz.msg = "Microphone was not allowed — sound levels need the microphone. Nothing is recorded.";
+    viz.mode = "off"; render();
+  });
+}
+function vizStop(){
+  if(viz.raf) cancelAnimationFrame(viz.raf);
+  viz.raf = 0;
+  if(viz.stream){ viz.stream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); viz.stream = null; }
+  if(viz.audioCtx){ try{ viz.audioCtx.close(); }catch(e){} viz.audioCtx = null; }
+  viz.analyser = null;
+}
+function vizDraw(){
+  if(viz.raf) cancelAnimationFrame(viz.raf);
+  var cv = $("vizCanvas");
+  var an = vizAnalyser();
+  if(!cv || !an || viz.mode === "off" || view.name !== "ready"){ viz.raf = 0; return; }
+  var ctx = cv.getContext("2d");
+  var W = cv.width, H = cv.height;
+  function avgLevel(){
+    an.getByteFrequencyData(viz.freqData);
+    var s = 0;
+    for(var i = 0; i < viz.freqData.length; i++) s += viz.freqData[i];
+    return s / viz.freqData.length / 255;
+  }
+  if(viz.mode === "waveform"){
+    an.getByteTimeDomainData(viz.timeData);
+    ctx.fillStyle = "#0f2a3d"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#7dd3fc"; ctx.lineWidth = 1.5; ctx.beginPath();
+    for(var i = 0; i < viz.timeData.length; i++){
+      var x = i / viz.timeData.length * W;
+      var y = (viz.timeData[i] / 255) * H;
+      if(i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  } else if(viz.mode === "bars"){
+    an.getByteFrequencyData(viz.freqData);
+    ctx.fillStyle = "#0f2a3d"; ctx.fillRect(0, 0, W, H);
+    var n = 48, bw = W / n;
+    for(var b = 0; b < n; b++){
+      var v = viz.freqData[Math.floor(b / n * viz.freqData.length)] / 255;
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(b * bw + 1, H - v * H, bw - 2, v * H);
+    }
+  } else if(viz.mode === "spectrogram"){
+    an.getByteFrequencyData(viz.freqData);
+    var img = ctx.getImageData(1, 0, W - 1, H);
+    ctx.putImageData(img, 0, 0);
+    for(var y = 0; y < H; y++){
+      var v = viz.freqData[Math.floor((1 - y / H) * (viz.freqData.length - 1))] / 255;
+      var g = Math.floor(v * 255);
+      ctx.fillStyle = "rgb(" + g + "," + Math.floor(g * 0.6) + "," + Math.floor(255 - v * 180) + ")";
+      ctx.fillRect(W - 1, y, 1, 1);
+    }
+  } else if(viz.mode === "plasma"){
+    var lvl = avgLevel();
+    ctx.fillStyle = "#0f2a3d"; ctx.fillRect(0, 0, W, H);
+    var t = Date.now() / 900;
+    for(var p = 0; p < 3; p++){
+      var cx = W * (0.5 + 0.35 * Math.sin(t + p * 2.1));
+      var cy = H * (0.5 + 0.3 * Math.cos(t * 0.8 + p * 1.7));
+      var r = 20 + lvl * 70 + p * 8;
+      var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      grad.addColorStop(0, "rgba(56,189,248," + (0.10 + lvl * 0.35) + ")");
+      grad.addColorStop(1, "rgba(56,189,248,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  viz.raf = requestAnimationFrame(vizDraw);
+}
+function vizHtml(){
+  return '<details class="collapse"><summary>Sound levels (optional — off by default)</summary><div class="collapse-body">' +
+    '<p class="note">Shows sound levels only — a peak is just a peak. This never labels a sound and never runs during a stop. ' +
+    'It uses the microphone while it is on; turn it off to stop the microphone.</p>' +
+    '<div class="toggles">' +
+    '<button type="button" data-act="viz-mode" data-mode="waveform" aria-pressed="' + (viz.mode === "waveform") + '">Waveform</button>' +
+    '<button type="button" data-act="viz-mode" data-mode="bars" aria-pressed="' + (viz.mode === "bars") + '">Bars</button>' +
+    '<button type="button" data-act="viz-mode" data-mode="spectrogram" aria-pressed="' + (viz.mode === "spectrogram") + '">Spectrogram</button>' +
+    '<button type="button" data-act="viz-mode" data-mode="plasma" aria-pressed="' + (viz.mode === "plasma") + '">Soft glow</button>' +
+    '<button type="button" data-act="viz-mode" data-mode="off" aria-pressed="' + (viz.mode === "off") + '">Off</button>' +
+    '</div>' +
+    (viz.mode !== "off" ? '<canvas id="vizCanvas" class="viz-canvas" width="320" height="80" aria-label="Sound level display"></canvas>' : "") +
+    (viz.msg ? '<p class="note">' + esc(viz.msg) + '</p>' : "") +
+    '</div></details>';
+}
+
+/* ---------- Officer name / badge / outcome (opt-in, after the stop) ---------- */
+function officerFieldsHtml(){
+  if(!stop) return "";
+  var out = stop.outcome || "";
+  function sel(v, label){ return '<option value="' + v + '"' + (out === v ? " selected" : "") + '>' + label + '</option>'; }
+  return '<details class="collapse"><summary>Officer name / badge / outcome — add after the stop</summary><div class="collapse-body">' +
+    '<p class="note">Optional. Only add what the officer told you or what you saw — never guess or invent a name, badge number, or outcome. ' +
+    'These fields stay on this phone unless you choose to share them, and they are included in the log download and the Drive / Sheet export when you send those.</p>' +
+    '<div class="field"><label for="f-officerName">Officer name</label>' +
+    '<input id="f-officerName" autocomplete="off" placeholder="e.g. Officer Smith" value="' + esc(stop.officerName || "") + '"></div>' +
+    '<div class="field"><label for="f-officerBadge">Badge number</label>' +
+    '<input id="f-officerBadge" autocomplete="off" inputmode="numeric" placeholder="e.g. 1234" value="' + esc(stop.officerBadge || "") + '"></div>' +
+    '<div class="field"><label for="f-officerOutcome">Outcome</label>' +
+    '<select id="f-officerOutcome"><option value="">— not recorded —</option>' +
+    sel("Citation", "Citation") + sel("Warning", "Warning") + sel("Arrest", "Arrest") + sel("No action", "No action") + '</select></div>' +
+    '<div class="menu"><button type="button" class="menu-btn" data-act="officer-save">Save officer details</button></div>' +
+    '</div></details>';
+}
+function exportButtonsHtml(){
+  var h = "";
+  if(profile.driveUpload === "yes")
+    h += '<button type="button" class="menu-btn" data-act="drive-upload-now">Upload this stop to Google Drive</button>';
+  if(profile.sheetsIndex === "yes")
+    h += '<button type="button" class="menu-btn" data-act="sheets-append-now">Add this stop to my Google Sheet</button>';
+  if(driveExportMsg) h += '<p class="note">' + esc(driveExportMsg) + '</p>';
+  if(sheetsMsg) h += '<p class="note">' + esc(sheetsMsg) + '</p>';
+  return h;
+}
+/* Post-stop review: when each line fired, on the stop's timeline.
+   This is a trigger timeline, not a sound waveform — the app does not
+   decode the recording into a waveform here. */
+function triggerTimelineHtml(){
+  if(!stop || !stop.used || !stop.used.length) return "";
+  var total = 0;
+  stop.used.forEach(function(u){ if(u.tick != null && u.tick > total) total = u.tick; });
+  if(!total) total = elapsed() || 1;
+  var marks = stop.used.filter(function(u){ return u.tick != null; }).map(function(u){
+    var pct = Math.min(100, Math.max(0, (u.tick / total) * 100));
+    var cls = u.id === "WATCH" ? "tl-watch" : (u.id === "SILENCE" ? "tl-silence" : "tl-line");
+    return '<span class="tl-mark ' + cls + '" style="left:' + pct.toFixed(1) + '%" title="' +
+      esc(u.at + " — " + u.officer) + '"></span>';
+  }).join("");
+  return '<h2 style="margin-top:14px">Trigger timeline</h2>' +
+    '<p class="note">When each line fired during the stop (' + esc(fmtElapsed(total)) + ' total). ' +
+    'This is a timeline of logged triggers, not a sound waveform.</p>' +
+    '<div class="tl-bar">' + marks + '</div>' +
+    '<p class="note"><span class="tl-key tl-line"></span> line &nbsp; <span class="tl-key tl-watch"></span> early-stop watch &nbsp; <span class="tl-key tl-silence"></span> silence</p>';
+}
+
 function render(){
   if(view.name === "signin"){
     var creating = authMode === "create";
@@ -3224,7 +4181,7 @@ function render(){
       '<button type="button" class="auth-switch" data-act="auth-toggle">'+
         (creating ? "Already have an account? Sign in" : "New here? Create account")+'</button>' +
       '<div class="menu">' +
-        '<button type="button" class="menu-btn" data-act="about-open" data-from="signin">'+tr("futureOptions")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="about-open" data-from="signin">'+tr("aboutTitle")+'</button>' +
         '<button type="button" class="menu-btn" data-act="continue-no-signin">Continue without signing in</button>' +
       '</div>',
       '<button type="submit" form="authForm" class="btn primary"'+(authBusy ? " disabled" : "")+'>'+
@@ -3268,7 +4225,9 @@ function render(){
             ? "On · last " + profile.dashcamLoop + " min" +
               (profile.recordVideo === "on" ? " · video" : " · audio")
             : "Off")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="resources-open">Emergency / Resources</button>' +
       '</div>' +
+      tripHtml() +
       '<details class="collapse"><summary>Details</summary><div class="collapse-body">' +
       '<p class="note">Speaking rate: ' + baseSpeechRate().toFixed(2) + '\u00d7 \u2014 ' + speechRateLabel(baseSpeechRate()) + '. Change it below, or in Setup.</p>' +
       speechRateHtml() +
@@ -3276,6 +4235,7 @@ function render(){
       '<p class="note" id="sirenStatus">'+esc(sirenStatusText())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
       '<p class="note">'+esc(profileStatusLine())+'</p></div></details>' +
+      vizHtml() +
       '<div class="toggles" role="group" aria-label="Start options">' +
         '<button type="button" data-act="start" data-how="Voice">'+tr("byVoice")+'</button>' +
         '<button type="button" data-act="start" data-how="Bluetooth button">Bluetooth</button>' +
@@ -3358,7 +4318,7 @@ function render(){
   else if(view.name === "tell"){
     setScreen(tr("tellOfficer"), 100,
       "<h1>"+tr("tellOfficer")+"</h1><div class='opts'>" +
-      (passengerMode ? PASSENGER_CUSTOM : CUSTOM).map(function(c){
+      (passengerMode ? PASSENGER_CUSTOM : CUSTOM).filter(function(c){ return c.key !== "recording-disclosure" || profile.recordingDisclosure === "yes"; }).map(function(c){
         return '<button type="button" class="menu-btn" data-act="custom" data-key="'+c.key+'">'+esc(c.label)+'</button>';
       }).join("") +
       (profile.officerNote
@@ -3464,7 +4424,9 @@ function render(){
         ? "<div><span>Upload</span><b>"+esc(uploadText())+"</b></div>" : "") +
       "</div></div></details>" +
       (stop.stopScore ? stopScoreHtml() : "") +
+      officerFieldsHtml() +
       safeMarkHtml() +
+      silentCheckinHtml() +
       (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
         (stop.route && stop.route.points.length
@@ -3475,6 +4437,8 @@ function render(){
          (stop.uploadFailed > 0 || !currentUser)
           ? '<button type="button" class="menu-btn" data-act="retry-upload">Retry upload</button>' : "") +
         '<button type="button" class="menu-btn" data-act="go" data-view="share">'+tr("share")+'</button>' +
+        exportButtonsHtml() +
+        '<button type="button" class="menu-btn" data-act="resources-open">Emergency / Resources — help after a stop</button>' +
       '</div>',
       '<button type="button" class="btn primary" data-act="again">'+tr("readyAgain")+'</button>');
   }
@@ -3590,16 +4554,18 @@ function render(){
       '<br>'+tr("time")+'<br><b id="driveTime">'+fmtDuration(routeDurationSec())+'</b></div></div>' +
       '<div id="map" role="img" aria-label="Map of your route"></div>' +
       '<p class="drive-status" id="driveStatus">'+routeStatusText()+'</p>' +
+      mapLayersHtml() +
       '<div class="toggles">' +
         '<button type="button" id="trackToggle" data-act="route-toggle" aria-pressed="'+route.active+'"'+
           (profile.locationPerm === "off" ? " disabled" : "")+'>'+
           (route.active ? tr("stopTracking") : tr("startTracking"))+'</button>' +
         '<button type="button" data-act="route-clear">'+tr("clearRoute")+'</button>' +
-        '<button type="button" data-act="about-open" data-from="drive">'+tr("futureOptions")+'</button>' +
+        '<button type="button" data-act="about-open" data-from="drive">'+tr("aboutTitle")+'</button>' +
       '</div>',
       '<button type="button" class="btn" data-act="drive-back">'+trLabel("Back")+'</button>' +
       '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
     initMap(route.points, route.current);
+    applyMapLayers();
   }
   else if(view.name === "route"){
     var r = stop.route;
@@ -3613,34 +4579,32 @@ function render(){
       '</div></div>' +
       '<div id="map" role="img" aria-label="Map of the recorded route"></div>' +
       '<p class="drive-status"><b>'+esc(r.startedClock)+" – "+esc(r.endedClock)+'</b><br>' +
-        'Start '+esc(coordText(r.start))+'<br>End '+esc(coordText(r.end))+'</p>',
+        'Start '+esc(coordText(r.start))+'<br>End '+esc(coordText(r.end))+'</p>' + (PRIVATE_OPTIONS ? scSignalHtml() : ""),
       '<button type="button" class="btn primary" data-act="route-back">'+tr("backToLog")+'</button>');
     initMap(r.points, r.end);
   }
   else if(view.name === "about"){
-    setScreen(tr("futureOptions"), 100,
-      "<h1>"+tr("futureOptions")+"</h1>" +
+    setScreen(tr("aboutTitle"), 100,
+      "<h1>"+tr("aboutTitle")+"</h1>" +
       '<details class="collapse"><summary>About StopSpeak — tap to expand</summary><div class="collapse-body">' + '<img class="about-logo" src="assets/stopspeak-logo.png" alt="StopSpeak logo">' + '<div class="about-rows">' +
       '<div><b>StopSpeak</b><span>Hands-free app that speaks for a driver during a traffic stop. Working name — trademark check pending.</span></div>' +
       '<div><b>Maps now</b><span>Leaflet + OpenStreetMap — free, no API key.</span></div>' +
-      '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
-        '(~10,000 free loads, then ~$7/1,000; billing required).</span></div>' +
-      '<div><b>Translation later</b><span>ML Kit Translate on Android and Apple Translation on iOS — ' +
-        'on-device, in a native app. Spanish here is bundled draft text.</span></div>' +
-      '<div><b>Voices</b><span>Device voices now, including Personal Voice when iPhone offers it. ' +
-        'A native iOS app can ask permission for Personal Voice.</span></div>' +
+      (PRIVATE_OPTIONS ? '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
+        '(~10,000 free loads, then ~$7/1,000; billing required).</span></div>' : "") +
+      (PRIVATE_OPTIONS ? '<div><b>Translation later</b><span>ML Kit Translate on Android and Apple Translation on iOS — ' +
+        'on-device, in a native app. Spanish here is bundled draft text.</span></div>' : "") +
+      '<div><b>Voices</b><span>Device voices now, including Personal Voice when iPhone offers it.</span></div>' +
       '<div><b>Hands-free (v10)</b><span>Listening during a stop, in Chrome / Android. ' +
         'iPhone Safari cannot listen in a web app — tap buttons still work there. The web cannot ' +
         'tell voices apart: only “StopSpeak, …” counts as your command; everything else is matched ' +
         'against the officer lines, and a mis-hear is shown on screen.</span></div>' +
-      '<div><b>Hands-free — native path</b><span>Not built yet. iOS: Speech framework + speaker ' +
+      (PRIVATE_OPTIONS ? '<div><b>Hands-free — native path</b><span>Not built yet. iOS: Speech framework + speaker ' +
         'diarization, with voice enrollment for the driver, on-device. Android: SpeechRecognizer + ' +
         'ML Kit, same enrollment. That is the only way to get reliable hands-free on iPhone and ' +
-        'real speaker separation.</span></div>' +
+        'real speaker separation.</span></div>' : "") +
       '<div><b>Firebase</b><span>Sign-in now (Google + Email). Recording chunks upload to ' +
         'Firebase Storage only if you pick upload and are signed in. Your profile is saved on ' +
-        'this phone and syncs to your account (users/{uid}/profile/main, owner-only rules). ' +
-        'App Check later.</span></div>' +
+        'this phone and syncs to your account (users/{uid}/profile/main, owner-only rules).</span></div>' +
       '<div><b>Recordings (v12)</b><span>MP4 (H.264/AAC) when the browser supports it, ' +
         'WebM fallback otherwise. Video is capped at 720p / 24 fps, about 1 Mbps, so a ' +
         '4-minute stop is about 30 MB instead of about 60 MB. Downloads are named ' +
@@ -3653,12 +4617,20 @@ function render(){
       '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
-      '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, car Bluetooth disconnect logging, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, Bluetooth, and motion options are test options first, in the silent check-in test page. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
-      '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' +
+      '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
+      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
+      '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
+      '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
-      '</div></div></details>',
+      '</div></div></details>' +
+      '<div class="menu compact"><button type="button" class="menu-btn" data-act="resources-open">Emergency / Resources</button></div>' +
       '<button type="button" class="btn primary" data-act="about-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
+  }
+  else if(view.name === "resources"){
+    setScreen("Emergency / Resources", 100,
+      resourcesHtml(),
+      '<button type="button" class="btn primary" data-act="resources-back" data-from="'+esc(view.from || "ready")+'">'+trLabel("Back")+'</button>');
   }
 }
 
@@ -3935,7 +4907,7 @@ function openDb(){
   if(dbPromise) return dbPromise;
   dbPromise = new Promise(function(resolve, reject){
     if(!window.indexedDB){ reject(new Error("IndexedDB unavailable")); return; }
-    var req = window.indexedDB.open("stopspeak", 2);
+    var req = window.indexedDB.open("stopspeak", 3);
     req.onupgradeneeded = function(){
       var db = req.result;
       if(!db.objectStoreNames.contains("chunks")){
@@ -3946,6 +4918,8 @@ function openDb(){
         db.createObjectStore("incidents", {keyPath:"id"});
       if(!db.objectStoreNames.contains("dashcamChunks"))
         db.createObjectStore("dashcamChunks", {keyPath:"seq"});
+      if(!db.objectStoreNames.contains("exportQueue"))
+        db.createObjectStore("exportQueue", {keyPath:"id"});
     };
     req.onsuccess = function(){ resolve(req.result); };
     req.onerror = function(){ reject(req.error); };
@@ -4398,13 +5372,23 @@ function pickMime(hasVideo){
    at this cap the same stop is ~30 MB, and each 6-second chunk is ~0.8 MB
    instead of ~1.5 MB, which also eases the IndexedDB writes that were
    failing ("some not saved"). 720p is enough to read faces and plates at
-   stop distance; bitrates are hints — some browsers ignore them. */
-var REC_VIDEO_BITS = 1000000, REC_AUDIO_BITS = 64000;
+   stop distance; bitrates are hints — some browsers ignore them.
+   v12n: recording quality is now a Setup choice (Standard / Compact /
+   Audio-only). Standard is the v12 default and stays the default — the
+   live v12 defaults are NOT changed, only made choosable. */
+var REC_QUALITY = {
+  standard:{video:1000000, audio:64000, width:1280, height:720, fps:24, perMin:"about 8 MB a minute"},
+  compact:{video:500000, audio:48000, width:960, height:540, fps:24, perMin:"about 4 MB a minute"},
+  audio:{video:0, audio:64000, width:0, height:0, fps:0, perMin:"about 0.5 MB a minute"}
+};
+function recQuality(){ return REC_QUALITY[profile.recordQuality] || REC_QUALITY.standard; }
+function recWantVideo(){ return profile.recordVideo === "on" && profile.recordQuality !== "audio"; }
 function makeRecorder(stream, mime){
   var opts = {};
   if(mime) opts.mimeType = mime;
-  opts.videoBitsPerSecond = REC_VIDEO_BITS;
-  opts.audioBitsPerSecond = REC_AUDIO_BITS;
+  var q = recQuality();
+  if(stream.getVideoTracks && stream.getVideoTracks().length) opts.videoBitsPerSecond = q.video;
+  opts.audioBitsPerSecond = q.audio;
   try{ return new MediaRecorder(stream, opts); }
   catch(e){ return new MediaRecorder(stream, mime ? {mimeType:mime} : undefined); }
 }
@@ -4414,10 +5398,11 @@ function requestStream(wantVideo){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
      !window.MediaRecorder)
     return Promise.reject(new Error("Recording unavailable"));
+  var q = recQuality();
   var first = wantVideo
     ? navigator.mediaDevices.getUserMedia({audio:true, video:{
-        width:{ideal:1280, max:1280}, height:{ideal:720, max:720},
-        frameRate:{ideal:24, max:30}}}).catch(function(){
+        width:{ideal:q.width, max:q.width}, height:{ideal:q.height, max:q.height},
+        frameRate:{ideal:q.fps, max:30}}}).catch(function(){
         return navigator.mediaDevices.getUserMedia({audio:true, video:true});
       })
     : navigator.mediaDevices.getUserMedia({audio:true});
@@ -4433,7 +5418,7 @@ function requestStream(wantVideo){
   });
 }
 function startRecording(s){
-  requestStream(profile.recordVideo === "on").then(function(got){
+  requestStream(recWantVideo()).then(function(got){
     if(stop !== s || s.endedAt){
       got.stream.getTracks().forEach(function(tr){ tr.stop(); });
       return;
@@ -4509,7 +5494,7 @@ function startDashcam(){
   dashcam.mode = "asking"; dashcam.inStop = false; dashcam.recNote = "";
   updateDashcamDom();
   requestDashcamLocation();
-  requestStream(profile.recordVideo === "on").then(function(got){
+  requestStream(recWantVideo()).then(function(got){
     if(profile.dashcamMode !== "on"){
       got.stream.getTracks().forEach(function(tr){ tr.stop(); });
       dashcam.mode = "off";
@@ -4665,6 +5650,7 @@ function drawRouteOnMap(points, current){
   if(end)
     posMarker = L.circleMarker(end, {radius:8, color:"#fff", weight:2,
       fillColor:"#0b6bcb", fillOpacity:1}).addTo(leafletMap);
+  scDrawMapExtras(points, end);
 }
 function initMap(points, current){
   var el = $("map");
@@ -4837,6 +5823,7 @@ function releaseWakeLock(){
   wakeLockState = "released";
 }
 function startStop(how){
+  scResetForNewStop();
   if(stop && !stop.endedAt){ go("live"); return; }
   stopSirenListening("stop started");
   /* Preserve the dashcam loop: snapshot it, keep recording seamlessly
@@ -4857,6 +5844,7 @@ function startStop(how){
   stop = {startedClock:fmtClock(new Date()), endedClock:"", duration:"",
     chunks:preCount, used:[], interrupted:false, endedAt:null, how:how, tick:0, timerId:null,
     lastActivitySec:0, lastMinuteMarked:0, ladderMax:0, stopScore:null, reasonStatedText:"", reasonStatedAt:null,
+    officerName:"", officerBadge:"", outcome:"",
     passenger:passengerMode, account:accountLabel(),
     recMode: fromDashcam ? (preSimulated ? "simulated" : "real") : "asking",
     mime: fromDashcam ? dashcam.mime : "",
@@ -4877,6 +5865,7 @@ function startStop(how){
     alertPreparedAt:"",
     safeMarked:false, safeMarkedAt:0, safeMarkedText:"", safeConfirmArmed:false,
     notSafeFlippedAt:0, notSafePromptAt:0, notSafePromptShown:false, notSafeLastResponseAt:0, notSafeTimerId:null,
+    duressActive:false, duressAt:0, duressMethod:"", c1Confirmed:false, c2Confirmed:false,
     locationState: profile.locationPerm === "off" ? "off" : "finding",
     locationText:(profile.jurisdictionOther || profile.jurisdiction) + " (simulated)"};
   var s = stop;
@@ -5017,6 +6006,8 @@ function notSafeMessage(){
 }
 function markSafeNow(){
   if(!stop || stop.safeMarked) return;
+  if(sc.check.awaiting) scCheckResolve("SAFE", "Answered by marking safe.");
+  scCheckStopTimers();
   stop.safeMarked = true; stop.safeMarkedAt = Date.now(); stop.safeConfirmArmed = false;
   stop.safeMarkedText = safeMarkMessage();
   if(stop.notSafeTimerId){ clearInterval(stop.notSafeTimerId); stop.notSafeTimerId = null; }
@@ -5050,7 +6041,7 @@ function safeMarkHtml(){
   var h = '<div class="safemark-box"><h2 style="margin-top:0">Mark yourself safe</h2>';
   if(stop.safeMarked){
     h += '<p><b>Marked safe at ' + esc(fmtWall(stop.safeMarkedAt)) + '.</b></p><p class="note">' + esc(stop.safeMarkedText) + '</p>';
-    if(profile.sendNotSafe === "yes" && profile.contactPhone.trim())
+    if(!stop.duressActive && profile.sendNotSafe === "yes" && profile.contactPhone.trim())
       h += '<p class="note">All-clear draft for ' + esc(profile.contactName.trim()) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(safeMarkMessage()) + '</div><div class="menu"><a class="menu-btn" data-act="text-safemark" href="' + esc(smsHref(profile.contactPhone, safeMarkMessage())) + '">Text ' + esc(profile.contactName.trim()) + ' — all-clear</a></div>';
     return h + '</div>';
   }
@@ -5077,7 +6068,7 @@ function stopCsv(){
     : stop.locationText;
   var rows = [
     ["date","time","duration","reason","stop_score","location","battery","status","officer_name","officer_badge","outcome"],
-    [fileStamp(stop.createdAt).slice(0,10), stop.startedClock + " – " + stop.endedClock, stop.duration, stopReasonText(), stop.stopScore ? stop.stopScore.score + "/100" : "", loc, "", stop.interrupted ? "Interrupted" : "Ended normally", "", "", stop.safeMarked ? "Marked safe" : (stop.notSafeFlippedAt ? "Not confirmed safe" : "")]
+    [fileStamp(stop.createdAt).slice(0,10), stop.startedClock + " – " + stop.endedClock, stop.duration, stopReasonText(), stop.stopScore ? stop.stopScore.score + "/100" : "", loc, scBatteryText(), stop.interrupted ? "Interrupted" : "Ended normally", "", "", stop.safeMarked ? "Marked safe" : (stop.notSafeFlippedAt ? "Not confirmed safe" : "")]
   ];
   return rows.map(function(r){ return r.map(q).join(","); }).join("\n");
 }
@@ -5090,8 +6081,1136 @@ function shareDraftsHtml(){
   if(stop.safeMarked) h += '<div class="box share-msg">' + esc(safeMarkMessage()) + '</div>';
   else h += '<div class="box share-msg">' + esc("I have not marked myself safe yet. " + (stop.notSafeFlippedAt ? "My status is now “not confirmed safe — in possible danger” since " + fmtWall(stop.notSafeFlippedAt) + ". " : "") + "Last known location: " + safeMarkLocationText() + ". This is NOT confirmed danger.") + '</div>';
   h += '<div class="box share-msg">' + esc("Traffic stop ended " + stop.endedClock + ", Stopwatch " + stop.duration + ". Location: " + stop.locationText + "." + (stop.stopScore ? " Stop Score: " + stop.stopScore.score + "/100 (not an official rating)." : "") + checkinFreqLine()) + '</div>';
+  h += '<div id="scDraftPreviews">' + scContactPreviewsHtml() + '</div>';
   return h;
 }
+/* ---------- v12n: silent check-in fold-in (from test-silent-checkin) ----------
+   Everything from the test page, moved into the live app. All opt-in,
+   default OFF, asked as Setup questions. Real where the web can do it,
+   honestly simulated/labelled where it can't. Nothing here is ever
+   auto-sent, auto-posted, or sent to police/public — every message is a
+   draft the driver taps Send on. A duress check-in shows the identical
+   "Marked safe" screen on the phone; a later safe mark cannot cancel a
+   duress alarm — only contacts can stand it down, after a voice/video
+   check (simulated in this web app). */
+var sc = {
+  pattern:[], thumb:false, photo:false, photoName:"",
+  hold:{holding:false, graceTimer:null, graceTick:null, graceLeft:0, fired:false, statusText:"Not holding."},
+  video:{stream:null, timer:null, prev:null, lastMotionAt:0, fired:false, dark:false},
+  check:{timer:null, nextAt:0, graceTimer:null, awaiting:false, answered:0, missed:0, askedAt:0},
+  motion:{perm:false, running:false, startAt:0, speed:[], accel:[], gyro:[], events:[], lastEventAt:{}, lastSpeed:null, drawTimer:null, handler:null, status:"Not started."},
+  battery:{real:null, charging:null, autoFired:false, deadFired:false, manualFired:false, inited:false},
+  signal:{lost:false, lostAt:0, lastKnown:null},
+  trip:{active:false, etaAt:0, deadline:0, graceMin:15, arrived:false, missed:false, duress:false, duressAt:0, home:"", dest:"", etaDraft:"", log:[]},
+  stopPins:[], btLast:"", msg:"", confirm:{1:false, 2:false}
+};
+var SC_DECOYS = ["heading home","all good here","on my way","thanks for checking","stuck in traffic","grabbing dinner","almost there","see you soon"];
+var SC_SHARE_KEYS = ["score","reason","duration","datetime","location","route","speed","recording","silence","watch","officer","outcome","battery"];
+var SC_SHARE_LABELS = {score:"Stop Score",reason:"Reason for stop",duration:"Stop duration",datetime:"Date / time",location:"Location + coordinates",route:"Route",speed:"Top speed",recording:"Recording exists",silence:"Silence count",watch:"Early-stop watch",officer:"Officer name / badge",outcome:"Stop outcome",battery:"Phone battery level"};
+var SC_PER_CONTACT = ["score","location","reason","duration"];
+var scMapLayers = {pins:[], dashed:null, lastKnown:null};
+function scMapReset(){ scMapLayers = {pins:[], dashed:null, lastKnown:null}; }
+function contactNameFor(n){ var c = scContacts()[n-1]; return c ? c.name : "your contact"; }
+function scContacts(){
+  var list = [];
+  if(profile.contactName.trim()) list.push({n:1, name:profile.contactName.trim(), phone:profile.contactPhone});
+  if(profile.contactName2.trim()) list.push({n:2, name:profile.contactName2.trim(), phone:profile.contactPhone2});
+  return list;
+}
+function scLastKnownText(){
+  if(route.current) return route.current[0].toFixed(5) + ", " + route.current[1].toFixed(5) + " https://maps.google.com/?q=" + route.current[0].toFixed(5) + "," + route.current[1].toFixed(5);
+  if(stop && stop.lat != null) return safeMarkLocationText();
+  return (stop ? stop.locationText : "unknown");
+}
+
+/* ---------- battery: real reading where available, simulated fallback ---------- */
+function scBatteryInit(){
+  if(sc.battery.inited) return; sc.battery.inited = true;
+  if(navigator.getBattery){
+    navigator.getBattery().then(function(b){
+      var upd = function(){ sc.battery.real = Math.round(b.level*100); sc.battery.charging = b.charging; scBatteryCheck(); scBatteryRefreshDom(); };
+      b.addEventListener("levelchange", upd); b.addEventListener("chargingchange", upd); upd();
+    }).catch(function(){ sc.battery.real = null; scBatteryRefreshDom(); });
+  }
+}
+function scBatteryLevel(){ if(profile.batterySim === "yes") return Number(profile.batterySimLevel || "45"); return sc.battery.real; }
+function scBatteryText(){
+  var l = scBatteryLevel();
+  if(l == null) return "not available on this device";
+  return l + "%" + (profile.batterySim === "yes" ? " (simulated)" : (sc.battery.charging ? " (charging)" : ""));
+}
+function scBatterySourceText(){
+  if(profile.batterySim === "yes") return "Simulated level (test slider) — the real reading is ignored while simulation is on.";
+  if(sc.battery.real != null) return "Real reading from this device.";
+  return "This browser does not expose the battery level (iPhone Safari never does). Nothing is invented — the automatic trigger cannot fire from a real reading here; use the simulated slider to test the flow.";
+}
+function scBatteryCheck(){
+  if(profile.safetyLowBattery !== "yes" || profile.sendLowBattery !== "yes") return;
+  var l = scBatteryLevel(), th = Number(profile.batteryThreshold || "10");
+  if(l != null && l <= th && !sc.battery.autoFired){
+    sc.battery.autoFired = true;
+    scBatteryFire("AUTOMATIC — battery hit " + l + "% (threshold " + th + "%, opt-in on)");
+  } else if(l != null && l > th){ sc.battery.autoFired = false; }
+}
+function scBatteryFire(trigger){
+  if(!stop) return;
+  pushLogEntry({id:"BATTERY", officer:"Battery", line:"Low battery — " + trigger + ". Last known location: " + safeMarkLocationText() + ". Battery: " + scBatteryText() + ". Priority: stop log + last known location first. This is NOT danger — the phone may simply die soon."});
+  if(view.name === "log") render();
+}
+function scBatteryRefreshDom(){
+  var el = $("scBatteryLevel"); if(el) el.textContent = scBatteryText();
+  var s = $("scBatterySource"); if(s) s.textContent = scBatterySourceText();
+  var w = $("scBatteryWarn"); if(w){ var l = scBatteryLevel(); w.classList.toggle("hidden", !(l != null && l <= 10)); }
+  var v = $("scSimBatteryVal"); if(v) v.textContent = (profile.batterySimLevel || "45") + "%";
+}
+function scDeadZone(on){
+  if(on){
+    if(stop) pushLogEntry({id:"DEADZONE", officer:"Dead zone", line:"Driver is about to enter a known dead zone (test toggle). Warning shown: check in now and share location before signal is lost. After entry, only the last known location is available, honestly labelled stale."});
+    if(profile.safetyLowBattery === "yes" && profile.sendLowBattery === "yes" && !sc.battery.deadFired){
+      sc.battery.deadFired = true;
+      scBatteryFire("AUTOMATIC — dead-zone toggle turned on (opt-in on)");
+    }
+  } else { sc.battery.deadFired = false; }
+}
+function scLowBatteryMessage(){ return "StopSpeak: my phone battery is at " + scBatteryText() + ". Last known location: " + safeMarkLocationText() + ". This is NOT danger — the phone may simply die soon. If you cannot reach me, try again in a few minutes; if worried and still unreachable, call 911, or 1-888-373-7888. Do not confront anyone."; }
+function scBatteryManual(){
+  sc.battery.manualFired = true;
+  if(stop) pushLogEntry({id:"BATTERY", officer:"Battery", line:"MANUAL — driver tapped \u201cLow battery — send my last location\u201d. Last known location: " + safeMarkLocationText() + ". Battery: " + scBatteryText() + ". This is NOT danger — the phone may simply die soon."});
+  if(view.name === "log") render();
+}
+
+/* ---------- per-contact share lists + exact previews ---------- */
+function scShareSel(){
+  var d = {score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false};
+  var s = profile.shareSel || {};
+  SC_SHARE_KEYS.forEach(function(k){ if(s[k] !== undefined) d[k] = !!s[k]; });
+  return d;
+}
+function scShareC(n){
+  var d = {score:false,location:false,reason:false,duration:false};
+  var s = profile["shareC" + n] || {};
+  SC_PER_CONTACT.forEach(function(k){ if(s[k] !== undefined) d[k] = !!s[k]; });
+  return d;
+}
+function scShareLine(key){
+  if(!stop) return null;
+  switch(key){
+    case "score": return stop.stopScore ? "Stop Score: " + stop.stopScore.score + "/100 (not an official rating)" : null;
+    case "reason": return "Reason for stop (officer's words as heard): " + stopReasonText();
+    case "duration": return "Stop duration (Stopwatch): " + (stop.duration || fmtElapsed(elapsed()));
+    case "datetime": return "Date / time: " + fmtWall(stop.createdAt);
+    case "location": return "Last known location: " + safeMarkLocationText();
+    case "route": return (stop.route && stop.route.points.length) ? "Route driven: " + fmtMiles(stop.route.distanceM) + ", " + (profile.jurisdictionOther || profile.jurisdiction) : null;
+    case "speed": return (stop.route && stop.route.maxSpeedMph != null) ? "Top speed (Stop Clock): " + Math.round(stop.route.maxSpeedMph) + " mph" : null;
+    case "recording": return totalChunks(stop) > 0 ? "Recording: a recording exists — the file itself is NOT sent, only that it exists" : "Recording: no recording was made";
+    case "silence": { var sil = stop.used.filter(function(u){ return u.id === "SILENCE"; }); var tot = sil.reduce(function(a,u){ return a + (u.silenceSecs||0); }, 0); return "Silences: " + sil.length + " silence" + (sil.length===1?"":"s") + ", " + tot + " s total"; }
+    case "watch": { var w = null; for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "WATCH"){ w = stop.used[i]; break; } return w ? "Early-stop watch: " + w.line : "Early-stop watch: did not fire"; }
+    case "officer": return (stop.officerName || stop.officerBadge)
+      ? "Officer name / badge: " + [stop.officerName, stop.officerBadge].filter(function(x){ return x; }).join(" — ") + " (added by you after the stop)" : null;
+    case "outcome": return stop.outcome ? "Stop outcome: " + stop.outcome + " (added by you after the stop)" : null;
+    case "battery": return "Phone battery: " + scBatteryText() + " at last check-in";
+  }
+  return null;
+}
+function scShareLinesFor(n){
+  var sel = scShareSel(), c = scShareC(n), lines = [];
+  SC_SHARE_KEYS.forEach(function(k){
+    if(!sel[k]) return;
+    if(SC_PER_CONTACT.indexOf(k) >= 0 && !c[k]) return;
+    var line = scShareLine(k);
+    if(line) lines.push(line);
+  });
+  return lines;
+}
+function scShareSampleLine(key){
+  var map = {
+    score:"Stop Score: 67/100 (not an official rating)",
+    reason:"Reason for stop (officer's words as heard): \u201cyou were going 66 in a 50\u201d",
+    duration:"Stop duration (Stopwatch): 00:07",
+    datetime:"Date / time: [from your next stop]",
+    location:"Last known location: [coordinates + map link from your next stop]",
+    route:"Route driven: [from your next stop]",
+    speed:"Top speed (Stop Clock): [from your next stop]",
+    recording:"Recording: a recording exists — the file itself is NOT sent, only that it exists",
+    silence:"Silences: [from your next stop]",
+    watch:"Early-stop watch: [from your next stop]",
+    officer:"Officer name / badge: [only if you add it after a stop]",
+    outcome:"Stop outcome: [only if you add it after a stop]",
+    battery:"Phone battery: [level at last check-in]"
+  };
+  return map[key] || "";
+}
+function scContactMessage(n, sample){
+  var base;
+  if(sample){
+    base = "StopSpeak: [Name]'s traffic stop ended at [time]. They have not marked themselves safe. Last known location: [coords + map link] at [time].";
+  } else if(stop && stop.duressActive){
+    base = scDuressMessage();
+  } else if(stop && stop.safeMarked){
+    base = safeMarkMessage();
+  } else if(stop && stop.notSafeFlippedAt){
+    base = notSafeMessage();
+  } else if(stop){
+    base = "My traffic stop ended " + stop.endedClock + " and I have not marked myself safe yet. Last known location: " + safeMarkLocationText() + ". This is NOT confirmed danger.";
+  } else {
+    base = "StopSpeak: [Name]'s traffic stop ended at [time]. They have not marked themselves safe.";
+  }
+  var lines = [];
+  if(sample){
+    var sel = scShareSel(), cc = scShareC(n);
+    SC_SHARE_KEYS.forEach(function(k){
+      if(!sel[k]) return;
+      if(SC_PER_CONTACT.indexOf(k) >= 0 && !cc[k]) return;
+      lines.push(scShareSampleLine(k));
+    });
+  } else {
+    lines = scShareLinesFor(n);
+  }
+  var tail = "This is NOT confirmed danger. Please try to reach them. If worried and you cannot reach them, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone.";
+  return base + (lines.length ? "\n" + lines.join("\n") : "\n(No extra items selected for this contact — basic heads-up only.)") + "\n" + tail;
+}
+function scSharePreviewHtml(){
+  var contacts = scContacts();
+  if(!contacts.length) return '<p class="note">Set a contact first.</p>';
+  return contacts.map(function(c){
+    return '<div class="sc-simmsg">Preview for ' + esc(c.name) + ' (sample data — nothing sent):\n' + esc(scContactMessage(c.n, true)) + '</div>';
+  }).join("");
+}
+function scContactPreviewsHtml(){
+  var contacts = scContacts();
+  if(!contacts.length) return "";
+  var h = '<h2 style="margin-top:14px">Exactly what each contact would receive</h2>';
+  contacts.forEach(function(c){
+    h += '<p class="note">' + esc(c.name) + ':</p><div class="box share-msg">' + esc(scContactMessage(c.n, false)) + '</div>';
+    if(c.phone.trim()) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(c.phone, scContactMessage(c.n, false))) + '">Text ' + esc(c.name) + '</a></div>';
+  });
+  return h;
+}
+function scUpdateSharePreview(){
+  var box = $("scSharePreview"); if(box) box.innerHTML = scSharePreviewHtml();
+  var d = $("scDraftPreviews"); if(d) d.innerHTML = scContactPreviewsHtml();
+}
+function shareListsStepHtml(){
+  var h = '<p class="note">Tick, <b>in advance</b>, which pieces of information gathered during a stop may be shared with your contacts. Nothing here is forced — anything unticked is never shared. Default: everything OFF except the basic “not confirmed safe” heads-up (time the stop ended + last known location), which is the minimum every auto-notify contact gets.</p>';
+  h += '<div class="sc-sharegrid">';
+  var sel = scShareSel();
+  SC_SHARE_KEYS.forEach(function(k){
+    h += '<label><input type="checkbox" data-share="' + k + '" style="width:auto"' + (sel[k] ? " checked" : "") + '> ' + esc(SC_SHARE_LABELS[k]) + '</label>';
+  });
+  h += '</div>';
+  h += '<h3>Per contact — who gets what?</h3><p class="note">For the four main items, each contact has its own toggle. An item only reaches a contact if it is ticked above <i>and</i> ticked for that contact. Everything else ticked above goes to all auto-notify contacts.</p>';
+  scContacts().forEach(function(c){
+    var cc = scShareC(c.n);
+    h += '<div class="sc-contactbox"><b>' + esc(c.name) + '</b>';
+    SC_PER_CONTACT.forEach(function(k){
+      h += '<label><input type="checkbox" data-share-c' + c.n + '="' + k + '" style="width:auto"' + (cc[k] ? " checked" : "") + '> ' + esc(SC_SHARE_LABELS[k]) + '</label>';
+    });
+    h += '</div>';
+  });
+  if(!scContacts().length) h += '<p class="note">No contact set yet.</p>';
+  h += '<h3>Preview — exactly what each contact would receive</h3><div id="scSharePreview">' + scSharePreviewHtml() + '</div>';
+  h += '<p class="note">Officer name / badge and stop outcome appear in a message only if you add them after a stop (log view). The recording file itself is never sent — only whether one exists.</p>';
+  return h;
+}
+function scDriveLinkPreviewsHtml(){
+  var contacts = scContacts();
+  if(!contacts.length) return "";
+  var h = '<h2 style="margin-top:14px">Per-contact preview — Drive link + share selections</h2>';
+  contacts.forEach(function(c){
+    var lines = stop ? scShareLinesFor(c.n) : [];
+    var txt = driveLinkMessage() + (lines.length ? "\n" + lines.join("\n") : "\n(No extra stop items selected for this contact — the Drive link only.)");
+    h += '<p class="note">' + esc(c.name) + ' would receive:</p><div class="box share-msg">' + esc(txt) + '</div>';
+  });
+  return h;
+}
+
+/* ---------- silent check-in core: safe / duress ---------- */
+function scDuressMessage(){
+  var at = stop && stop.duressAt ? stop.duressAt : Date.now();
+  return "StopSpeak: I marked myself safe at " + fmtWall(at) + ", BUT I used my duress word/code. Do NOT believe this mark — I may be under pressure and unable to say so. Last known location: " + safeMarkLocationText() + ", at " + fmtWall(at) + ". Please try to reach me now. If you cannot reach me, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone, and do not tell me you received this message until you have spoken to me.";
+}
+function scMarkSafe(kind, method){
+  if(!stop) return;
+  if(kind === "DURESS"){
+    stop.duressActive = true; stop.duressAt = Date.now(); stop.duressMethod = method;
+    stop.safeMarked = true; stop.safeMarkedAt = Date.now(); stop.safeConfirmArmed = false;
+    stop.safeMarkedText = safeMarkMessage();
+    if(stop.notSafeTimerId){ clearInterval(stop.notSafeTimerId); stop.notSafeTimerId = null; }
+    scCheckStopTimers();
+    /* On the phone this looks identical to a safe mark. The duress detail
+       lives only in the contacts panel below and in stop.duressActive —
+       never in the safe-mark box, never on the map. */
+    pushLogEntry({id:"SAFE", officer:"Mark safe", line:stop.safeMarkedText});
+    sc.confirm = {1:false, 2:false};
+    if(view.name === "log") render();
+    return;
+  }
+  if(stop.duressActive){
+    /* A later safe mark cannot cancel a duress alarm. */
+    pushLogEntry({id:"SAFE", officer:"Mark safe", line:"Marked safe at " + fmtWall(Date.now()) + " — recorded, but a duress alarm is already active and this mark does NOT cancel it. Only your contacts can stand it down."});
+    if(view.name === "log") render();
+    return;
+  }
+  if(sc.check.awaiting) scCheckResolve("SAFE", "Answered by marking safe (" + method + ")");
+  scCheckStopTimers();
+  markSafeNow();
+}
+function scWordCheck(word, via){
+  var safe = (profile.safeWord||"").trim().toLowerCase();
+  var dur = (profile.duressWord||"").trim().toLowerCase();
+  var w = (word||"").trim().toLowerCase();
+  var inp = $("scWordInput"); if(inp) inp.value = "";
+  if(!w){ sc.msg = "Type a word first."; if(view.name==="log") render(); return; }
+  if(w === dur && dur){ scMarkSafe("DURESS", "Safe word (" + via + ")"); return; }
+  if(w === safe && safe){ scMarkSafe("SAFE", "Safe word (" + via + ")"); return; }
+  sc.msg = "That word didn't match. Nothing was sent — guessing leaves no trail.";
+  if(view.name === "log") render();
+}
+function scPinCheck(pin){
+  var p = (pin||"").trim();
+  if(!p){ sc.msg = "Enter a PIN first."; if(view.name==="log") render(); return; }
+  if(p === (profile.duressPin||"").trim() && p){ scMarkSafe("DURESS", "Duress PIN"); return; }
+  if(p === (profile.safePin||"").trim() && p){ scMarkSafe("SAFE", "PIN"); return; }
+  sc.msg = "That PIN didn't match. Nothing was sent.";
+  if(view.name === "log") render();
+}
+function scPatternCheck(){
+  var p = sc.pattern.join("-");
+  sc.pattern = [];
+  if(!p){ sc.msg = "Draw a pattern first."; if(view.name==="log") render(); return; }
+  if(p === (profile.duressPattern||"").trim() && p){ scMarkSafe("DURESS", "Pattern"); return; }
+  if(p === (profile.safePattern||"").trim() && p){ scMarkSafe("SAFE", "Pattern"); return; }
+  sc.msg = "That pattern didn't match. Nothing was sent.";
+  if(view.name === "log") render();
+}
+function scQuestionCheck(a){
+  var want = (profile.secAnswer||"").trim().toLowerCase();
+  var x = (a||"").trim().toLowerCase();
+  var q = $("scQInput"); if(q) q.value = "";
+  if(x && x === want){
+    pushLogEntry({id:"SAFE", officer:"Security question", line:"Security question answered correctly. WEAK method: answers can be guessed, looked up, or forced."});
+    scMarkSafe("SAFE", "Security question");
+  } else {
+    sc.msg = "That answer didn't match. Nothing was sent.";
+    if(view.name === "log") render();
+  }
+}
+function scPhotoCheck(){
+  if(!sc.thumb && !sc.photo){ sc.msg = "Tap the thumbs-up or attach a photo first."; if(view.name==="log") render(); return; }
+  pushLogEntry({id:"SAFE", officer:"Photo / thumbs-up", line:"Checked in with " + (sc.photo ? "a photo" : "") + (sc.photo && sc.thumb ? " and " : "") + (sc.thumb ? "a thumbs-up" : "") + ". WEAK method: a photo proves presence, not freedom — it can be forced."});
+  scMarkSafe("SAFE", "Photo / thumbs-up");
+}
+function scCheckWord(w){
+  var safe = (profile.safeWord||"").trim().toLowerCase();
+  var dur = (profile.duressWord||"").trim().toLowerCase();
+  var x = (w||"").trim().toLowerCase();
+  var inp = $("scCheckWord"); if(inp) inp.value = "";
+  if(!x){ sc.msg = "Type a word first."; if(view.name==="log") render(); return; }
+  if(x === dur && dur){ scCheckAnswer("DURESS", "Duress word used to answer the check-in.", false); return; }
+  if(x === safe && safe){ scCheckAnswer("SAFE", "Safe word used to answer the check-in.", true); return; }
+  sc.msg = "That word didn't match. Nothing was sent — guessing leaves no trail.";
+  if(view.name === "log") render();
+}
+
+/* ---------- duress stand-down: contacts only, voice/video (simulated) ---------- */
+function scStandDownHtml(){
+  var duress = (stop && stop.duressActive) || sc.trip.duress;
+  if(!duress) return "";
+  var contacts = scContacts();
+  var needTwo = contacts.length >= 2;
+  var h = '<div class="safemark-box"><h2 style="margin-top:0">Contacts — duress alarm</h2>' +
+    '<p class="note">A duress alarm is active. Only your contacts can stand it down, after a voice/video check (simulated in this web app — no real call is placed). A safe mark on the phone cannot cancel it.</p>';
+  h += '<p class="note">What your contacts would receive:</p><div class="box share-msg">' + esc(stop && stop.duressActive ? scDuressMessage() : scTripDuressMessage()) + '</div>';
+  h += '<div class="menu">';
+  contacts.forEach(function(c){
+    var confirmed = !!sc.confirm[c.n];
+    h += '<button type="button" class="menu-btn" data-act="sc-contact-confirm" data-n="' + c.n + '">' + esc(c.name) + ': confirm by voice/video (simulated)' + (confirmed ? " \u2713 confirmed" : "") + '</button>';
+  });
+  if(!contacts.length) h += '<p class="note">No emergency contact is set in Setup, so nobody can stand this down — set a contact first.</p>';
+  h += '</div>';
+  h += '<p class="note">Confirmations: Contact 1: ' + (sc.confirm[1] ? "yes" : "no") + (needTwo ? ' · Contact 2: ' + (sc.confirm[2] ? "yes" : "no") : ' · (one contact set)') + '</p></div>';
+  return h;
+}
+function scTryStandDown(){
+  var needTwo = scContacts().length >= 2;
+  if(sc.confirm[1] && (!needTwo || sc.confirm[2])){
+    var wasStop = stop && stop.duressActive, wasTrip = sc.trip.duress;
+    if(stop) stop.duressActive = false;
+    sc.trip.duress = false;
+    sc.confirm = {1:false, 2:false};
+    if(wasStop && stop) pushLogEntry({id:"DURESS", officer:"Duress alarm", line:"Duress alarm stood down by contacts after a voice/video check (simulated) at " + fmtWall(Date.now()) + ". Only contacts can do this — a later safe mark on the phone could not."});
+    if(wasTrip) sc.trip.log.push("Trip duress alarm stood down by contacts at " + fmtWall(Date.now()) + " (simulated).");
+  }
+}
+
+/* ---------- hold-to-show-safe ---------- */
+function scHoldStatusText(){ return sc.hold.statusText; }
+function scHoldClearGrace(){
+  if(sc.hold.graceTimer){ clearTimeout(sc.hold.graceTimer); sc.hold.graceTimer = null; }
+  if(sc.hold.graceTick){ clearInterval(sc.hold.graceTick); sc.hold.graceTick = null; }
+  sc.hold.graceLeft = 0;
+}
+function scHoldStart(){
+  if(profile.safetyHoldSafe !== "yes" || !stop || stop.safeMarked) return;
+  sc.hold.holding = true; scHoldClearGrace();
+  sc.hold.statusText = "Holding — you are showing safe.";
+  var a = $("scHoldArea"); if(a) a.classList.add("holding");
+  var s = $("scHoldStatus"); if(s) s.textContent = sc.hold.statusText;
+}
+function scHoldRelease(){
+  if(!sc.hold.holding) return;
+  sc.hold.holding = false;
+  var a = $("scHoldArea"); if(a) a.classList.remove("holding");
+  sc.hold.statusText = "Released — grace to re-press running.";
+  var s = $("scHoldStatus"); if(s) s.textContent = sc.hold.statusText;
+  pushLogEntry({id:"HOLD", officer:"Hold-to-show-safe", line:"Finger released. 5-second grace to re-press. If not re-pressed, the not-confirmed-safe timer starts."});
+  sc.hold.graceLeft = 5;
+  var g = $("scHoldGrace"); if(g) g.textContent = "5 s";
+  sc.hold.graceTick = setInterval(function(){
+    sc.hold.graceLeft--;
+    var gg = $("scHoldGrace"); if(gg) gg.textContent = Math.max(0, sc.hold.graceLeft) + " s";
+  }, 1000);
+  sc.hold.graceTimer = setTimeout(function(){
+    scHoldClearGrace();
+    sc.hold.statusText = "Not confirmed safe — hold released, not re-pressed.";
+    sc.hold.fired = true;
+    if(stop) stop.notSafeLastResponseAt = Date.now();
+    pushLogEntry({id:"HOLD", officer:"Hold-to-show-safe", line:"Finger released and not re-pressed within the 5-second grace. Status is now \u201cnot confirmed safe\u201d. This is NOT a danger claim — the driver may have put the phone down, or the screen may have gone to sleep. Last known location: " + safeMarkLocationText() + "."});
+    if(view.name === "log") render();
+  }, 5000);
+}
+function scHoldMessage(){ return "StopSpeak: I released the hold-to-show-safe button at " + fmtWall(Date.now()) + " and did not re-press it. Last known location: " + safeMarkLocationText() + ". This is NOT confirmed danger. Please try to reach me."; }
+
+/* ---------- video presence check: frame-difference motion only, NO facial recognition ---------- */
+function scVideoStopSilent(){
+  if(sc.video.timer){ clearInterval(sc.video.timer); sc.video.timer = null; }
+  if(sc.video.stream){ sc.video.stream.getTracks().forEach(function(t){ t.stop(); }); sc.video.stream = null; }
+  var v = $("scVideo"); if(v) v.srcObject = null;
+  sc.video.prev = null;
+}
+function scVideoStart(){
+  if(profile.safetyVideoPresence !== "yes") return;
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    sc.msg = "This browser has no camera API. The check is NOT faked — try it on a real phone.";
+    if(view.name === "log") render(); return;
+  }
+  navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:false}).then(function(stream){
+    sc.video.stream = stream;
+    var v = $("scVideo"); if(v) v.srcObject = stream;
+    sc.video.lastMotionAt = Date.now(); sc.video.fired = false; sc.video.prev = null;
+    if(sc.video.timer) clearInterval(sc.video.timer);
+    sc.video.timer = setInterval(scVideoTick, 500);
+    pushLogEntry({id:"VIDEO", officer:"Video presence", line:"Front camera on. Frame-difference motion is compared in memory and discarded — nothing is recorded, no video leaves this phone. No facial recognition, no face matching, no identity. Off-screen / no-motion limit: 10 seconds."});
+    if(view.name === "log") render();
+  }).catch(function(err){
+    sc.msg = "Camera could not be started (" + (err && err.name ? err.name : "unknown") + "). The check is NOT faked — allow the camera and try again, or use a real phone.";
+    if(view.name === "log") render();
+  });
+}
+function scVideoStop(){
+  scVideoStopSilent();
+  if(stop) pushLogEntry({id:"VIDEO", officer:"Video presence", line:"Front camera off. No frames are kept."});
+  if(view.name === "log") render();
+}
+function scVideoTick(){
+  var v = $("scVideo"), c = $("scVideoCanvas");
+  if(!v || !c || !v.videoWidth) return;
+  var ctx = c.getContext("2d");
+  ctx.drawImage(v, 0, 0, 160, 120);
+  var data; try{ data = ctx.getImageData(0, 0, 160, 120).data; }catch(e){ return; }
+  var lum = 0, diff = 0, n = 0;
+  for(var i=0;i<data.length;i+=16){
+    var l = (data[i]+data[i+1]+data[i+2])/3;
+    lum += l;
+    if(sc.video.prev) diff += Math.abs(l - sc.video.prev[n]);
+    if(!sc.video.prev) sc.video.prev = [];
+    sc.video.prev[n] = l; n++;
+  }
+  var meanDiff = diff/Math.max(1,n), meanLum = lum/Math.max(1,n);
+  var bar = $("scMotionBar"); if(bar){ bar.style.width = Math.min(100, Math.round(meanDiff*8)) + "%"; }
+  var ml = $("scMotionLevel"); if(ml) ml.textContent = meanDiff.toFixed(1) + " (motion units — movement above ~2 counts as motion)";
+  var dark = meanLum < 8;
+  if(dark !== sc.video.dark){
+    sc.video.dark = dark;
+    if(dark) pushLogEntry({id:"VIDEO", officer:"Video presence", line:"Frame went dark (mean brightness " + meanLum.toFixed(1) + ") — camera covered, phone face-down, or a dark car. Counts as no motion; a common false trigger, not danger."});
+  }
+  if(meanDiff > 2 && !dark){
+    sc.video.lastMotionAt = Date.now(); sc.video.fired = false;
+    var nm = $("scNoMotionFor"); if(nm) nm.textContent = "0 s — motion seen";
+  } else {
+    var idle = Math.floor((Date.now() - sc.video.lastMotionAt)/1000);
+    var nm2 = $("scNoMotionFor"); if(nm2) nm2.textContent = idle + " s" + (dark ? " (frame dark)" : "");
+    if(idle >= 10 && !sc.video.fired) scVideoFire(false, dark);
+  }
+}
+function scVideoFire(sim, dark){
+  if(sc.video.fired) return;
+  sc.video.fired = true;
+  pushLogEntry({id:"VIDEO", officer:"Video presence", line:(sim ? "Simulated 10 seconds of no motion. " : "") + "Off-screen OR no motion for 10 seconds. Front camera saw no motion" + (dark ? " and the frame is dark" : "") + ". This is logged as \u201cpossibly in danger\u201d ONLY — never confirmed danger, never auto-dispatch. The driver may be still, asleep, reading, or out of frame. Last known location: " + safeMarkLocationText() + "."});
+  if(view.name === "log") render();
+}
+function scVideoMessage(){ return "StopSpeak: I went off-screen, or motion stopped, at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText() + ". This is only \u201cpossibly in danger\u201d — never confirmed danger. Please try to reach me."; }
+
+/* ---------- audio + on-screen check-ins ---------- */
+function scCheckFreqMin(){ return Number(profile.checkinFreq || "5"); }
+function scCheckSchedule(){
+  scCheckStopTimers();
+  sc.check.nextAt = Date.now() + scCheckFreqMin()*60*1000;
+  sc.check.timer = setInterval(function(){
+    if(Date.now() >= sc.check.nextAt){ scCheckAsk(); sc.check.nextAt = Date.now() + scCheckFreqMin()*60*1000; }
+    scCheckRefreshDom();
+  }, 1000);
+  pushLogEntry({id:"CHECKIN", officer:"Check-ins", line:"Check-ins started at every " + scCheckFreqMin() + " minutes (gap between check-ins). Only while the app is open / during the check-in window."});
+}
+function scCheckStopTimers(){
+  if(sc.check.timer){ clearInterval(sc.check.timer); sc.check.timer = null; }
+  if(sc.check.graceTimer){ clearTimeout(sc.check.graceTimer); sc.check.graceTimer = null; }
+  sc.check.awaiting = false;
+}
+function scCheckStop(){
+  scCheckStopTimers();
+  pushLogEntry({id:"CHECKIN", officer:"Check-ins", line:"Check-ins stopped."});
+  if(view.name === "log") render();
+}
+function scCheckAsk(){
+  if(!stop || stop.safeMarked) return;
+  sc.check.awaiting = true; sc.check.askedAt = Date.now();
+  var audio = profile.safetyAudioCheck === "yes", screen = profile.safetyScreenCheck === "yes";
+  if(!audio && !screen){ sc.check.awaiting = false; return; }
+  if(audio){
+    try{ speakWith("Are you okay?", chosenVoice()); }catch(e){}
+    pushLogEntry({id:"CHECKIN", officer:"Check-in (audio)", line:"App asked \u201cAre you okay?\u201d in a calm voice (one question). Waiting for an answer — 60-second grace before it counts as missed."});
+  }
+  if(screen) pushLogEntry({id:"CHECKIN", officer:"Check-in (on-screen)", line:"Small quiet prompt shown — dismissible, never full-screen, never blocking the screen. Waiting for an answer — 60-second grace."});
+  if(sc.check.graceTimer) clearTimeout(sc.check.graceTimer);
+  sc.check.graceTimer = setTimeout(function(){
+    if(!sc.check.awaiting) return;
+    sc.check.awaiting = false;
+    sc.check.missed++;
+    pushLogEntry({id:"CHECKIN", officer:"Check-in", line:"No answer within the 60-second grace. Counts as a missed check-in — the not-confirmed-safe timer keeps running from your last response. This is NOT a danger claim. Last known location: " + safeMarkLocationText() + "."});
+    if(view.name === "log") render();
+  }, 60000);
+  if(view.name === "log") render();
+}
+function scCheckResolve(kind, detail){
+  if(!sc.check.awaiting) return;
+  sc.check.awaiting = false;
+  if(sc.check.graceTimer){ clearTimeout(sc.check.graceTimer); sc.check.graceTimer = null; }
+  sc.check.answered++;
+  if(stop){ stop.notSafeLastResponseAt = Date.now(); stop.notSafePromptShown = false; stop.notSafePromptAt = Date.now() + 5*60*1000; }
+  pushLogEntry({id:"CHECKIN", officer:"Check-in", line:detail + " (checks in every " + scCheckFreqMin() + " minutes while the app is open)."});
+}
+function scCheckAnswer(kind, detail, markSafe){
+  if(!sc.check.awaiting){ sc.msg = "No check-in is waiting for an answer right now — run one first (or wait for the next interval)."; if(view.name === "log") render(); return; }
+  scCheckResolve(kind, detail);
+  if(kind === "DURESS"){ scMarkSafe("DURESS", "Audio check-in"); return; }
+  if(markSafe) scMarkSafe("SAFE", "Audio check-in");
+  else if(view.name === "log") render();
+}
+function scCheckRefreshDom(){
+  var n = $("scCheckNext");
+  if(n){
+    if(sc.check.timer){
+      var left = Math.max(0, sc.check.nextAt - Date.now());
+      n.textContent = Math.floor(left/60000) + ":" + String(Math.floor(left%60000/1000)).padStart(2,"0") + " (every " + scCheckFreqMin() + " min)";
+    } else {
+      n.textContent = "—";
+    }
+  }
+}
+
+/* ---------- Bluetooth disconnect (SIMULATED — a web page cannot detect car Bluetooth) ---------- */
+function scBtSim(){
+  if(profile.safetyBluetooth !== "yes") return;
+  sc.btLast = fmtWall(Date.now()) + " (SIMULATED)";
+  pushLogEntry({id:"BLUETOOTH", officer:"Bluetooth", line:"SIMULATED car Bluetooth disconnect at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText() + ". Log-only — disconnects happen for ordinary reasons too, and this is NOT a real detection: a web page cannot detect car Bluetooth. A native app could detect a real disconnect."});
+  if(view.name === "log") render();
+}
+function scBtMessage(){ return "StopSpeak: my phone disconnected from car Bluetooth at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText() + ". This is a note only — disconnects happen for ordinary reasons too."; }
+
+/* ---------- driving / motion signals + line graphs (measured events only) ---------- */
+function scMotionNow(){ return Date.now() - sc.motion.startAt; }
+function scMotionPush(series, v){ series.push({t:scMotionNow(), v:v}); if(series.length > 600) series.shift(); }
+function scMotionLastText(){
+  if(!sc.motion.events.length) return "—";
+  var ev = sc.motion.events[sc.motion.events.length-1];
+  return ev.type + (ev.sim ? " (SIMULATED)" : "");
+}
+function scMotionEvent(type, detail, color, sim){
+  var nowMs = Date.now();
+  if(sc.motion.lastEventAt[type] && nowMs - sc.motion.lastEventAt[type] < 3000) return;
+  sc.motion.lastEventAt[type] = nowMs;
+  var ev = {t:scMotionNow(), type:type, detail:detail, color:color, sim:!!sim};
+  sc.motion.events.push(ev);
+  var mc = $("scMotionCount"); if(mc) mc.textContent = sc.motion.events.length;
+  var ml = $("scMotionLast"); if(ml) ml.textContent = type + " — " + fmtWall(nowMs) + (sim ? " (SIMULATED)" : "");
+  pushLogEntry({id:"MOTION", officer:"Motion signal", line:detail + " Last known location: " + safeMarkLocationText() + ". Measured event only — never a label like \u201creckless\u201d, and never proof of an altercation or a fall."});
+  scMotionDraw();
+}
+function scMotionDraw(){
+  scMotionDrawOne($("scGraphSpeed"), [
+    {data:sc.motion.speed, color:"#5aa9e6", max:70},
+    {data:sc.motion.accel, color:"#3fae6a", max:3}
+  ], "Speed (mph) + acceleration (g)");
+  scMotionDrawOne($("scGraphGyro"), [
+    {data:sc.motion.gyro, color:"#b07fe8", max:500}
+  ], "Gyroscope (deg/s)");
+}
+function scMotionDrawOne(canvas, series, title){
+  if(!canvas) return;
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#a9bcc8"; ctx.font = "12px system-ui, sans-serif";
+  var span = 60000;
+  var tMax = sc.motion.startAt ? Math.max(scMotionNow(), 1000) : 1000;
+  var tMin = Math.max(0, tMax - span);
+  var hasData = series.some(function(s){ return s.data.length > 0; });
+  if(!hasData && !sc.motion.events.length){
+    ctx.fillText("No data yet — start the motion watch, or use a Simulate button.", 10, H/2);
+    return;
+  }
+  ctx.strokeStyle = "#1c3547"; ctx.lineWidth = 1;
+  for(var g=0; g<=4; g++){
+    var y = 8 + (H-24) * g / 4;
+    ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(W-6, y); ctx.stroke();
+  }
+  function x(t){ return 30 + (W - 36) * (t - tMin) / Math.max(1, tMax - tMin); }
+  series.forEach(function(s){
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.beginPath();
+    var started = false;
+    s.data.forEach(function(p){
+      if(p.t < tMin) return;
+      var yy = H - 16 - (H - 24) * Math.min(1, p.v / s.max);
+      if(!started){ ctx.moveTo(x(p.t), yy); started = true; }
+      else ctx.lineTo(x(p.t), yy);
+    });
+    ctx.stroke();
+  });
+  var labelRows = [-1e9, -1e9];
+  var shortLabel = {"Sudden braking":"Brake","Sudden acceleration":"Accel","Gyroscope spike":"Gyro","Fall-like impact":"Impact","Sudden movement":"Move"};
+  sc.motion.events.forEach(function(ev){
+    if(ev.t < tMin) return;
+    ctx.strokeStyle = ev.color; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(x(ev.t), 8); ctx.lineTo(x(ev.t), H - 16); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ev.color;
+    var label = (ev.sim ? "SIM " : "") + (shortLabel[ev.type] || ev.type);
+    var lw = label.length * 7 + 4;
+    var lx = Math.min(Math.max(x(ev.t) + 3, 34), W - lw - 4);
+    var row = (lx > labelRows[0] + 4) ? 0 : 1;
+    if(row === 1 && lx <= labelRows[1] + 4) row = 0;
+    labelRows[row] = lx + lw;
+    ctx.fillText(label, lx, 18 + row * 14);
+  });
+  ctx.fillStyle = "#a9bcc8";
+  ctx.fillText(title, 30, H - 3);
+}
+function scMotionOnEvent(e){
+  if(!sc.motion.running) return;
+  var a = e.acceleration, r = e.rotationRate;
+  var ax = 0, gx = 0;
+  if(a && (a.x != null || a.y != null || a.z != null)){
+    ax = Math.sqrt((a.x||0)*(a.x||0) + (a.y||0)*(a.y||0) + (a.z||0)*(a.z||0)) / 9.81;
+  } else if(e.accelerationIncludingGravity){
+    var g = e.accelerationIncludingGravity;
+    var mag = Math.sqrt((g.x||0)*(g.x||0) + (g.y||0)*(g.y||0) + (g.z||0)*(g.z||0)) / 9.81;
+    ax = Math.abs(mag - 1);
+  }
+  if(r && (r.alpha != null || r.beta != null || r.gamma != null)){
+    gx = Math.sqrt((r.alpha||0)*(r.alpha||0) + (r.beta||0)*(r.beta||0) + (r.gamma||0)*(r.gamma||0));
+  }
+  scMotionPush(sc.motion.accel, ax);
+  scMotionPush(sc.motion.gyro, gx);
+  if(route.speedMph != null) scMotionPush(sc.motion.speed, route.speedMph);
+  var mn = $("scMotionNow"); if(mn) mn.textContent = ax.toFixed(2) + " g · " + Math.round(gx) + " deg/s";
+  if(ax > 2.5){
+    scMotionEvent("Fall-like impact", "Impact spike, " + ax.toFixed(1) + " g (linear acceleration). A spike never proves a fall — a dropped phone reads the same.", "#c81e1e", false);
+  } else if(ax > 0.6){
+    scMotionEvent("Sudden movement", "Sudden movement spike, " + ax.toFixed(2) + " g (linear acceleration).", "#e8a90c", false);
+  }
+  if(gx > 300){
+    scMotionEvent("Gyroscope spike", "Rotation rate " + Math.round(gx) + " deg/s — the phone rotated sharply (spun, thrown, or dropped).", "#b07fe8", false);
+  }
+}
+function scMotionPerm(){
+  if(typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission){
+    DeviceMotionEvent.requestPermission().then(function(res){
+      sc.motion.perm = (res === "granted");
+      sc.motion.status = sc.motion.perm ? "Motion sensors allowed (iOS permission granted)." : "Motion sensors NOT allowed — permission was " + res + ".";
+      var el = $("scMotionStatus"); if(el) el.textContent = sc.motion.status;
+      pushLogEntry({id:"MOTION", officer:"Motion sensors", line:"iOS DeviceMotionEvent permission: " + res + ". A user gesture was needed to ask."});
+    }).catch(function(err){
+      sc.motion.status = "Motion sensors: permission request failed.";
+      var el = $("scMotionStatus"); if(el) el.textContent = sc.motion.status;
+      pushLogEntry({id:"MOTION", officer:"Motion sensors", line:"DeviceMotionEvent.requestPermission failed: " + (err && err.message ? err.message : err)});
+    });
+  } else if(typeof DeviceMotionEvent !== "undefined"){
+    sc.motion.perm = true;
+    sc.motion.status = "Motion sensors available (no permission prompt needed on this browser).";
+    var el = $("scMotionStatus"); if(el) el.textContent = sc.motion.status;
+    pushLogEntry({id:"MOTION", officer:"Motion sensors", line:"DeviceMotionEvent exists on this browser and needs no permission prompt (Android Chrome)."});
+  } else {
+    sc.motion.perm = false;
+    sc.motion.status = "Motion sensors NOT available in this browser — use the Simulate buttons to see the graphs.";
+    var el = $("scMotionStatus"); if(el) el.textContent = sc.motion.status;
+    pushLogEntry({id:"MOTION", officer:"Motion sensors", line:"This browser has no DeviceMotionEvent (headless test run, or desktop). Real sensor data needs a phone. The Simulate buttons still show the graphs and the log, labelled SIMULATED."});
+  }
+}
+function scMotionStart(){
+  if(profile.safetyMotion !== "yes") return;
+  if(sc.motion.running){ sc.msg = "The motion watch is already running."; if(view.name==="log") render(); return; }
+  sc.motion.running = true;
+  sc.motion.startAt = Date.now();
+  sc.motion.speed = []; sc.motion.accel = []; sc.motion.gyro = []; sc.motion.events = [];
+  sc.motion.lastEventAt = {}; sc.motion.lastSpeed = null;
+  if(sc.motion.perm && typeof DeviceMotionEvent !== "undefined"){
+    sc.motion.handler = scMotionOnEvent;
+    window.addEventListener("devicemotion", sc.motion.handler);
+    sc.motion.status = "Motion watch running — listening to this phone's motion sensors.";
+  } else {
+    sc.motion.status = "Motion watch running — no real sensors here, so only simulated events will appear. Use the Simulate buttons.";
+  }
+  if(sc.motion.drawTimer) clearInterval(sc.motion.drawTimer);
+  sc.motion.drawTimer = setInterval(scMotionDraw, 1000);
+  scMotionDraw();
+  pushLogEntry({id:"MOTION", officer:"Motion watch", line:"Motion watch started. Real sensors: " + (sc.motion.perm ? "on (DeviceMotionEvent)" : "not available here — simulated events only") + ". Thresholds: sudden movement above 0.6 g, fall-like impact above 2.5 g, gyroscope spike above 300 deg/s. A bumpy road, a pothole, or a phone sliding off a seat will false-trigger."});
+  if(view.name === "log") render();
+}
+function scMotionStopSilent(){
+  sc.motion.running = false;
+  if(sc.motion.handler){ window.removeEventListener("devicemotion", sc.motion.handler); sc.motion.handler = null; }
+  if(sc.motion.drawTimer){ clearInterval(sc.motion.drawTimer); sc.motion.drawTimer = null; }
+}
+function scMotionStop(){
+  if(!sc.motion.running){ sc.msg = "The motion watch is not running."; if(view.name==="log") render(); return; }
+  scMotionStopSilent();
+  sc.motion.status = "Motion watch stopped. " + sc.motion.events.length + " event(s) logged.";
+  pushLogEntry({id:"MOTION", officer:"Motion watch", line:"Motion watch stopped. " + sc.motion.events.length + " event(s) logged this run. Graphs stay on screen for review."});
+  if(view.name === "log") render();
+}
+function scMotionEnsureStarted(){
+  if(!sc.motion.running){
+    if(profile.safetyMotion !== "yes"){ sc.msg = "Motion-signal logging is off — turn it on in Setup first (opt-in)."; if(view.name==="log") render(); return false; }
+    scMotionStart();
+  }
+  return sc.motion.running;
+}
+function scMotionSimSpeed(from, to, secs, detail, color, type){
+  if(!scMotionEnsureStarted()) return;
+  var steps = Math.round(secs * 5), i = 0;
+  var startSpeed = sc.motion.lastSpeed != null ? sc.motion.lastSpeed : from;
+  var iv = setInterval(function(){
+    i++;
+    var f = i / steps;
+    var v = startSpeed + (to - startSpeed) * f;
+    scMotionPush(sc.motion.speed, v);
+    sc.motion.lastSpeed = v;
+    scMotionPush(sc.motion.accel, Math.abs(to - startSpeed) / secs / 22);
+    var mn = $("scMotionNow"); if(mn) mn.textContent = Math.round(v) + " mph · " + (Math.abs(to - startSpeed) / secs / 22).toFixed(2) + " g (SIMULATED)";
+    scMotionDraw();
+    if(i >= steps){
+      clearInterval(iv);
+      scMotionEvent(type, detail, color, true);
+    }
+  }, 200);
+}
+function scMotionSim(kind){
+  if(kind === "brake"){
+    scMotionSimSpeed(55, 20, 2, "Sudden braking (SIMULATED): speed fell 55 → 20 mph in 2 seconds.", "#c81e1e", "Sudden braking");
+  } else if(kind === "accel"){
+    scMotionSimSpeed(0, 40, 3, "Sudden acceleration (SIMULATED): speed rose 0 → 40 mph in 3 seconds.", "#e8a90c", "Sudden acceleration");
+  } else if(kind === "gyro"){
+    if(!scMotionEnsureStarted()) return;
+    var i = 0;
+    var iv = setInterval(function(){
+      i++;
+      scMotionPush(sc.motion.gyro, 380 + Math.random()*60);
+      var mn = $("scMotionNow"); if(mn) mn.textContent = "— · ~400 deg/s (SIMULATED)";
+      scMotionDraw();
+      if(i >= 5){
+        clearInterval(iv);
+        scMotionEvent("Gyroscope spike", "Gyroscope spike (SIMULATED): rotation rate ~400 deg/s for 1 second — the phone rotated sharply.", "#b07fe8", true);
+      }
+    }, 200);
+  } else if(kind === "fall"){
+    if(!scMotionEnsureStarted()) return;
+    scMotionPush(sc.motion.accel, 3.2);
+    scMotionPush(sc.motion.gyro, 420);
+    var mn = $("scMotionNow"); if(mn) mn.textContent = "3.20 g · 420 deg/s (SIMULATED)";
+    scMotionDraw();
+    scMotionEvent("Fall-like impact", "Fall-like impact spike (SIMULATED): 3.2 g linear acceleration with a 420 deg/s rotation spike. A spike never proves a fall — a dropped phone reads the same.", "#c81e1e", true);
+  }
+}
+function scMotionMessage(){ return "StopSpeak: my phone recorded a sudden movement at " + fmtWall(Date.now()) + " (a measured event, e.g. sudden braking). Last known location: " + safeMarkLocationText() + ". This is a measured event only — it does not prove anything happened."; }
+
+/* ---------- trip / arrival check-in ---------- */
+function scTripDestLabel(){ return sc.trip.dest || sc.trip.home || "(no destination set)"; }
+function scTripStart(){
+  var home = (profile.tripHome||"").trim();
+  var destEl = $("scTripDest"), etaEl = $("scTripEta");
+  var dest = destEl ? destEl.value.trim() : "";
+  var eta = etaEl ? etaEl.value : "";
+  sc.trip.dest = dest; sc.trip.etaDraft = eta;
+  if(!eta){ sc.msg = "Pick an estimated time of arrival first."; render(); return; }
+  var parts = eta.split(":");
+  var d = new Date(); d.setHours(parseInt(parts[0],10), parseInt(parts[1],10), 0, 0);
+  if(d.getTime() <= Date.now()) d.setDate(d.getDate()+1);
+  sc.trip.active = true; sc.trip.arrived = false; sc.trip.missed = false; sc.trip.duress = false; sc.trip.duressAt = 0;
+  sc.trip.home = home; sc.trip.dest = dest;
+  sc.trip.etaAt = d.getTime();
+  sc.trip.graceMin = Number(profile.tripGrace || "15");
+  sc.trip.deadline = sc.trip.etaAt + sc.trip.graceMin*60*1000;
+  sc.trip.log = ["Trip started — heading to " + scTripDestLabel() + ". ETA " + fmtWall(d.getTime()) + ", grace " + sc.trip.graceMin + " min."];
+  render();
+}
+function scTripArrive(kind, via){
+  if(!sc.trip.active){ sc.msg = "No trip is running — tap \u201cStart trip\u201d first."; render(); return; }
+  if(sc.trip.arrived && kind === "SAFE"){ render(); return; }
+  if(sc.trip.duress && kind === "SAFE"){
+    sc.trip.log.push("Arrival marked safe after a duress arrival — recorded, but it does NOT cancel the duress alarm. Only contacts can stand it down.");
+    render(); return;
+  }
+  if(kind === "DURESS"){
+    sc.trip.duress = true; sc.trip.duressAt = Date.now(); sc.trip.arrived = true;
+    sc.trip.log.push("Arrived at " + scTripDestLabel() + " at " + fmtWall(Date.now()) + ". (On the phone this looks identical to a normal arrival. The duress detail is in the contacts panel only.)");
+    sc.confirm = {1:false, 2:false};
+    render(); return;
+  }
+  sc.trip.arrived = true;
+  sc.trip.log.push("Arrived at " + scTripDestLabel() + " at " + fmtWall(Date.now()) + (sc.trip.missed ? " (Late — after ETA + grace. Please disregard the earlier heads-up.)" : "."));
+  render();
+}
+function scTripArrivalWord(w){
+  var safe = (profile.safeWord||"").trim().toLowerCase();
+  var dur = (profile.duressWord||"").trim().toLowerCase();
+  var x = (w||"").trim().toLowerCase();
+  var inp = $("scArrivalWord"); if(inp) inp.value = "";
+  if(!x){ sc.msg = "Type a word first."; render(); return; }
+  if(x === dur && dur){ scTripArrive("DURESS", "Arrival word"); return; }
+  if(x === safe && safe){ scTripArrive("SAFE", "Arrival word"); return; }
+  sc.msg = "That word didn't match. Nothing was sent.";
+  render();
+}
+function scTripMissed(){
+  if(!sc.trip.active || sc.trip.arrived || sc.trip.missed) return;
+  sc.trip.missed = true;
+  sc.trip.log.push("ETA + grace passed — NOT confirmed arrived. Heads-up draft prepared for your contacts below. This is NOT confirmed danger. A late arrival check-in still clears it.");
+  if(view.name === "ready" || view.name === "log") render();
+}
+function scTripHeadsUp(){
+  var stale = sc.signal.lost ? "Last known location: " + scLastKnownText() + " — STALE: no new location since " + fmtWall(sc.signal.lostAt) + ". Not claimed as current." : "Last known location: " + scLastKnownText() + ".";
+  return "StopSpeak: I was expected at " + scTripDestLabel() + " by " + fmtWall(sc.trip.etaAt) + " (grace " + sc.trip.graceMin + " min) and have not checked in as arrived. " + stale + " Phone battery " + scBatteryText() + " at last check-in — the phone may die soon; a dead phone does not mean danger. This is NOT confirmed danger — I may have forgotten, or my phone may be off or out of signal. Please try to reach me. If worried and you cannot reach me, call 911, or 1-888-373-7888. Do not confront anyone.";
+}
+function scTripDuressMessage(){
+  return "StopSpeak: I marked myself arrived at " + scTripDestLabel() + " at " + fmtWall(sc.trip.duressAt) + ", BUT I used my duress word. Do NOT believe this arrival — I may be under pressure. Last known location: " + scLastKnownText() + ". Please try to reach me now. If you cannot reach me, call 911, or 1-888-373-7888. Do not confront anyone, and do not tell me you received this message until you have spoken to me.";
+}
+function tripHtml(){
+  var h = '<div class="safemark-box"><h2 style="margin-top:0">Trip / arrival check-in</h2>';
+  if(sc.trip.active && !sc.trip.arrived){
+    h += '<p><b>Trip running — heading to ' + esc(scTripDestLabel()) + '.</b></p><p class="note">ETA ' + esc(fmtWall(sc.trip.etaAt)) + ', grace ' + sc.trip.graceMin + ' min. Time left: <b id="tripTimer">—</b></p>';
+  } else if(sc.trip.active && sc.trip.arrived){
+    h += '<p><b>Arrived at ' + esc(scTripDestLabel()) + '.</b></p>';
+  }
+  if(!sc.trip.active){
+    h += '<p class="note">Set where you are headed and when you expect to arrive. If you do not check in as arrived by your ETA plus a grace period, your contact gets a “not confirmed arrived” heads-up — never a danger claim. A late arrival clears it.</p>';
+    h += '<div class="field"><label for="scTripDest">Destination (when it is not home)</label><input id="scTripDest" autocomplete="off" placeholder="e.g. Rochelle\'s work, 456 Oak Ave, Kokomo, IN" value="' + esc(sc.trip.dest || "") + '"></div>';
+    h += '<div class="field"><label for="scTripEta">Estimated time of arrival</label><input id="scTripEta" type="time" value="' + esc(sc.trip.etaDraft || "") + '"></div>';
+    h += '<p class="note">Home: ' + esc(profile.tripHome || "not set — set it in Setup") + ' · Grace: ' + esc(profile.tripGrace || "15") + ' min (changeable in Setup).</p>';
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-start">Start trip</button></div>';
+  } else if(!sc.trip.arrived){
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-arrived">Mark arrived</button></div>';
+    if(profile.safeWord || profile.duressWord){
+      h += '<div class="field"><label for="scArrivalWord">Or check in arrival with your word</label><input id="scArrivalWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
+      h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-arrival-word">Check in arrival with this word</button></div>';
+    }
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-cancel">Cancel trip</button></div>';
+  } else {
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-cancel">Clear trip</button></div>';
+  }
+  if(sc.trip.log.length){
+    h += '<p class="note">' + sc.trip.log.map(function(l){ return esc(l); }).join("<br>") + '</p>';
+  }
+  if(sc.trip.missed && !sc.trip.arrived && profile.contactPhone.trim()){
+    h += '<p class="note">Heads-up draft for ' + esc(contactNameFor(1)) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(scTripHeadsUp()) + '</div><div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scTripHeadsUp())) + '">Text ' + esc(contactNameFor(1)) + ' — not confirmed arrived</a></div>';
+  }
+  if(sc.trip.duress) h += scStandDownHtml();
+  if(sc.msg) h += '<p class="msg">' + esc(sc.msg) + '</p>';
+  h += '</div>';
+  return h;
+}
+
+/* ---------- map extras: stop pins, last-known marker, signal-loss dashed stretch ---------- */
+function scDrawMapExtras(points, end){
+  if(!leafletMap || !window.L) return;
+  scMapLayers.pins.forEach(function(m){ try{ leafletMap.removeLayer(m); }catch(e){} });
+  scMapLayers.pins = [];
+  if(scMapLayers.dashed){ try{ leafletMap.removeLayer(scMapLayers.dashed); }catch(e){} scMapLayers.dashed = null; }
+  if(scMapLayers.lastKnown){ try{ leafletMap.removeLayer(scMapLayers.lastKnown); }catch(e){} scMapLayers.lastKnown = null; }
+  sc.stopPins.forEach(function(p){
+    var mk = L.marker([p.lat, p.lon]).addTo(leafletMap)
+      .bindPopup("<b>Stop</b><br>Ended: " + p.ended + "<br>Stopwatch: " + p.duration + "<br>Status: " + (p.safe ? "marked safe" : (p.notSafe ? "not confirmed safe" : "check-in window open")) + "<br>(Duress is never labelled differently on the map itself.)");
+    scMapLayers.pins.push(mk);
+  });
+  if(sc.signal.lost && end){
+    scMapLayers.dashed = L.polyline([[end[0], end[1]], [end[0]+0.002, end[1]+0.002]], {color:"#e8a90c", weight:3, dashArray:"6 8"}).addTo(leafletMap)
+      .bindPopup("No signal — no new locations after this point. Last known location is honestly labelled stale.");
+    var lk = sc.signal.lastKnown || end;
+    scMapLayers.lastKnown = L.marker([lk[0], lk[1]], {title:"Last known location"}).addTo(leafletMap)
+      .bindPopup("<b>Last known location</b><br>" + lk[0].toFixed(5) + ", " + lk[1].toFixed(5) + "<br>Time: " + fmtWall(sc.signal.lostAt) + "<br>Signal lost — no new locations since. This is NOT claimed as the current location.");
+  }
+}
+function scSignalHtml(){
+  return '<p class="drive-status"><b>Signal loss (test):</b> ' +
+    (sc.signal.lost ? "Signal LOST since " + esc(fmtWall(sc.signal.lostAt)) + " — last known location frozen, honestly labelled stale. The check-in deadline keeps running." : "Signal OK — location current.") + '</p>' +
+    '<div class="toggles"><button type="button" data-act="sc-signal-lose">Simulate signal loss</button>' +
+    '<button type="button" data-act="sc-signal-restore">Restore signal</button></div>' +
+    '<p class="note">Simulated — GPS keeps tracking in the background; this only freezes what the map and the heads-ups show. A real signal loss freezes the last known location the same way, honestly labelled, and the check-in deadline keeps running.</p>';
+}
+function scSignalLose(){
+  if(sc.signal.lost) return;
+  sc.signal.lost = true; sc.signal.lostAt = Date.now();
+  sc.signal.lastKnown = route.current ? [route.current[0], route.current[1]] : (stop && stop.lat != null ? [stop.lat, stop.lon] : null);
+  if(stop) pushLogEntry({id:"SIGNAL", officer:"Signal", line:"GPS / network signal lost (SIMULATED) at " + fmtWall(Date.now()) + ". Last known location frozen: " + scLastKnownText() + ". The map route line now stops at that point (dashed after it). The check-in deadline keeps running — signal loss does not stop it."});
+  render();
+}
+function scSignalRestore(){
+  if(!sc.signal.lost) return;
+  var gapSec = Math.round((Date.now() - sc.signal.lostAt)/1000);
+  sc.signal.lost = false;
+  if(stop) pushLogEntry({id:"SIGNAL", officer:"Signal", line:"Signal restored (SIMULATED) at " + fmtWall(Date.now()) + ". No location for " + gapSec + " s (gap logged honestly). A late check-in still clears any heads-up that went out during the gap."});
+  render();
+}
+
+/* ---------- the silent check-in box on the Log screen ---------- */
+function silentCheckinHtml(){
+  if(!stop) return "";
+  var h = "";
+  if(profile.safetyMarkSafe === "yes" && !stop.safeMarked){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Silent check-in</h2>';
+    h += '<p class="note">Any method below marks you safe. A duress word, PIN, or pattern shows the identical “Marked safe” screen — the difference is only in what your contacts receive, and in the contacts panel below.</p>';
+    if(profile.safetySilentDot === "yes"){
+      h += '<p><span class="sc-dot" data-act="sc-dot" role="button" tabindex="0" aria-label="Ordinary dot"></span> <span class="note">An ordinary dot. Tap it to mark safe.</span></p>';
+    }
+    if(profile.safeWord || profile.duressWord){
+      h += '<div class="field"><label for="scWordInput">Type a word</label><input id="scWordInput" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
+      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-word">Check in with this word</button></div>';
+      h += '<div class="menu">' + SC_DECOYS.map(function(w){ return '<button type="button" class="menu-btn" data-act="sc-word-decoy" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join("") + '</div>';
+    }
+    if(profile.safePin || profile.duressPin){
+      h += '<div class="field"><label for="scPinInput">Enter PIN</label><input id="scPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div>';
+      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pin">Check in with this PIN</button></div>';
+    }
+    if(profile.safePattern || profile.duressPattern){
+      h += '<div class="sc-grid3">' + [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-act="sc-pattern" data-n="' + n + '"' + (sc.pattern.indexOf(n)>=0 ? ' class="on"' : "") + '>' + n + '</button>'; }).join("") + '</div>';
+      h += '<p class="note">Your pattern so far: <b>' + (sc.pattern.length ? esc(sc.pattern.join("-")) : "—") + '</b></p>';
+      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pattern-clear">Clear</button><button type="button" class="menu-btn" data-act="sc-pattern-submit">Check in with this pattern</button></div>';
+    }
+    if(profile.secQuestion && profile.secAnswer){
+      h += '<p><b>' + esc(profile.secQuestion) + '</b></p>';
+      h += '<div class="field"><label for="scQInput">Your answer</label><input id="scQInput" autocomplete="off" placeholder="Answer"></div>';
+      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-question">Check in with this answer</button></div>';
+      h += '<p class="note">Weak method: answers can be guessed, looked up, or forced.</p>';
+    }
+    if(profile.safetyPhoto === "yes"){
+      h += '<div class="menu"><button type="button" class="sc-thumb' + (sc.thumb ? " sel" : "") + '" data-act="sc-thumb" aria-label="Thumbs up">👍</button></div>';
+      h += '<div class="field"><label for="scPhotoFile">Or attach a photo (stays on this phone, never sent)</label><input id="scPhotoFile" type="file" accept="image/*"></div>';
+      h += '<p class="note" id="scPhotoNote">' + (sc.photo ? "Photo attached: " + esc(sc.photoName) + " (stays on this device)" : "No photo attached.") + '</p>';
+      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-photo">Check in with photo / thumbs-up</button></div>';
+    }
+    if(profile.safetyTripleTap === "yes"){
+      h += '<p class="note">Or triple-tap the bottom-right corner of the screen to mark safe.</p><div class="sc-corner" id="scCorner" aria-hidden="true"></div>';
+    }
+    if(sc.msg) h += '<p class="msg">' + esc(sc.msg) + '</p>';
+    h += '</div>';
+  }
+  if(profile.safetyHoldSafe === "yes" && !stop.safeMarked){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Hold-to-show-safe</h2>' +
+      '<p class="note">Keep a finger on the area below to show you are safe. Releasing it starts a 5-second grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>' +
+      '<div class="sc-hold' + (sc.hold.holding ? " holding" : "") + '" id="scHoldArea">KEEP YOUR FINGER HERE<br>TO SHOW YOU ARE SAFE</div>' +
+      '<p class="note">Status: <b id="scHoldStatus">' + esc(sc.hold.statusText) + '</b> Grace left to re-press: <b id="scHoldGrace">' + (sc.hold.graceLeft ? sc.hold.graceLeft + " s" : "—") + '</b></p>';
+    if(profile.sendHoldSafe === "yes" && profile.contactPhone.trim()){
+      h += '<p class="note">If you release and do not re-press, this is exactly what ' + esc(contactNameFor(1)) + ' would receive:</p><div class="box share-msg">' + esc(scHoldMessage()) + '</div>';
+      if(sc.hold.fired) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scHoldMessage())) + '">Text ' + esc(contactNameFor(1)) + ' — hold released</a></div>';
+    }
+    h += '</div>';
+  }
+  if(profile.safetyVideoPresence === "yes" && !stop.safeMarked){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Video presence check</h2>' +
+      '<p class="note">The front camera watches for presence and motion only — NO facial recognition, no face matching, no identity. Frames are compared in memory and discarded; nothing is recorded, no video leaves this phone. If you go off-screen or motion stops for 10 seconds, it logs “possibly in danger” only — never confirmed danger, never auto-dispatch. Darkness, looking away, or the phone moving will false-trigger.</p>' +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="sc-video-start">Start camera check</button><button type="button" class="menu-btn" data-act="sc-video-stop">Stop camera</button>' + (PRIVATE_OPTIONS ? '<button type="button" class="menu-btn" data-act="sc-video-sim">Simulate: 10 s of no motion</button>' : "") + '</div>' +
+      '<video id="scVideo" class="sc-video" muted playsinline autoplay></video>' +
+      '<canvas id="scVideoCanvas" width="160" height="120" style="display:none"></canvas>' +
+      '<p class="note">Motion: <span class="sc-motionbar" id="scMotionBar"></span> <b id="scMotionLevel">—</b></p>' +
+      '<p class="note">No-motion for: <b id="scNoMotionFor">—</b> · Off-screen / no-motion limit: <b>10 seconds</b></p>';
+    if(profile.sendVideoPresence === "yes" && profile.contactPhone.trim()){
+      h += '<p class="note">If the check fires, this is exactly what ' + esc(contactNameFor(1)) + ' would receive:</p><div class="box share-msg">' + esc(scVideoMessage()) + '</div>';
+      if(sc.video.fired) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scVideoMessage())) + '">Text ' + esc(contactNameFor(1)) + ' — no motion</a></div>';
+    }
+    h += '</div>';
+  }
+  if((profile.safetyAudioCheck === "yes" || profile.safetyScreenCheck === "yes") && !stop.safeMarked){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Audio + on-screen check-ins</h2>' +
+      '<p class="note">A calm voice asks “Are you okay?” and a small, quiet prompt appears — every ' + esc(profile.checkinFreq || "5") + ' minutes, only while the app is open. A spoken answer never proves safety on its own.</p>';
+    if(sc.check.awaiting){
+      h += '<div class="box"><p><b>Are you okay?</b></p><div class="menu"><button type="button" class="menu-btn" data-act="sc-check-ok">I’m OK</button><button type="button" class="menu-btn" data-act="sc-check-dismiss">Dismiss</button></div>';
+      if(profile.safeWord || profile.duressWord){
+        h += '<div class="field"><label for="scCheckWord">Or answer with your word</label><input id="scCheckWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div><div class="menu"><button type="button" class="menu-btn" data-act="sc-check-word">Answer with this word</button></div>';
+      }
+      h += '</div>';
+    }
+    h += '<p class="note">Next check-in: <b id="scCheckNext">—</b> · Answered: <b>' + sc.check.answered + '</b> · Missed: <b>' + sc.check.missed + '</b></p>';
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-check-now">Run a check-in now</button><button type="button" class="menu-btn" data-act="sc-check-stop">Stop check-ins</button></div>';
+    if(profile.sendAudioCheck === "yes" || profile.sendScreenCheck === "yes"){
+      h += '<p class="note">If a check-in is missed, your contact would receive: “StopSpeak: I did not answer the check-in at [time] (I check in every ' + esc(profile.checkinFreq || "5") + ' minutes). Last known location: [coords + map link]. This is NOT confirmed danger.”</p>';
+    }
+    h += '</div>';
+  }
+  if(profile.safetyLowBattery === "yes"){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Battery</h2>' +
+      '<p class="note">Battery level: <b id="scBatteryLevel">' + esc(scBatteryText()) + '</b> <span id="scBatterySource">' + esc(scBatterySourceText()) + '</span></p>' +
+      '<p class="note hidden" id="scBatteryWarn"><b>Battery low — check in sooner, phone may die.</b> Low-battery threshold: ' + esc(profile.batteryThreshold || "10") + '%.</p>' +
+      (PRIVATE_OPTIONS ? '<div class="field"><label><input type="checkbox" data-battery-sim style="width:auto"' + (profile.batterySim === "yes" ? " checked" : "") + '> Use simulated battery level (TEST) — so you can test low-battery behaviour without draining a real phone</label></div>' +
+      '<div class="field"><label>Simulated battery level: <b id="scSimBatteryVal">' + esc(profile.batterySimLevel || "45") + '%</b><input type="range" data-battery-sim-level min="5" max="100" value="' + esc(profile.batterySimLevel || "45") + '" step="1"></label></div>' +
+      '<div class="field"><label><input type="checkbox" data-deadzone style="width:auto"> Entering a dead zone (TEST) — about to lose signal</label></div>' : "") +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="sc-battery-send">Low battery — send my last location</button></div>';
+    if(profile.sendLowBattery === "yes" && profile.contactPhone.trim()){
+      h += '<p class="note">Exactly what ' + esc(contactNameFor(1)) + ' would receive:</p><div class="box share-msg">' + esc(scLowBatteryMessage()) + '</div>';
+      if(sc.battery.manualFired) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scLowBatteryMessage())) + '">Text ' + esc(contactNameFor(1)) + ' — low battery</a></div>';
+    }
+    h += '</div>';
+  }
+  if(PRIVATE_OPTIONS && profile.safetyBluetooth === "yes"){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Car Bluetooth disconnect</h2>' +
+      '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. Honest limit: a web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. So in this web app the disconnect is simulated: tap the button to pretend the car Bluetooth just dropped. Nothing here is a real detection.</p>' +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="sc-bt-sim">Simulate: car Bluetooth disconnected</button></div>' +
+      '<p class="note">Last simulated disconnect: <b>' + esc(sc.btLast || "—") + '</b></p>';
+    if(profile.sendBluetooth === "yes" && profile.contactPhone.trim()){
+      h += '<p class="note">If it fires, this is exactly what ' + esc(contactNameFor(1)) + ' would receive:</p><div class="box share-msg">' + esc(scBtMessage()) + '</div>';
+      if(sc.btLast) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scBtMessage())) + '">Text ' + esc(contactNameFor(1)) + ' — Bluetooth disconnected</a></div>';
+    }
+    h += '</div>';
+  }
+  if(profile.safetyMotion === "yes"){
+    h += '<div class="safemark-box"><h2 style="margin-top:0">Driving / motion signals</h2>' +
+      '<p class="note">Measured events only — e.g. “sudden braking, speed fell 35 mph in 2 seconds” — never a label like “reckless”. A pothole, a bumpy road, or a phone sliding off a seat will false-trigger. A spike never proves an altercation or a fall.</p>' +
+      '<p class="note">Phone sensors need permission (DeviceMotionEvent); iOS requires a user gesture to grant it. Web sensors stop when backgrounded or locked.</p>' +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="sc-motion-perm">Allow motion sensors</button><button type="button" class="menu-btn" data-act="sc-motion-start">Start motion watch</button><button type="button" class="menu-btn" data-act="sc-motion-stop">Stop motion watch</button></div>' +
+      '<p class="note">Sensor status: <b id="scMotionStatus">' + esc(sc.motion.status) + '</b></p>' +
+      (PRIVATE_OPTIONS ? '<p class="note">Simulate an event (labelled simulated, so you can see the graph without driving):</p>' +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="sc-motion-sim" data-kind="brake">Simulate: sudden braking (55 → 20 mph in 2 s)</button><button type="button" class="menu-btn" data-act="sc-motion-sim" data-kind="accel">Simulate: sudden acceleration (0 → 40 mph in 3 s)</button><button type="button" class="menu-btn" data-act="sc-motion-sim" data-kind="gyro">Simulate: gyroscope spike</button><button type="button" class="menu-btn" data-act="sc-motion-sim" data-kind="fall">Simulate: fall-like impact spike</button></div>' : "") +
+      '<h3>Speed + acceleration — events over the trip</h3><canvas id="scGraphSpeed" class="sc-graph" width="640" height="160"></canvas>' +
+      '<p class="note">Blue = speed (mph, 0–70). Green = acceleration magnitude (g, 0–3). Markers: red = sudden braking, amber = sudden acceleration, purple = gyroscope spike, dark red = fall-like impact. A flat line means no events — no data is invented.</p>' +
+      '<h3>Gyroscope magnitude — rotation over the trip</h3><canvas id="scGraphGyro" class="sc-graph" width="640" height="160"></canvas>' +
+      '<p class="note">Rotation rate (degrees/second, 0–500). Markers as above. Simulated events are marked SIM in the log and on the graph.</p>' +
+      '<p class="note">Events logged: <b id="scMotionCount">' + sc.motion.events.length + '</b> · Last event: <b id="scMotionLast">' + esc(scMotionLastText()) + '</b> · Current: <b id="scMotionNow">—</b></p>';
+    if(profile.sendMotion === "yes" && profile.contactPhone.trim()){
+      h += '<p class="note">If an event fires, this is exactly what ' + esc(contactNameFor(1)) + ' would receive:</p><div class="box share-msg">' + esc(scMotionMessage()) + '</div>';
+    }
+    h += '</div>';
+  }
+  h += scStandDownHtml();
+  return h;
+}
+
+/* ---------- hooks into the stop lifecycle ---------- */
+function scOnStopEnd(){
+  if(!stop) return;
+  if(profile.safetyLowBattery === "yes")
+    pushLogEntry({id:"BATTERY", officer:"Battery", line:"Battery at stop end: " + scBatteryText() + ". A dead phone is not read as danger."});
+  if(stop.lat != null && stop.lon != null)
+    sc.stopPins.push({incidentId:stop.incidentId, lat:stop.lat, lon:stop.lon, ended:stop.endedClock, duration:stop.duration, safe:false, notSafe:false});
+  if(profile.safetyAudioCheck === "yes" || profile.safetyScreenCheck === "yes") scCheckSchedule();
+}
+function scResetForNewStop(){
+  scCheckStopTimers();
+  scVideoStopSilent();
+  if(sc.motion.running) scMotionStopSilent();
+  sc.pattern = []; sc.thumb = false; sc.photo = false; sc.photoName = "";
+  sc.hold.holding = false; scHoldClearGrace(); sc.hold.fired = false; sc.hold.statusText = "Not holding.";
+  sc.confirm = {1:false, 2:false};
+  sc.msg = "";
+}
+function scAfterRender(){
+  if(typeof sc === "undefined") return;
+  if(view.name === "log"){
+    if(sc.video.stream){ var v = $("scVideo"); if(v) v.srcObject = sc.video.stream; }
+    scMotionDraw();
+    scBatteryRefreshDom();
+    scCheckRefreshDom();
+  }
+  sc.msg = "";
+}
+
+/* ---------- delegated listeners (added once, survive re-renders) ---------- */
+document.addEventListener("change", function(e){
+  var el = e.target;
+  if(!el || !el.dataset) return;
+  if(el.dataset.share !== undefined){
+    var s = profile.shareSel || {}; s[el.dataset.share] = el.checked; profile.shareSel = s;
+    markProfileDirty(); scUpdateSharePreview();
+  } else if(el.dataset.shareC1 !== undefined){
+    var c1 = profile.shareC1 || {}; c1[el.dataset.shareC1] = el.checked; profile.shareC1 = c1;
+    markProfileDirty(); scUpdateSharePreview();
+  } else if(el.dataset.shareC2 !== undefined){
+    var c2 = profile.shareC2 || {}; c2[el.dataset.shareC2] = el.checked; profile.shareC2 = c2;
+    markProfileDirty(); scUpdateSharePreview();
+  } else if(el.dataset.batterySim !== undefined){
+    profile.batterySim = el.checked ? "yes" : "no";
+    markProfileDirty(); scBatteryRefreshDom(); scBatteryCheck();
+  } else if(el.dataset.deadzone !== undefined){
+    scDeadZone(el.checked);
+  } else if(el.id === "scPhotoFile"){
+    sc.photo = !!(el.files && el.files.length > 0);
+    sc.photoName = sc.photo ? el.files[0].name : "";
+    var n = $("scPhotoNote"); if(n) n.textContent = sc.photo ? "Photo attached: " + sc.photoName + " (stays on this device)" : "No photo attached.";
+  }
+});
+document.addEventListener("input", function(e){
+  var el = e.target;
+  if(el && el.dataset && el.dataset.batterySimLevel !== undefined){
+    profile.batterySimLevel = el.value;
+    markProfileDirty();
+    var v = $("scSimBatteryVal"); if(v) v.textContent = el.value + "%";
+    scBatteryRefreshDom(); scBatteryCheck();
+  }
+});
+document.addEventListener("pointerdown", function(e){
+  var a = e.target && e.target.closest ? e.target.closest("#scHoldArea") : null;
+  if(a){ e.preventDefault(); scHoldStart(); }
+});
+["pointerup","pointercancel"].forEach(function(ev){
+  document.addEventListener(ev, function(){ if(sc.hold.holding) scHoldRelease(); });
+});
+var scLastTap = 0, scTapRun = 0;
+document.addEventListener("click", function(e){
+  var c = e.target && e.target.closest ? e.target.closest("#scCorner") : null;
+  if(!c) return;
+  var t = Date.now();
+  scTapRun = (t - scLastTap < 600) ? scTapRun + 1 : 1;
+  scLastTap = t;
+  if(scTapRun >= 3){ scTapRun = 0; scMarkSafe("SAFE", "Triple-tap corner"); }
+});
+/* 1-second tick: trip countdown + check-in countdown + stop-pin status. */
+setInterval(function(){
+  if(sc.trip.active && !sc.trip.arrived && !sc.trip.missed){
+    var left = sc.trip.deadline - Date.now();
+    var t = $("tripTimer");
+    if(left <= 0){ scTripMissed(); }
+    else if(t){ var m = Math.floor(left/60000), s = Math.floor(left%60000/1000); t.textContent = m + ":" + String(s).padStart(2,"0") + " to ETA + grace"; }
+  }
+  if(stop && sc.stopPins.length){
+    for(var i=0;i<sc.stopPins.length;i++){
+      if(sc.stopPins[i].incidentId === stop.incidentId){
+        sc.stopPins[i].safe = stop.safeMarked;
+        sc.stopPins[i].notSafe = !!stop.notSafeFlippedAt;
+      }
+    }
+  }
+  scCheckRefreshDom();
+}, 1000);
+scBatteryInit();
+
 function endStop(interrupted){
   hfStopListening("ended");
   releaseWakeLock();
@@ -5113,6 +7232,7 @@ function endStop(interrupted){
   stop.endedClock = fmtClock(new Date());
   stop.duration = fmtElapsed(elapsed());
   stop.interrupted = interrupted;
+  scOnStopEnd();
   if(profile.contactName.trim() && profile.alertWhen === "stopped" && !stop.alertPreparedAt)
     stop.alertDue = "ended";
   stopSpeech();
@@ -5181,6 +7301,7 @@ function logText(){
     "Place: " + (profile.jurisdictionOther || profile.jurisdiction),
     "Location: " + stop.locationText,
     "Recording: " + recordingText(),
+    "Battery: " + scBatteryText() + " (at stop end / last check-in; on iPhone Safari the level is not available, so this says so rather than inventing a number)",
     "Camera: " + (stop.hasVideo ? "Video + audio" : "Audio only")];
   if(stop.preStopCount)
     lines.push(preStopLabel(stop) + " (loop set to " + stop.preStopLoopMinutes +
@@ -5514,6 +7635,37 @@ document.addEventListener("click", function(e){
     markProfileDirty();
     shareText(driveLinkMessage(), "StopSpeak Drive folder");
   }
+  else if(act === "sc-dot"){ scMarkSafe("SAFE", "Hidden silent button"); }
+  else if(act === "sc-word"){ var w = $("scWordInput"); scWordCheck(w ? w.value : "", "Typed"); }
+  else if(act === "sc-word-decoy"){ scWordCheck(b.dataset.w || "", "Decoy list"); }
+  else if(act === "sc-pin"){ var p = $("scPinInput"); scPinCheck(p ? p.value : ""); var pi = $("scPinInput"); if(pi) pi.value = ""; }
+  else if(act === "sc-pattern"){ var pn = Number(b.dataset.n); if(sc.pattern.indexOf(pn) < 0){ sc.pattern.push(pn); render(); } }
+  else if(act === "sc-pattern-clear"){ sc.pattern = []; render(); }
+  else if(act === "sc-pattern-submit"){ scPatternCheck(); }
+  else if(act === "sc-question"){ var q = $("scQInput"); scQuestionCheck(q ? q.value : ""); }
+  else if(act === "sc-thumb"){ sc.thumb = !sc.thumb; render(); }
+  else if(act === "sc-photo"){ scPhotoCheck(); }
+  else if(act === "sc-video-start"){ scVideoStart(); }
+  else if(act === "sc-video-stop"){ scVideoStop(); }
+  else if(act === "sc-video-sim"){ if(profile.safetyVideoPresence !== "yes") return; sc.video.lastMotionAt = Date.now() - 10000; sc.video.fired = false; scVideoFire(true, sc.video.dark); }
+  else if(act === "sc-check-now"){ scCheckAsk(); }
+  else if(act === "sc-check-stop"){ scCheckStop(); }
+  else if(act === "sc-check-ok"){ scCheckAnswer("SAFE", "Driver tapped \u201cI\u2019m OK\u201d on the on-screen prompt.", false); }
+  else if(act === "sc-check-dismiss"){ scCheckAnswer("SAFE", "Driver dismissed the on-screen prompt — counts as responding (they have the phone and are answering).", false); }
+  else if(act === "sc-check-word"){ var cw = $("scCheckWord"); scCheckWord(cw ? cw.value : ""); }
+  else if(act === "sc-battery-send"){ scBatteryManual(); }
+  else if(act === "sc-bt-sim"){ scBtSim(); }
+  else if(act === "sc-motion-perm"){ scMotionPerm(); }
+  else if(act === "sc-motion-start"){ scMotionStart(); }
+  else if(act === "sc-motion-stop"){ scMotionStop(); }
+  else if(act === "sc-motion-sim"){ scMotionSim(b.dataset.kind); }
+  else if(act === "sc-contact-confirm"){ var cn = Number(b.dataset.n); sc.confirm[cn] = true; scTryStandDown(); render(); }
+  else if(act === "sc-signal-lose"){ scSignalLose(); }
+  else if(act === "sc-signal-restore"){ scSignalRestore(); }
+  else if(act === "trip-start"){ scTripStart(); }
+  else if(act === "trip-arrived"){ scTripArrive("SAFE", "Mark arrived button"); }
+  else if(act === "trip-arrival-word"){ var aw = $("scArrivalWord"); scTripArrivalWord(aw ? aw.value : ""); }
+  else if(act === "trip-cancel"){ sc.trip.active = false; sc.trip.log.push("Trip cancelled."); render(); }
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
   else if(act === "again"){ go("ready"); }
   else if(act === "download"){
@@ -5547,6 +7699,35 @@ document.addEventListener("click", function(e){
     var from = b.dataset.from || "ready";
     go(from === "signin" ? "signin" : from === "drive" ? "drive" : "ready");
   }
+  else if(act === "resources-open"){ loadResources(function(){ go("resources", {from: view.name}); }); }
+  else if(act === "resources-back"){
+    var rfrom = b.dataset.from || "ready";
+    go(rfrom === "signin" ? "signin" : rfrom === "drive" ? "drive" : rfrom === "about" ? "about" : rfrom === "log" ? "log" : "ready");
+  }
+  else if(act === "nearby"){
+    var nurl = nearbyMapsUrl(b.dataset.kind || "hospital");
+    if(nurl){ window.open(nurl, "_blank", "noopener"); }
+    else {
+      var nm = $("nearbyMsg");
+      if(nm) nm.textContent = "Location off — showing Kokomo defaults above.";
+    }
+  }
+  else if(act === "layer-toggle"){ toggleMapLayer(b.dataset.layer); render(); }
+  else if(act === "viz-mode"){ vizStart(b.dataset.mode || "off"); }
+  else if(act === "officer-save"){
+    var on = $("f-officerName"), ob = $("f-officerBadge"), oo = $("f-officerOutcome");
+    if(stop){
+      stop.officerName = on ? on.value.trim() : "";
+      stop.officerBadge = ob ? ob.value.trim() : "";
+      stop.outcome = oo ? oo.value : "";
+    }
+    logMsg = "Officer details saved.";
+    render();
+  }
+  else if(act === "drive-upload-now"){ driveUploadNow(); }
+  else if(act === "sheets-append-now"){ sheetsAppendNow(); }
+  else if(act === "google-connect"){ connectGoogle(); }
+  else if(act === "google-disconnect"){ disconnectGoogle(); }
   else if(act === "route-toggle"){
     if(route.active){ route.userStopped = true; pauseRouteTracking(); }
     else startRouteTracking();

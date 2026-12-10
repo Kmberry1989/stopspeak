@@ -27,6 +27,9 @@ Attorney review is set aside until public release (Kyle, Dec 10, 2026) — it is
 - `research/hands-free-competitor-research-2026-12-09.md` — no existing app found that listens to the officer and speaks a pre-verified response hands-free without generative AI.
 - `research/location-social-public-2026-12-10.md` — no legitimate ping-by-number; own GPS/consent only; social live location is app-only, no API.
 - `research/sharing-destinations-2026-12-10.md` — Sheets/Drive/Facebook/Instagram and others. Own records are the easiest win ($0, private by default); Facebook personal-profile posting via API is gone (2018); Instagram personal accounts have zero API access.
+- `oauth-setup.md` — **PREP ONLY, Dec 10.** Exact console steps for Kyle to create an OAuth 2.0 Client ID (Web application) in project `just-genius-423911-r8` for Drive (`drive.file` only) + Sheets, consent-screen settings, Apps Script webhook interim route, and where the Client ID goes in the app. No Client ID exists yet; every step needs Kyle's Google login.
+- `twilio-setup.md` — **PREP ONLY, Dec 10.** Exact steps to create a Twilio account, buy a number (~$1.15/mo), register A2P 10DLC, and put the SID/token in Firebase secrets (server only, never in the page). Nothing bought or registered yet.
+- `native-only-features.md` — **RESEARCH, Dec 10.** Every feature that can only work in a native app (Bluetooth disconnect, double-blink, background GPS/recording, iPhone battery, iPhone Safari speech recognition, wearable button, live background location, push when closed — plus Find My and screen-off camera, which no native app can do either), with the specific web limit, the honest web workaround, and what a native phase would need.
 - `research/officer-phrases-2026-12-10.md` — common officer phrases, name/badge/body-cam/recording.
 
 ## Lists
