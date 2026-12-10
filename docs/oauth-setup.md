@@ -167,9 +167,15 @@ curl -s -o /dev/null -w "%{http_code}\n" https://stopspeak.netlify.app/__/auth/h
 
 Expect 200 (the Firebase handler page). The proxy alone changes nothing about sign-in today — the app still uses `authDomain: "just-genius-423911-r8.firebaseapp.com"`, and pop-up-first (v12s) is still the live sign-in path.
 
-### Ready patch — apply ONLY after the Console step below (do NOT apply yet)
+### Step 2 of the durable fix is LIVE (Dec 10, 2026) — the authDomain patch
 
-**Prerequisite (Kyle, browser step, ~2 minutes):** Google Cloud Console → APIs & Services → Credentials → open the `StopSpeak Web` OAuth client (`983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com`) → **Authorized redirect URIs** → **Add URI** → `https://stopspeak.netlify.app/__/auth/handler` → Save. (Also confirm `stopspeak.netlify.app` is listed under Firebase Console → Authentication → Settings → Authorized domains — it already is.)
+Prerequisite verified by a browser task Dec 10, 2026: `https://stopspeak.netlify.app/__/auth/handler` is now an Authorized redirect URI on the "StopSpeak Web" OAuth client (`983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com`); Authorized JavaScript origins unchanged (`https://stopspeak.netlify.app`, `http://localhost`). Google notes settings may take 5 minutes to a few hours to take effect.
+
+Applied the one-line patch in `index.html` and `local-prototype/index.html`: `authDomain: "stopspeak.netlify.app"` (was `just-genius-423911-r8.firebaseapp.com`). The redirect round trip's hidden iframe is now same-origin via the v12t proxy, so partitioned third-party storage no longer blocks it. Pop-up-first (v12s) remains the sign-in path; the redirect is the fallback. **Still needs a live phone re-test** — tap Sign in with Google on iPhone and confirm it lands signed in; if Google answers `redirect_uri_mismatch`, revert the one line immediately.
+
+### Ready patch — APPLIED Dec 10, 2026 (was "apply ONLY after the Console step")
+
+**Prerequisite — DONE Dec 10, 2026 (browser task, verified):** `https://stopspeak.netlify.app/__/auth/handler` was added to the Authorized redirect URIs of the `StopSpeak Web` OAuth client, and `stopspeak.netlify.app` is listed under Firebase Console → Authentication → Settings → Authorized domains. The one-line patch below was then applied in both files — see "Step 2 of the durable fix is LIVE" above. Kept here as the record of what was done.
 
 **Then, and only then,** apply this exact one-line change in `index.html` (in `firebaseConfig`, currently line ~438):
 
