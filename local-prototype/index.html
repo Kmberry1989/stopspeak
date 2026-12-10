@@ -202,6 +202,8 @@ a.menu-btn{text-decoration:none;color:inherit}
 .amb-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:12px 14px;margin:10px 0}
 .watch-box{background:#2a1a08;border:2px solid #b45309;border-radius:14px;padding:12px 14px;margin:10px 0}
 .score-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0}
+.notrec-banner{background:#c81e1e;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:18px}
+.safemark-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0}
 .score-head{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700}
 .score-head b{font-size:34px}
 .score-head small{font-size:16px}
@@ -541,7 +543,14 @@ var profile = {
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", sirenAutoStart:"off", customTriggers:[]
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", sirenAutoStart:"off", customTriggers:[],
+  /* v12l safety & quiet sharing — every one defaults to No (off). */
+  safetyLowBattery:"no", safetyLocationHold:"no", safetyDrafts:"no", safetyMarkSafe:"no",
+  notSafeGrace:"15", safetyAudioCheck:"no", safetyScreenCheck:"no", checkinFreq:"5",
+  safeWord:"", duressWord:"", safetyVideoPresence:"no", safetyHoldSafe:"no",
+  safetyBluetooth:"no", safetyMotion:"no", safetyDriveExport:"no",
+  sendLowBattery:"no", sendNotSafe:"no", sendAudioCheck:"no", sendScreenCheck:"no",
+  sendVideoPresence:"no", sendHoldSafe:"no", sendBluetooth:"no", sendMotion:"no"
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -561,7 +570,12 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
-  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate","handsFree","sirenAutoStart","customTriggers"];
+  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","customTriggers",
+  "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","notSafeGrace",
+  "safetyAudioCheck","safetyScreenCheck","checkinFreq","safeWord","duressWord",
+  "safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","safetyDriveExport",
+  "sendLowBattery","sendNotSafe","sendAudioCheck","sendScreenCheck",
+  "sendVideoPresence","sendHoldSafe","sendBluetooth","sendMotion"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
@@ -1585,8 +1599,9 @@ function hfHandleUserCommand(text){
     return true;
   }
   if(hf.confirmEnd){
-    if(/^(yes|yeah|si|sí)[ ,]*(end( the)? stop|terminar|termina)?/.test(t) ||
-       t === "yes" || t === "si" || t === "sí"){
+    /* v12l (F184): a bare "yes" alone must NOT end a stop — require the
+       full phrase, so an officer's "yes" or a stray "yeah" cannot end it. */
+    if(/^(yes|yeah|si|sí)[ ,]+(end( the)? stop|terminar( la detencion)?|termina( la detencion)?)/.test(t)){
       hf.confirmEnd = false;
       if(hf.confirmTimer){ clearTimeout(hf.confirmTimer); hf.confirmTimer = null; }
       hf.lastMatch = "Ending the stop (confirmed by voice).";
@@ -2666,13 +2681,13 @@ function computeStopScore(s){
     w ? (a5 && a5.tick > w.tick ? "Early-stop watch fired, then the driver asked for the reason" : "Early-stop watch fired — 2+ orders in the first 30 seconds, no reason stated yet") : "No early-stop watch fired in the first 30 seconds", false);
   /* 3. Orders complied with (body) — only if an order was given. */
   var ord = any(["C1","C2","C6","C7","C8"]);
-  add("Complied with orders (body)", 20, 20,
-    ord ? ("Order given (" + ord.id + " at " + ord.at + ") — the app spoke the comply line; the driver complied with the body") : "No order to step out / move / show hands was given", !ord);
+  add("Orders given — the app spoke the comply line", 20, 20,
+    ord ? ("Order given (" + ord.id + " at " + ord.at + ") — the app spoke the comply line for the driver to follow. The app cannot confirm what the driver actually did with their body — this factor scores the app's spoken line, not a confirmed driver action.") : "No order to step out / move / show hands was given", !ord);
   /* 4. Search, tests & consent — only if asked. */
   var srch = any(["D1","D2","D3","B3","C3","E4"]);
   var dec = first("E4-decision");
-  add("Search, tests & consent handled clearly", srch ? 20 : 0, 20,
-    srch ? ("Asked about (" + srch.id + " at " + srch.at + ") — the app spoke a clear decline" + (dec ? ", and the driver made a choice on the certified test" : "") + "; no consent was given through the app") : "No search, pat-down, or test question came up", !srch);
+  add("Search, tests & consent — the app spoke a clear decline", srch ? 20 : 0, 20,
+    srch ? ("Asked about (" + srch.id + " at " + srch.at + ") — the app spoke a clear decline" + (dec ? ", and the driver made a choice on the certified test" : "") + "; no consent was given through the app. The app cannot confirm what the driver said or did beyond its own spoken line.") : "No search, pat-down, or test question came up", !srch);
   /* 5. How it ended — applicable to every stop. */
   var lm = s.ladderMax || 0;
   add("How the stop ended", s.interrupted ? 0 : (lm >= 2 ? 10 : 20), 20,
@@ -2860,6 +2875,74 @@ var steps = [
  {id:"share", when:function(){ return !!profile.contactName.trim(); }, title:"Share live location with your contact?", body:function(){
     return opts("shareLocation",[["no","No"],["yes","Yes, during a stop"]]);
   }},
+/* ---------- v12l: safety & quiet sharing (Setup questions) ----------
+   Kyle, Dec 10, 2026 voice call: group the safety / quiet-sharing
+   options together in Setup as ONE section, all default OFF, each an
+   explicit opt-in posed as a plain Yes/No question, one at a time.
+   Nothing in this group auto-sends, auto-shares, or auto-posts.
+   Items that need a server or native code stay as preferences with an
+   honest "not active in web prototype" note, never faked. The check-in,
+   video, hold-to-show-safe, Bluetooth, and motion options are test
+   options first, in the silent check-in test page. */
+ {id:"safetyLowBattery", title:"Quietly log your last location if your battery gets low?", body:function(){
+    return '<p class="note">Safety choices — each one defaults to No, and nothing here sends, shares, or posts anything on its own.</p>' +
+      opts("safetyLowBattery",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes only writes a note in the log — the time and your last known location — so a dying phone is not read as danger. Nothing is sent unless you also choose to send it. On an iPhone, Safari does not expose the battery level, so this cannot fire from a real reading there.</p>';
+  }},
+ {id:"safetyLocationHold", title:"Keep your last known location after a stop?", body:function(){
+    return opts("safetyLocationHold",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes keeps the last location the app knew, with the time it was last fresh, so a contact can see where you were last — honestly labelled, never claimed as current. Nothing is sent unless you choose to send it.</p>';
+  }},
+ {id:"safetyDrafts", when:function(){ return !!profile.contactName.trim(); }, title:"Prepare draft messages for your contact after a stop?", body:function(){
+    return opts("safetyDrafts",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes writes drafts for you to review — safe, not-confirmed-safe, and an awareness note. They are never sent on their own; you tap Send on each one.</p>';
+  }},
+ {id:"safetyMarkSafe", title:"Mark yourself safe after a stop?", body:function(){
+    return opts("safetyMarkSafe",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Yes adds a big button on the log after the stop ends — only then, never during, never automatic. Tapping it records: “I am marking myself safe — I am not in custody and not incarcerated, as of [date and time], at [exact location].” If you do not mark safe, after a grace period your contact gets a “not confirmed safe” heads-up — never a claim of danger, never to the police, never public.</p>';
+  }},
+ {id:"notSafeGrace", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"How long before your contact is told you have not marked safe?", body:function(){
+    return opts("notSafeGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) +
+      '<p class="note">A quiet prompt comes first at 5 minutes — dismissing it counts as you responding, because you have the phone and are answering. The heads-up goes out at the time you pick here, counted from your last response. Only while the app is open — a web page cannot watch while it is closed or the screen is locked.</p>';
+  }},
+ {id:"safetyAudioCheck", title:"Audio check-ins — should the app ask “Are you okay?”", body:function(){
+    return opts("safetyAudioCheck",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Test option first — try it in the silent check-in test page before relying on it. A calm voice, one question, only at the interval you choose. A spoken answer never proves safety on its own — a driver can be forced to answer.</p>';
+  }},
+ {id:"checkinFreq", when:function(){ return profile.safetyAudioCheck==="yes" || profile.safetyScreenCheck==="yes"; }, title:"How often should the app check in?", body:function(){
+    return opts("checkinFreq",[["1","Every 1 minute"],["2","Every 2 minutes"],["5","Every 5 minutes"],["10","Every 10 minutes"],["15","Every 15 minutes"],["30","Every 30 minutes"]]) +
+      '<p class="note">The gap between check-ins. If you miss one, there is a short grace before the not-confirmed-safe timer starts. Only while the app is open and during a check-in window. Changeable later in Setup — and your contacts are told the interval, so they know what to expect.</p>';
+  }},
+ {id:"safetyScreenCheck", title:"On-screen check-ins too?", body:function(){
+    return opts("safetyScreenCheck",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Same interval as audio check-ins. A small, quiet prompt you can dismiss — no flashing, no full-screen takeover, never blocking the Live screen. Audio check-ins stay at the interval you choose, calm voice, one question.</p>';
+  }},
+ {id:"safeWords", when:function(){ return profile.safetyAudioCheck==="yes"; }, title:"Set a safe word and a duress word?", body:function(){
+    return textField("safeWord","Safe word — means “I really am safe”","e.g. heading home") +
+      textField("duressWord","Duress word — shows the identical safe screen, but alerts your contact differently","e.g. all good here") +
+      '<p class="note">Leave blank for none. Agree them with your contact in advance, out loud, never in a message. Never use a published example — a published code is a compromised code. In real use they are never shown on the check-in screen and never written in the log.</p>';
+  }},
+ {id:"safetyVideoPresence", title:"Video presence check?", body:function(){
+    return opts("safetyVideoPresence",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Test option first, in the silent check-in test page. The front camera watches for presence and motion only — NO facial recognition, no face matching, no identity. If you go off-screen or motion stops for a while, it logs “possibly in danger” only — never confirmed danger, never auto-dispatch. Darkness, looking away, leaning out of frame, a covered camera, or the phone moving will all false-trigger.</p>';
+  }},
+ {id:"safetyHoldSafe", title:"Hold-to-show-safe button?", body:function(){
+    return opts("safetyHoldSafe",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Test option first, in the silent check-in test page. A large area you keep a finger on to show you are safe; releasing it starts the not-confirmed-safe timer after a short grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
+  }},
+ {id:"safetyBluetooth", title:"Log it if your phone disconnects from car Bluetooth?", body:function(){
+    return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. Honest limit: a web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. In this web app this is a saved preference, not active; try the simulated version in the test page.</p>';
+  }},
+ {id:"safetyMotion", title:"Log hard braking, sudden acceleration, and big phone movements?", body:function(){
+    return opts("safetyMotion",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Test option first, in the silent check-in test page. Measured events only — e.g. “sudden braking, speed fell 35 mph in 2 seconds” — never a label like “reckless”. A pothole, a bumpy road, or a phone sliding off a seat will false-trigger.</p>';
+  }},
+ {id:"safetyDriveExport", title:"Also save a copy to Google Drive after a stop?", body:function(){
+    return opts("safetyDriveExport",[["no","No"],["yes","Yes"]]) +
+      '<p class="note">Not active in the web prototype yet — it needs Google sign-in and a server step to upload reliably. Your choice is saved for when it is built. Only the narrow drive.file scope would ever be used — files this app creates, never your whole Drive. Sharing a Drive file is always your action in Drive, afterwards.</p>';
+  }},
+ {id:"safetySend", when:function(){ return !!profile.contactName.trim() && SAFETY_SEND_TRIGGERS.some(function(t){ return profile[t.on]==="yes"; }); }, title:"Send status updates to your contact?", body:function(){ return safetySendStepHtml(); }},
  {id:"storage", title:"Where is the recording saved?", body:function(){
     profile.storage = "local";
     return '<p class="note">Local storage only — recordings stay on this device. ' +
@@ -2918,6 +3001,49 @@ var steps = [
       '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button></div>';
   }}
 ];
+
+/* ---------- v12l: send-status options (assume full compliance) ----------
+   Kyle, Dec 10, 2026: do NOT pre-decide users don't want status sent.
+   For every check-in / trigger, the driver can choose to SEND that
+   status to their chosen contact — safe, not-confirmed-safe, or duress.
+   Each send option still defaults to No until the driver answers Yes
+   in Setup (abductor-takeover concern). In this web app, sending is
+   always a draft the driver taps Send on — true automatic sending
+   needs a server (Twilio / Firebase push) and is not built yet. */
+var SAFETY_SEND_TRIGGERS = [
+  {on:"safetyLowBattery", send:"sendLowBattery", label:"Battery low — last known location"},
+  {on:"safetyMarkSafe", send:"sendNotSafe", label:"Not marked safe after the grace period"},
+  {on:"safetyAudioCheck", send:"sendAudioCheck", label:"Audio check-in answer (safe / not answered / duress)"},
+  {on:"safetyScreenCheck", send:"sendScreenCheck", label:"On-screen check-in answer"},
+  {on:"safetyVideoPresence", send:"sendVideoPresence", label:"Video presence — off-screen or no motion"},
+  {on:"safetyHoldSafe", send:"sendHoldSafe", label:"Hold-to-show-safe released"},
+  {on:"safetyBluetooth", send:"sendBluetooth", label:"Car Bluetooth disconnected"},
+  {on:"safetyMotion", send:"sendMotion", label:"Hard braking / sudden acceleration / big movement"}
+];
+function safetySendPreviewText(send){
+  var freq = "They check in every " + (profile.checkinFreq || "5") + " minutes while the app is open.";
+  switch(send){
+    case "sendLowBattery": return "StopSpeak: [Name]'s phone battery is low. Last known location: [coords + map link] at [time]. This is NOT danger — the phone may simply die soon.";
+    case "sendNotSafe": return "StopSpeak: [Name]'s traffic stop ended at [time] and they have not marked themselves safe. Last known location: [coords + map link]. This is NOT confirmed danger. Please try to reach them. If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone." + ((profile.safetyAudioCheck==="yes"||profile.safetyScreenCheck==="yes") ? " " + freq : "");
+    case "sendAudioCheck": return "StopSpeak: [Name] answered the audio check-in (“Are you okay?”) at [time]: safe. " + freq;
+    case "sendScreenCheck": return "StopSpeak: [Name] answered the on-screen check-in at [time]: safe. " + freq;
+    case "sendVideoPresence": return "StopSpeak: [Name] went off-screen, or motion stopped, at [time]. Last known location: [coords + map link]. This is only “possibly in danger” — never confirmed danger. Please try to reach them.";
+    case "sendHoldSafe": return "StopSpeak: [Name] released the hold-to-show-safe button at [time] and did not re-press it. Last known location: [coords + map link]. This is NOT confirmed danger. Please try to reach them.";
+    case "sendBluetooth": return "StopSpeak: [Name]'s phone disconnected from car Bluetooth at [time]. Last known location: [coords + map link]. This is a note only — disconnects happen for ordinary reasons too.";
+    case "sendMotion": return "StopSpeak: [Name]'s phone recorded a sudden movement at [time] (a measured event, e.g. sudden braking). Last known location: [coords + map link]. This is a measured event only — it does not prove anything happened.";
+  }
+  return "";
+}
+function safetySendStepHtml(){
+  var h = '<p class="note">For each safety check you turned on, choose whether your contact (' + esc(profile.contactName.trim()) + ') should also get a status message about it. Each defaults to No. In this web app a message is a draft you tap Send on — nothing sends itself; true automatic sending needs a server and is not built yet.</p>';
+  SAFETY_SEND_TRIGGERS.forEach(function(t){
+    if(profile[t.on] !== "yes") return;
+    h += '<p class="sub" style="margin:12px 0 4px"><b>' + esc(t.label) + '</b></p>' +
+      opts(t.send, [["no","No — log only"],["yes","Yes — send to " + profile.contactName.trim()]]) +
+      (profile[t.send] === "yes" ? '<p class="note">Exactly what ' + esc(profile.contactName.trim()) + ' would receive:</p><div class="box share-msg">' + esc(safetySendPreviewText(t.send)) + '</div>' : "");
+  });
+  return h;
+}
 function visibleSteps(){ return steps.filter(function(s){ return !s.when || s.when(); }); }
 function stepIndex(id){
   var list = visibleSteps();
@@ -3056,6 +3182,7 @@ function render(){
   else if(view.name === "live"){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
     setScreen(tr("liveStop"), 100,
+      (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing is being recorded.</div>' : "") +
       '<div class="timer-row"><span class="timer-wrap"><span class="timer-label">Stopwatch</span><span class="timer" id="timer" aria-label="Stopwatch">'+fmtElapsed(elapsed())+'</span></span>' +
       (stop.hasVideo && stop.stream
         ? '<video class="live-preview" id="preview" muted playsinline autoplay ' +
@@ -3065,6 +3192,7 @@ function render(){
       (stop.preStopCount ? '<br>Pre-stop kept: '+stop.preStopCount*6+' sec' : "") +
       (stop.recNote && stop.recMode === "real" ? '<br>'+esc(stop.recNote) : "") +
       (stop.uploadEnabled ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
+      '<br><span id="wakeStatus">'+esc(wakeLockText())+'</span>' +
       '</span></div>' +
       hfLiveHtml() +
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
@@ -3195,16 +3323,18 @@ function render(){
           ? '<a class="menu-btn" data-act="text-summary" href="'+esc(smsHref(profile.contactPhone, summaryMessage()))+'">Text '+esc(profile.contactName.trim() || "contact")+' summary</a>'
           : "") +
         '<button type="button" class="menu-btn" data-act="copy">Copy summary</button>' +
+        '<button type="button" class="menu-btn" data-act="download-csv">Download CSV</button>' +
         '<button type="button" class="menu-btn" data-act="download">Download log</button>' +
         (totalChunks(stop) > 0
           ? '<button type="button" class="menu-btn" data-act="download-recording">Download recording</button>' : "") +
-      '</div>',
+      '</div>' + shareDraftsHtml(),
       '<button type="button" class="btn primary" data-act="go" data-view="log">Back to log</button>');
   }
   else if(view.name === "log"){
     setScreen(tr("log"), 100,
-          "<h1>"+tr("log")+"</h1><details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
+          "<h1>"+tr("log")+"</h1>" + (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing was recorded during this stop.</div>' : "") + "<details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
       "<div><span>Status</span><b>"+(stop.interrupted ? "Interrupted" : "Ended normally")+"</b></div>" +
+      (stop.safeMarked ? "<div><span>Safe mark</span><b>Marked safe " + esc(fmtWall(stop.safeMarkedAt)) + "</b></div>" : (stop.notSafeFlippedAt ? "<div><span>Safe mark</span><b>Not confirmed safe since " + esc(fmtWall(stop.notSafeFlippedAt)) + "</b></div>" : "")) +
       "<div><span>Role</span><b>"+(stop.passenger ? "Passenger" : "Driver")+"</b></div>" +
       "<div><span>Account</span><b>"+esc(stop.account || "Not signed in")+"</b></div>" +
       "<div><span>Time</span><b>"+esc(stop.startedClock)+" – "+esc(stop.endedClock)+"</b></div>" +
@@ -3229,6 +3359,7 @@ function render(){
         ? "<div><span>Upload</span><b>"+esc(uploadText())+"</b></div>" : "") +
       "</div></div></details>" +
       (stop.stopScore ? stopScoreHtml() : "") +
+      safeMarkHtml() +
       (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
         (stop.route && stop.route.points.length
@@ -3408,6 +3539,7 @@ function render(){
       '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
+      '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, car Bluetooth disconnect logging, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, Bluetooth, and motion options are test options first, in the silent check-in test page. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>',
@@ -4113,6 +4245,8 @@ function refreshLiveMeta(){
   if(c) c.textContent = chunkText();
   if(l) l.textContent = locShort();
   if(u) u.textContent = uploadShort();
+  var w = $("wakeStatus");
+  if(w) w.textContent = wakeLockText();
   hfUpdateDom();
 }
 function simulatedRecording(s){
@@ -4553,6 +4687,34 @@ function routeSummaryText(r){
 }
 setInterval(function(){ if(view.name === "drive") updateDriveDom(); }, 1000);
 
+/* ---------- v12l: Screen Wake Lock (F181) ----------
+   Keeps the screen on during a stop so the phone cannot sleep or lock
+   mid-stop and kill recording, listening, and the siren listener. It
+   only works while the app is visible; if the lock is lost, the stop
+   tick re-requests it. If the browser has no Wake Lock API, the stop
+   still works — the status line on the Live screen says so honestly. */
+var wakeLockSentinel = null, wakeLockState = "unsupported";
+function wakeLockText(){
+  if(wakeLockState === "held") return "Screen kept awake";
+  if(wakeLockState === "denied") return "Screen awake: not allowed here — keep the screen on yourself";
+  if(wakeLockState === "released") return "Screen awake: off (lock released)";
+  return "Screen awake: not supported in this browser — keep the screen on yourself";
+}
+function requestWakeLock(){
+  if(!("wakeLock" in navigator) || !navigator.wakeLock || !navigator.wakeLock.request){ wakeLockState = "unsupported"; return; }
+  if(wakeLockSentinel) return;
+  try{
+    navigator.wakeLock.request("screen").then(function(s){
+      wakeLockSentinel = s; wakeLockState = "held";
+      s.addEventListener("release", function(){ wakeLockSentinel = null; if(wakeLockState === "held") wakeLockState = "released"; });
+      if(view.name === "live") refreshLiveMeta();
+    }).catch(function(){ wakeLockState = "denied"; });
+  }catch(e){ wakeLockState = "unsupported"; }
+}
+function releaseWakeLock(){
+  if(wakeLockSentinel){ try{ wakeLockSentinel.release(); }catch(e){} wakeLockSentinel = null; }
+  wakeLockState = "released";
+}
 function startStop(how){
   if(stop && !stop.endedAt){ go("live"); return; }
   stopSirenListening("stop started");
@@ -4592,6 +4754,8 @@ function startStop(how){
     uploadedSeqs:{}, failedSeqs:{}, lastUploadedAt:"",
     alertDue: (profile.contactName.trim() && profile.alertWhen === "start") ? "start" : "",
     alertPreparedAt:"",
+    safeMarked:false, safeMarkedAt:0, safeMarkedText:"", safeConfirmArmed:false,
+    notSafeFlippedAt:0, notSafePromptAt:0, notSafePromptShown:false, notSafeLastResponseAt:0, notSafeTimerId:null,
     locationState: profile.locationPerm === "off" ? "off" : "finding",
     locationText:(profile.jurisdictionOther || profile.jurisdiction) + " (simulated)"};
   var s = stop;
@@ -4656,12 +4820,14 @@ function startStop(how){
     if(t) t.textContent = fmtElapsed(elapsed());
     updateRecPill();
     refreshLiveMeta();
+    if(document.visibilityState === "visible" && !wakeLockSentinel) requestWakeLock();
     if(s.tick === 900 && profile.contactName.trim() &&
        profile.alertWhen !== "never" && !s.alertPreparedAt){
       s.alertDue = "long";
       if(view.name === "live") render();
     }
   }, 1000);
+  requestWakeLock();
   go("live");
   if(fromDashcam && !preSimulated && preCount){
     s.preCopyPromise = loadDashcamChunks().catch(function(){ return []; })
@@ -4689,13 +4855,130 @@ function resumeDashcam(){
   dashcam.inStop = false;
   if(profile.dashcamMode === "on" && !dashcam.active) startDashcam();
 }
+
+/* ---------- v12l: mark-safe + not-confirmed-safe (F155/F156) ----------
+   Mark safe: a big button on the Log screen, after the stop ends only,
+   never during, never automatic. Tap + confirm records the driver's
+   own statement with date, time, timezone, and exact location (last
+   known location if GPS is unavailable at that second, said so).
+   Not confirmed safe: if the driver does not mark safe, a quiet prompt
+   comes at 5 minutes (dismissing it counts as responding, and the
+   timer restarts from then); at the grace period (default 15 min,
+   configurable 5/15/30) the status flips to "not confirmed safe — in
+   possible danger", with the time. Only to the driver's chosen
+   auto-notify contact — never police, never public, never a legal
+   record — and only as a draft the driver taps Send on. The driver can
+   clear it any time by marking safe late, which offers an all-clear
+   follow-up. Only while the app is open (web limit), said honestly. */
+function safeMarkLocationText(){
+  if(stop.lat != null && stop.lon != null)
+    return stop.lat.toFixed(5) + ", " + stop.lon.toFixed(5) + " https://maps.google.com/?q=" + stop.lat.toFixed(5) + "," + stop.lon.toFixed(5);
+  return stop.locationText + " (last known location — GPS was not available at that moment)";
+}
+function checkinFreqLine(){
+  if(profile.safetyAudioCheck === "yes" || profile.safetyScreenCheck === "yes")
+    return " I check in every " + (profile.checkinFreq || "5") + " minutes while the app is open.";
+  return "";
+}
+function safeMarkMessage(){
+  return "I am marking myself safe — I am not in custody and not incarcerated, as of " +
+    fmtWall(stop.safeMarkedAt || Date.now()) + ", at " + safeMarkLocationText() +
+    ". This is my own statement at this moment. It is not a legal finding, and it is not proof of what happened during the stop." +
+    checkinFreqLine();
+}
+function notSafeMessage(){
+  return "My traffic stop ended at " + stop.endedClock + " and I have not marked myself safe. Last known location: " +
+    safeMarkLocationText() + ", at " + fmtWall(stop.notSafeFlippedAt || Date.now()) +
+    ". This is NOT confirmed danger — I may have forgotten, or my phone may be off or out of signal. Please try to reach me. " +
+    "If you are worried and cannot reach me, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone." +
+    checkinFreqLine();
+}
+function markSafeNow(){
+  if(!stop || stop.safeMarked) return;
+  stop.safeMarked = true; stop.safeMarkedAt = Date.now(); stop.safeConfirmArmed = false;
+  stop.safeMarkedText = safeMarkMessage();
+  if(stop.notSafeTimerId){ clearInterval(stop.notSafeTimerId); stop.notSafeTimerId = null; }
+  pushLogEntry({id:"SAFE", officer:"Mark safe", line:stop.safeMarkedText});
+  if(view.name === "log") render();
+}
+function initNotSafeWatch(){
+  if(profile.safetyMarkSafe !== "yes" || !stop || stop.safeMarked) return;
+  var s = stop;
+  var graceMin = Number(profile.notSafeGrace || "15");
+  s.notSafeLastResponseAt = Date.now();
+  s.notSafePromptAt = Date.now() + 5*60*1000;
+  s.notSafeFlippedAt = 0;
+  if(s.notSafeTimerId) clearInterval(s.notSafeTimerId);
+  s.notSafeTimerId = setInterval(function(){
+    if(stop !== s || s.safeMarked){ clearInterval(s.notSafeTimerId); s.notSafeTimerId = null; return; }
+    var now = Date.now();
+    if(!s.notSafePromptShown && now >= s.notSafePromptAt){
+      s.notSafePromptShown = true;
+      if(view.name === "log") render();
+    }
+    if(!s.notSafeFlippedAt && now >= s.notSafeLastResponseAt + graceMin*60*1000){
+      s.notSafeFlippedAt = now;
+      pushLogEntry({id:"NOTSAFE", officer:"Not confirmed safe", line:"Check-in window passed with no safe mark. Status is now “not confirmed safe — in possible danger”. This is NOT a danger claim."});
+      if(view.name === "log") render();
+    }
+  }, 10000);
+}
+function safeMarkHtml(){
+  if(profile.safetyMarkSafe !== "yes" || !stop) return "";
+  var h = '<div class="safemark-box"><h2 style="margin-top:0">Mark yourself safe</h2>';
+  if(stop.safeMarked){
+    h += '<p><b>Marked safe at ' + esc(fmtWall(stop.safeMarkedAt)) + '.</b></p><p class="note">' + esc(stop.safeMarkedText) + '</p>';
+    if(profile.sendNotSafe === "yes" && profile.contactPhone.trim())
+      h += '<p class="note">All-clear draft for ' + esc(profile.contactName.trim()) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(safeMarkMessage()) + '</div><div class="menu"><a class="menu-btn" data-act="text-safemark" href="' + esc(smsHref(profile.contactPhone, safeMarkMessage())) + '">Text ' + esc(profile.contactName.trim()) + ' — all-clear</a></div>';
+    return h + '</div>';
+  }
+  if(stop.notSafeFlippedAt){
+    h += '<p><b>Not confirmed safe — in possible danger, since ' + esc(fmtWall(stop.notSafeFlippedAt)) + '.</b></p><p class="note">This is NOT confirmed danger. Only your chosen contact is told, never the police, never the public.</p>';
+    if(profile.sendNotSafe === "yes" && profile.contactPhone.trim())
+      h += '<p class="note">Heads-up draft for ' + esc(profile.contactName.trim()) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(notSafeMessage()) + '</div><div class="menu"><a class="menu-btn" data-act="text-notsafe" href="' + esc(smsHref(profile.contactPhone, notSafeMessage())) + '">Text ' + esc(profile.contactName.trim()) + ' — not confirmed safe</a></div>';
+    h += '<p class="note">You can still mark safe — it offers an all-clear follow-up.</p>';
+  } else {
+    h += '<p class="note">Only after the stop ends, never during, never automatic. Tapping records your own statement with the date, time, and exact location.</p>';
+  }
+  h += '<div class="menu"><button type="button" class="menu-btn" data-act="mark-safe">' + (stop.safeConfirmArmed ? "Tap again to confirm — I am safe" : "Mark yourself safe") + '</button>';
+  if(stop.notSafePromptShown && !stop.notSafeFlippedAt)
+    h += '<button type="button" class="menu-btn" data-act="notsafe-dismiss">I’m OK — dismiss this prompt</button>';
+  h += '</div>';
+  if(stop.notSafePromptShown && !stop.notSafeFlippedAt)
+    h += '<p class="note"><b>You haven’t marked safe yet — are you OK?</b> Dismissing this counts as responding. If you don’t respond, the status flips to “not confirmed safe” ' + esc(profile.notSafeGrace || "15") + ' minutes after your last response.</p>';
+  return h + '</div>';
+}
+function stopCsv(){
+  function q(v){ v = String(v == null ? "" : v); return '"' + v.replace(/"/g, '""') + '"'; }
+  var loc = (stop.lat != null && stop.lon != null)
+    ? (stop.lat.toFixed(5) + ", " + stop.lon.toFixed(5) + " https://maps.google.com/?q=" + stop.lat.toFixed(5) + "," + stop.lon.toFixed(5))
+    : stop.locationText;
+  var rows = [
+    ["date","time","duration","reason","stop_score","location","battery","status","officer_name","officer_badge","outcome"],
+    [fileStamp(stop.createdAt).slice(0,10), stop.startedClock + " – " + stop.endedClock, stop.duration, stopReasonText(), stop.stopScore ? stop.stopScore.score + "/100" : "", loc, "", stop.interrupted ? "Interrupted" : "Ended normally", "", "", stop.safeMarked ? "Marked safe" : (stop.notSafeFlippedAt ? "Not confirmed safe" : "")]
+  ];
+  return rows.map(function(r){ return r.map(q).join(","); }).join("\n");
+}
+function csvFileName(createdAt){ return "stopspeak-" + fileStamp(createdAt).slice(0,10) + "-stop.csv"; }
+function shareDraftsHtml(){
+  if(profile.safetyDrafts !== "yes")
+    return '<p class="note">Draft messages are off in Setup — turn on “Prepare draft messages for your contact after a stop?” to see them here. Nothing is ever sent on its own.</p>';
+  var h = '<h2 style="margin-top:14px">Drafts for ' + esc(profile.contactName.trim() || "your contact") + '</h2>' +
+    '<p class="note">Drafts only — review each one and tap Send yourself. Nothing sends on its own.' + (checkinFreqLine() ? ' Your contact would also see: “I check in every ' + esc(profile.checkinFreq || "5") + ' minutes while the app is open.”' : '') + '</p>';
+  if(stop.safeMarked) h += '<div class="box share-msg">' + esc(safeMarkMessage()) + '</div>';
+  else h += '<div class="box share-msg">' + esc("I have not marked myself safe yet. " + (stop.notSafeFlippedAt ? "My status is now “not confirmed safe — in possible danger” since " + fmtWall(stop.notSafeFlippedAt) + ". " : "") + "Last known location: " + safeMarkLocationText() + ". This is NOT confirmed danger.") + '</div>';
+  h += '<div class="box share-msg">' + esc("Traffic stop ended " + stop.endedClock + ", Stopwatch " + stop.duration + ". Location: " + stop.locationText + "." + (stop.stopScore ? " Stop Score: " + stop.stopScore.score + "/100 (not an official rating)." : "") + checkinFreqLine()) + '</div>';
+  return h;
+}
 function endStop(interrupted){
   hfStopListening("ended");
+  releaseWakeLock();
   clearInterval(stop.timerId);
   stop.ladderMax = Math.max(stop.ladderMax || 0, ladderStep);
   flushSilenceLog();
   checkMinuteBoundary(elapsed(), Date.now());
   stop.stopScore = computeStopScore(stop);
+  initNotSafeWatch();
   if(stop.recMode === "asking") stop.recMode = totalChunks(stop) ? "real" : "none";
   if(stop.recorder && stop.recorder.state !== "inactive"){
     stop.discardFinal = interrupted;
@@ -4794,6 +5077,8 @@ function logText(){
   if(profile.contactName.trim()) lines.push("Contact: " + contactText());
   if(stop.uploadEnabled) lines.push("Upload: " + uploadText());
   else lines.push("Upload: phone only, nothing uploaded");
+  if(stop.safeMarked) lines.push("Safe mark: marked safe at " + fmtWall(stop.safeMarkedAt) + " — " + stop.safeMarkedText);
+  if(stop.notSafeFlippedAt) lines.push("Safe mark: NOT confirmed safe since " + fmtWall(stop.notSafeFlippedAt));
   lines.push("", "What was said:");
   stop.used.forEach(function(u){ lines.push("["+u.at+" \u2014 "+fmtWallForEntry(u)+"] "+u.officer+" -> "+u.line + (u.note ? " ("+u.note+")" : "")); });
   lines.push("");
@@ -5070,6 +5355,25 @@ document.addEventListener("click", function(e){
   else if(act === "ladder-reset"){
     ladderStep = 0; breakdownLine = ""; silentMode = false;
     render();
+  }
+  else if(act === "mark-safe"){
+    if(stop && !stop.safeMarked){
+      if(stop.safeConfirmArmed) markSafeNow();
+      else { stop.safeConfirmArmed = true; render(); }
+    }
+  }
+  else if(act === "notsafe-dismiss"){
+    if(stop && !stop.safeMarked && !stop.notSafeFlippedAt){
+      stop.notSafeLastResponseAt = Date.now();
+      stop.notSafePromptShown = false;
+      stop.notSafePromptAt = Date.now() + 5*60*1000;
+      pushLogEntry({id:"NOTSAFE", officer:"Not-confirmed-safe prompt", line:"Driver dismissed the 5-minute prompt — counts as responding. Timer restarts from now."});
+      render();
+    }
+  }
+  else if(act === "text-safemark" || act === "text-notsafe"){ markAlertPrepared(); }
+  else if(act === "download-csv"){
+    saveBlob(new Blob([stopCsv()], {type:"text/csv"}), csvFileName(stop.createdAt));
   }
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
   else if(act === "again"){ go("ready"); }
