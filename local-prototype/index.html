@@ -638,6 +638,7 @@ var profile = {
   commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never",
   locationPerm:"precise", shareLocation:"no", storage:"local",
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
+  recLimitNum:"1", recLimitUnit:"GB",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
   language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", sirenAutoStart:"off", customTriggers:[],
@@ -685,6 +686,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "licenseLoc","licenseLocOther","regStatus","regLoc","regLocOther","medicalShare",
   "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
+  "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
   "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","customTriggers",
   "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","notSafeGrace",
@@ -3305,6 +3307,13 @@ var steps = [
     return '<p class="note">Local storage only — recordings stay on this device. ' +
       'Nothing is uploaded. You can download the recording or share the log from this device.</p>';
   }},
+ {id:"recLimit", title:"How much recording space?", body:function(){
+    return textField("recLimitNum","Size limit","e.g. 1", "number") +
+      opts("recLimitUnit",[["MB","MB"],["GB","GB"]]) +
+      '<p class="note">Recordings are stored on this phone only, in the app\u2019s local storage \u2014 no cost, no server, nothing uploaded by this setting. (Uploading to Firebase / Drive is a separate opt-in choice.) The app keeps your newest recordings until they add up to this size, then drops the oldest whole recording to make room \u2014 never half a recording. Set whatever size you want \u2014 there is no app maximum. If one recording alone is bigger than the limit, it is kept anyway and the app says so.</p>' +
+      '<p class="note">Your phone and browser have their own storage limits, and the browser can remove stored data if the phone runs very low on space. If a save fails, the app says so on the stop screen instead of silently dropping anything.</p>' +
+      '<p class="note">Now using ' + esc(fmtBytes(savedRecordingsBytes())) + ' of ' + esc(recLimitLabel()) + '.</p>';
+  }},
  {id:"dashcam", title:"Dashcam while you drive?", body:function(){
     return opts("dashcamMode",[["off","Off"],["on","On — record a loop"]]) +
       '<p class="note">' + esc(dashcamStatusText()) + '</p>' +
@@ -3553,6 +3562,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
       } else {
         profile[el.dataset.bind] = el.value;
       }
+      if(el.dataset.bind === "recLimitNum"){ clearTimeout(recLimitTimer); recLimitTimer = setTimeout(pruneSavedRecordings, 600); }
       markProfileDirty();
     });
   });
@@ -4480,11 +4490,12 @@ function render(){
       '</div>' +
       '<div class="menu compact">' +
         (savedRecordings.length
-          ? '<div class="saved-list"><div class="saved-head">Saved recordings \u2014 last ' + savedRecordings.length + ' kept (older ones are dropped)</div>' +
+          ? '<div class="saved-list"><div class="saved-head">Saved recordings \u2014 ' + fmtBytes(savedRecordingsBytes()) + ' of ' + esc(recLimitLabel()) + ' used (oldest whole recordings are dropped when full)</div>' +
+            (recLimitNote ? '<p class="note">' + esc(recLimitNote) + '</p>' : '') +
             savedRecordings.map(function(r){
               return '<div class="saved-row"><button type="button" class="menu-btn" data-act="download-saved" data-id="' + esc(r.incidentId) + '">Download ' + esc(fmtWall(r.createdAt)) + ' (' +
                 r.chunks + ' chunk' + (r.chunks === 1 ? "" : "s") +
-                (r.preStopCount && r.preStopKept !== false ? ", incl. pre-stop" : "") + ')</button>' +
+                (r.preStopCount && r.preStopKept !== false ? ", incl. pre-stop" : "") + (r.bytes ? ", " + fmtBytes(r.bytes) : "") + ')</button>' +
                 '<button type="button" class="menu-btn" data-act="delete-saved" data-id="' + esc(r.incidentId) + '">Delete</button></div>';
             }).join("") + '</div>'
           : "") +
@@ -4885,7 +4896,7 @@ function render(){
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
       '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf, attorney review owed). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code plus attorney review (format: docs/state-packs.md).</span></div>' +
-      '<div><b>Last 3 recordings, correctable reason &amp; E3 crash check (v12aa)</b><span>Dec 10, 2026. (1) The phone now keeps the last 3 recordings, newest first, each labelled by stop date/time with its own Download and Delete \u2014 a second stop no longer overwrites the first, and anything older than 3 is dropped. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only). New wording \u2014 attorney review owed.</span></div>' +
+      '<div><b>Size-based recording limit, correctable reason &amp; E3 crash check (v12ab)</b><span>Dec 10, 2026. (1) Recordings are now kept by total size, not by count: the phone keeps the newest recordings until they add up to the size limit you set in Setup (default 1 GB, any size you want, no app maximum), then drops the oldest whole recording \u2014 never half a recording. Each recording is labelled by stop date/time with its own Download and Delete, and the Ready screen shows how much of the limit is used. Recordings live on this phone only \u2014 local storage costs nothing. If one recording alone is bigger than the limit it is kept anyway, and the app says so; if the phone runs out of storage the app says so instead of silently dropping anything. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only). New wording \u2014 attorney review owed.</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
@@ -5084,7 +5095,8 @@ function fmtBytes(n){
   n = Number(n) || 0;
   if(n < 1024) return n + " B";
   if(n < 1024*1024) return (n/1024).toFixed(1) + " KB";
-  return (n/(1024*1024)).toFixed(1) + " MB";
+  if(n < 1024*1024*1024) return (n/(1024*1024)).toFixed(1) + " MB";
+  return (n/(1024*1024*1024)).toFixed(2) + " GB";
 }
 function preStopLabel(s){
   if(!s || !s.preStopCount) return "";
@@ -5160,7 +5172,7 @@ function chunkText(){
   if(stop.recMode === "simulated")
     return chunkWord(stop.chunks) + " (simulated" +
       (stop.preStopCount ? ", incl. pre-stop" : "") + ")";
-  if(stop.persistFailed) return chunkWord(totalChunks(stop)) + " · some not saved";
+  if(stop.persistFailed) return chunkWord(totalChunks(stop)) + " · some not saved" + (stop.quotaHit ? " · phone storage full — free space or raise the size limit in Setup; nothing was silently deleted" : "");
   return chunkWord(stop.persistedChunks) + " saved" +
     (stop.preStopCount && !stop.preStopDiscarded ? " (incl. pre-stop)" : "");
 }
@@ -5253,11 +5265,68 @@ function recordingText(){
 
 /* Recording chunks are written to IndexedDB as each one arrives, so they
    survive the page closing or reloading. Counts and downloads read back
-   from that stored copy. The last 3 recordings are kept on the phone
-   (v12aa, F186) \u2014 older ones are dropped. */
+   from that stored copy. Recordings are kept by TOTAL SIZE, not by
+   count (v12ab, F186): newest first until they add up to the driver's
+   size limit (Setup, default 1 GB, any size the driver wants, no app
+   maximum). The oldest WHOLE recording is dropped to make room — never
+   half a recording. Local storage on this phone costs nothing. */
 var savedRecording = null;
-var savedRecordings = []; /* newest first, max 3 (v12aa, F186).
+var savedRecordings = []; /* newest first, size-capped (v12ab, F186).
    savedRecording is the newest, kept as a shorthand. */
+var recLimitNote = ""; /* honest note shown on Ready when the limit bites */
+var recLimitTimer = null;
+function recLimitBytes(){
+  var n = parseFloat(profile.recLimitNum);
+  if(!(n > 0) || !isFinite(n)) return 1024*1024*1024; /* blank / 0 / nonsense -> 1 GB */
+  var unit = (profile.recLimitUnit || "GB").toUpperCase();
+  return Math.round(n * (unit === "MB" ? 1024*1024 : 1024*1024*1024));
+}
+function recLimitLabel(){
+  var n = parseFloat(profile.recLimitNum);
+  if(!(n > 0) || !isFinite(n)) return "1 GB";
+  return (n % 1 ? n : Math.round(n)) + " " + ((profile.recLimitUnit || "GB").toUpperCase() === "MB" ? "MB" : "GB");
+}
+function savedRecordingsBytes(){
+  var total = 0;
+  savedRecordings.forEach(function(r){ total += Number(r.bytes) || 0; });
+  return total;
+}
+function deleteIncidentFromDb(id){
+  openDb().then(function(db){
+    return new Promise(function(resolve){
+      var tx = db.transaction(["chunks","incidents"], "readwrite");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ resolve(); };
+      tx.onabort = function(){ resolve(); };
+      var keys = tx.objectStore("chunks").index("byIncident")
+        .getAllKeys(window.IDBKeyRange.only(id));
+      keys.onsuccess = function(){ keys.result.forEach(function(k){ tx.objectStore("chunks").delete(k); }); };
+      tx.objectStore("incidents").delete(id);
+    });
+  }).catch(function(){});
+}
+/* Size-based prune (v12ab, F186): keep newest first until the total hits
+   the cap, then drop the oldest WHOLE recordings. The newest recording is
+   always kept, even if it alone is bigger than the cap — deleting it
+   immediately would silently eat the stop you just had. */
+function pruneSavedRecordings(){
+  var sorted = savedRecordings.slice().sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
+  var cap = recLimitBytes(), total = 0, keep = {}, dropped = [];
+  sorted.forEach(function(r, i){
+    var b = Number(r.bytes) || 0;
+    if(i === 0 || total + b <= cap){ keep[r.incidentId] = true; total += b; }
+    else dropped.push(r);
+  });
+  if(!dropped.length){ recLimitNote = ""; return; }
+  var newest = sorted[0];
+  recLimitNote = (newest && (Number(newest.bytes) || 0) > cap)
+    ? "The newest recording alone (" + fmtBytes(newest.bytes) + ") is bigger than your " + recLimitLabel() + " limit, so it is kept anyway \u2014 raise the limit or delete it to make room."
+    : dropped.length + " older recording" + (dropped.length === 1 ? "" : "s") + " dropped to stay under your " + recLimitLabel() + " limit.";
+  savedRecordings = sorted.filter(function(r){ return keep[r.incidentId]; });
+  savedRecording = savedRecordings[0] || null;
+  dropped.forEach(function(r){ deleteIncidentFromDb(r.incidentId); });
+  if(view.name === "ready") render();
+}
 var dbPromise = null;
 function openDb(){
   if(dbPromise) return dbPromise;
@@ -5478,7 +5547,7 @@ function incidentMeta(s){
 }
 function updateSavedRecording(s){
   var rec = {incidentId:s.incidentId, mime:s.mime, createdAt:s.createdAt,
-    startedClock:s.startedClock, chunks:s.persistedChunks,
+    startedClock:s.startedClock, chunks:s.persistedChunks, bytes:s.bytes || 0,
     preStopCount:s.preStopCount || 0, preStopKept:!s.preStopDiscarded,
     hasVideo:!!s.hasVideo};
   var found = false;
@@ -5486,7 +5555,7 @@ function updateSavedRecording(s){
     if(savedRecordings[i].incidentId === rec.incidentId){ savedRecordings[i] = rec; found = true; }
   if(!found) savedRecordings.unshift(rec);
   savedRecordings.sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
-  savedRecordings = savedRecordings.slice(0, 3);
+  pruneSavedRecordings(); /* v12ab: size cap, not a count */
   savedRecording = savedRecordings[0] || null;
 }
 function persistChunkOnce(s, seq, blob, isPre){
@@ -5508,17 +5577,21 @@ function persistChunkOnce(s, seq, blob, isPre){
         incidentsStore.put(incidentMeta(s));
         if(!s.cleanedOld){
           s.cleanedOld = true;
-          /* F186 (v12aa): keep the last 3 recordings, newest first.
-             Anything older than the 3 newest incidents is dropped \u2014
-             its incident row and all its chunks. Runs on the first
-             chunk of a stop, so a second stop no longer wipes the first. */
+          /* F186 (v12ab): size-based prune — keep recordings newest-first
+             until the total hits the driver's cap (default 1 GB, any size
+             they want). Oldest WHOLE recordings are dropped, newest is
+             always kept even if it alone is over the cap. Runs on the
+             first chunk of a stop, so a second stop no longer wipes the first. */
           var ik = incidentsStore.getAll();
           ik.onsuccess = function(){
             var all = (ik.result || []).slice().sort(function(a, b){
               return (b.createdAt || 0) - (a.createdAt || 0);
             });
-            var keep = {};
-            all.slice(0, 3).forEach(function(m){ keep[m.id] = true; });
+            var keep = {}, total = 0, cap = recLimitBytes();
+            all.forEach(function(m, i){
+              var b = Number(m.bytes) || 0;
+              if(i === 0 || total + b <= cap){ keep[m.id] = true; total += b; }
+            });
             all.forEach(function(m){
               if(keep[m.id]) return;
               incidentsStore.delete(m.id);
@@ -5568,6 +5641,11 @@ function saveChunk(s, blob){
     s.persistFailed = true;
     s.persistFailedCount = (s.persistFailedCount || 0) + 1;
     s.persistError = (err && err.name) ? err.name : String(err || "save failed");
+    /* v12ab: storage quota hit — say so plainly. Nothing is silently
+       dropped: the oldest recordings are only dropped to the size
+       limit, and a chunk that could not be saved stays in memory so
+       the download still includes it until the page closes. */
+    if(err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED")) s.quotaHit = true;
     s.fallbackChunks.push({seq:seq, data:blob, type:blob.type || s.mime});
     s.chunks = totalChunks(s);
     refreshLiveMeta();
@@ -5676,20 +5754,21 @@ function restoreSavedRecording(){
   }).then(function(incidents){
     if(!incidents.length || (stop && stop.persistedChunks > 0)) return null;
     incidents.sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
-    /* F186 (v12aa): restore the last 3 recordings with chunks, newest first. */
-    var top = incidents.slice(0, 3), chain = Promise.resolve(), found = [];
+    /* F186 (v12ab): restore recordings with chunks, newest first, then
+       apply the size cap — no count limit any more. */
+    var top = incidents, chain = Promise.resolve(), found = [];
     top.forEach(function(inc){
       chain = chain.then(function(){
         return countPersisted(inc.id).then(function(count){
           if(count > 0) found.push({incidentId:inc.id, mime:inc.mime || "",
             createdAt:inc.createdAt || 0, startedClock:inc.startedClock || "",
-            chunks:count, preStopCount:inc.preStopCount || 0,
+            chunks:count, bytes:inc.bytes || 0, preStopCount:inc.preStopCount || 0,
             preStopKept:inc.preStopKept !== false, hasVideo:!!inc.hasVideo});
         }).catch(function(){});
       });
     });
     return chain.then(function(){
-      if(found.length){ savedRecordings = found; savedRecording = found[0]; }
+      if(found.length){ savedRecordings = found; savedRecording = found[0]; pruneSavedRecordings(); }
     });
   }).then(function(){
     if(!savedRecordings.length) return;
@@ -7795,6 +7874,7 @@ document.addEventListener("click", function(e){
     if(field === "language") setLanguage(value);
     else profile[field] = value;
     if(field === "dashcamLoop") pruneDashcam();
+    if(field === "recLimitUnit") pruneSavedRecordings();
     if(field === "sirenAutoStart"){
       if(value === "on") startSirenListening(); else stopSirenListening("turned off");
     }
