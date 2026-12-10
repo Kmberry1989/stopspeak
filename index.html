@@ -335,6 +335,12 @@ function authErrorMessage(err){
     return "Too many tries. Wait a bit, then try again.";
   if(code === "auth/operation-not-allowed")
     return "That sign-in method isn’t turned on. Continue without signing in for now.";
+  if(code === "auth/operation-not-supported-in-this-environment")
+    return "Google sign-in isn’t supported in this browser. Open StopSpeak in Safari (share \u2192 Open in Safari), or continue without signing in.";
+  if(code === "auth/redirect-cancelled-by-user")
+    return "Google sign-in was cancelled. Try again, or continue without signing in.";
+  if(code === "auth/web-storage-unsupported")
+    return "This browser blocks the storage Google sign-in needs. Open StopSpeak in Safari, or continue without signing in.";
   return "Sign-in didn’t work. Try again, or continue without signing in.";
 }
 function readAuthInputs(){
@@ -368,7 +374,43 @@ function initAuth(){
     firebaseAuth = firebase.auth();
     initFirestore();
     try{ if(firebase.storage) firebaseStorage = firebase.storage(); }catch(e){ firebaseStorage = null; }
-    firebaseAuth.getRedirectResult().catch(function(err){
+    /* ---------- Google sign-in: popup vs redirect (v12g) ----------
+       Root cause of the iPhone failure (Dec 10, 2026): signInWithPopup was
+       the primary path everywhere. On iOS Safari and in in-app browsers
+       (WKWebView — e.g. the Muse in-app browser Kyle was using) window.open
+       opens as a separate tab with no opener link back to the app, so the
+       Firebase auth handler at just-genius-423911-r8.firebaseapp.com
+       __/auth/handler cannot post the result back. It renders its generic
+       "The requested action is invalid." page and strands the user on
+       firebaseapp.com with no way back to StopSpeak and no error in the app.
+       Fix: on iOS / in-app browsers use signInWithRedirect as the primary
+       path — the handler then redirects straight back to
+       stopspeak.netlify.app (an authorized domain). Popup is kept only on
+       desktop browsers, where window.open keeps its opener. If the
+       environment supports neither, Firebase throws
+       auth/operation-not-supported-in-this-environment and the app says so
+       honestly instead of stranding the user. Note: Google may also refuse
+       OAuth inside some embedded WebViews entirely — then the honest
+       fallback is opening StopSpeak in Safari, or email sign-in, or
+       continuing without signing in. No Firebase Console change is needed:
+       stopspeak.netlify.app is already an authorized domain, and the
+       redirect returns to the page the app was loaded from. */
+    var redirectPending = false;
+    try{ redirectPending = sessionStorage.getItem("stopspeak-auth-redirect") === "google"; }catch(e){}
+    if(redirectPending){
+      authMsg = "Completing Google sign-in\u2026";
+      if(view.name === "signin") render();
+    }
+    firebaseAuth.getRedirectResult().then(function(result){
+      try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
+      if(result && result.user){ authBusy = false; authMsg = ""; }
+      else if(redirectPending){
+        authBusy = false;
+        authMsg = "Google sign-in didn\u2019t complete. Try again, or continue without signing in.";
+        if(view.name === "signin") render();
+      }
+    }).catch(function(err){
+      try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
       authBusy = false;
       authMsg = authErrorMessage(err);
       if(view.name === "signin") render();
@@ -396,17 +438,39 @@ function signInGoogle(){
   }
   authBusy = true; authMsg = ""; render();
   var provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({prompt:"select_account"});
+  if(googleSignInNeedsRedirect()){
+    try{ sessionStorage.setItem("stopspeak-auth-redirect", "google"); }catch(e){}
+    firebaseAuth.signInWithRedirect(provider).catch(function(err){
+      try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
+      authBusy = false;
+      authMsg = authErrorMessage(err);
+      if(view.name === "signin") render();
+    });
+    return;
+  }
   firebaseAuth.signInWithPopup(provider).catch(function(err){
-    if(err && err.code === "auth/popup-blocked")
+    if(err && err.code === "auth/popup-blocked"){
+      try{ sessionStorage.setItem("stopspeak-auth-redirect", "google"); }catch(e){}
       return firebaseAuth.signInWithRedirect(provider);
+    }
     authBusy = false;
     authMsg = authErrorMessage(err);
     if(view.name === "signin") render();
   }).catch(function(err){
+    try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
     authBusy = false;
     authMsg = authErrorMessage(err);
     if(view.name === "signin") render();
   });
+}
+function googleSignInNeedsRedirect(){
+  var ua = navigator.userAgent || "";
+  var iOS = /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var iOSBrowser = /CriOS|FxiOS|EdgiOS/i.test(ua); /* Chrome/Firefox/Edge on iOS: all WKWebView */
+  var inApp = /Muse|FBAN|FBAV|Instagram|Line|Twitter|GSA|\bwv\b|WebView/i.test(ua);
+  return iOS || iOSBrowser || inApp;
 }
 function submitEmailAuth(){
   if(authBusy) return;
@@ -2243,6 +2307,7 @@ function render(){
       '<button type="button" class="opt google-btn" data-act="google-signin"'+
         (authBusy ? " disabled" : "")+
         '><span class="g-mark" aria-hidden="true">G</span>Sign in with Google</button>' +
+      ((window.firebase && googleSignInNeedsRedirect()) ? '<p class="note">On iPhone, Google sign-in opens Google, then returns you to StopSpeak.</p>' : '') +
       '<p class="or">or with email</p>' +
       '<form id="authForm" novalidate>' +
         '<div class="field"><label for="authEmail">Email</label>' +

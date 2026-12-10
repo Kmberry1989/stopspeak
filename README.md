@@ -133,6 +133,52 @@ slider. It is now a Setup step ("How fast should it speak?", right after
   the rate mid-stop is a distraction; set it before the stop, and Repeat
   re-speaks at the chosen rate.
 
+## Google sign-in fixed on iPhone — redirect, not popup (v12g, Dec 10, 2026)
+
+Kyle tapped "Sign in with Google" on his iPhone and got a blank page at
+`just-genius-423911-r8.firebaseapp.com` saying "The requested action is
+invalid." Root cause: the app used `signInWithPopup` as the primary path
+everywhere. On iOS Safari and in in-app browsers (WKWebView — e.g. the
+Muse in-app browser) `window.open` opens as a separate tab with no opener
+link back to the app, so the Firebase auth handler at
+`just-genius-423911-r8.firebaseapp.com/__/auth/handler` cannot post the
+result back. It renders its generic "The requested action is invalid."
+page and strands the user on firebaseapp.com, with no error shown in the
+app and no way back to StopSpeak.
+
+- **iOS / in-app browsers now use `signInWithRedirect` first**
+  (`googleSignInNeedsRedirect()`: iPhone/iPad/iPod, iPadOS, Chrome/Firefox/
+  Edge on iOS, and in-app WebViews such as Muse/Facebook/Instagram).
+  The handler then redirects straight back to `stopspeak.netlify.app`
+  (already an authorized domain), so the user is never stranded on
+  firebaseapp.com. Popup is kept only on desktop browsers, where
+  `window.open` keeps its opener; popup-blocked still falls back to
+  redirect there.
+- **Redirect return is handled honestly:** `getRedirectResult()` is now
+  read on load (its success result was previously ignored). A
+  sessionStorage flag (`stopspeak-auth-redirect`) marks a redirect in
+  flight, so the app shows "Completing Google sign-in…" while it
+  resolves, and "Google sign-in didn’t complete. Try again, or continue
+  without signing in." if it comes back with no user — never a blank
+  page. New error lines for `auth/operation-not-supported-in-this-environment`
+  (open in Safari, or continue without signing in),
+  `auth/redirect-cancelled-by-user`, and `auth/web-storage-unsupported`.
+- **Sign-in screen** shows "On iPhone, Google sign-in opens Google, then
+  returns you to StopSpeak." under the Google button on iOS.
+- **No Firebase Console change needed:** `stopspeak.netlify.app` is
+  already an authorized domain and the redirect returns to the page the
+  app was loaded from. Caveat: Google may refuse OAuth inside some
+  embedded WebViews entirely — then the honest fallback is opening
+  StopSpeak in Safari (share → Open in Safari), email sign-in, or
+  continuing without signing in. Real Google sign-in on an iPhone cannot
+  be proven headlessly; Kyle's phone test is still owed.
+- Verified 25/25 headless with a stubbed Firebase Auth (see
+  `fit-work/verify_v12g.mjs`): iPhone UA → redirect called, popup never
+  called, flag stored; redirect-return with no user → honest message,
+  flag cleared; redirect-return with a user → moves to Setup; desktop UA
+  → popup first, redirect as fallback; Continue without signing in still
+  works; no console exceptions, no overflow.
+
 ## Header bar removed entirely (v12f, Dec 10, 2026)
 
 Kyle's next screenshot: the header now showed a small StopSpeak logo, and
