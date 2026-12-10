@@ -412,6 +412,13 @@ From the Round 2 bundle (`docs/research/traffic-stop-transcript-bundle-round2-20
 - **F209 — C1 accessibility branch (cannot-exit-safely first).** What: after a C1 step-out order, when the driver's profile has a mobility disability (onboarding `medicalWhat`), the "I cannot safely exit" tap line is offered first on the "Tell the officer…" screen. Without the profile flag it stays in the normal tap list; in passenger mode it is not shown (driver line). The matcher still fires C1's compliance line as before — the branch only reorders the tap list. Where: Live (tap). Default: —. Status: LIVE (v12aj, Dec 10, 2026). Attorney review owed, highest priority.
 - **D1 check (no change).** What: the proposal flagged that EN D1 omits "vehicle" while ES D1 includes it. Checked against the landed tree: the driver D1 line already reads "I do not consent to any search of my vehicle, my person, or my belongings." (since v8) and already matches the Spanish ("…registren mi vehículo, mi persona ni mis pertenencias."). The proposal had read the PASSENGER D1 line, which deliberately omits the vehicle and stays unchanged, as does the `passenger-search` tap line. No D1 wording changed in v12aj; zero existing `says:` lines changed. Status: checked, no-op (v12aj, Dec 10, 2026).
 
+## 26. v12al — power-trip trigger + matcher hygiene (LIVE, Dec 10, 2026)
+
+Kyle asked whether the matrix accounts for officer power trips ("I can do whatever I want", etc.). Covered in part: G7 hears arrest/jail threats, F3 hears the arrest order, the supervisor ask exists, the early-stop watch catches fast orders with no reason stated. Not covered: the boast itself — no trigger heard it. New in v12al, per Kyle's taps "add a power-trip trigger next" and "drop 'prolonged' only" (Dec 10, 2026). Keyword rule refined the same day: matcher keywords must be words the OFFICER says — the matcher cannot tell officer from driver — so paraphrase is a keyword source only when it paraphrases officer speech, not legal analysis or driver words.
+
+- **F210 — AMB8 power-trip trigger (silent-until-pick).** What: new AMB group (AMB groups 7 → 8), never auto-speaks. Keywords EN: "i can do whatever i want", "i can do what i want", "because i said so", "i am the law", "i don't need a reason", "i don't need any reason", "do what i want", "shut up", "watch your mouth"; ES draft: "puedo hacer lo que quiera", "porque lo digo yo", "yo soy la ley", "no necesito una razón", "cállate", "cuida tu boca". Options: (1) "Understood, Officer. I will follow your instructions. I am recording this stop." (2) "May I speak with your supervisor, please?" (3) Stay silent — logged only, nothing spoken. Every firing is logged as an escalation event (id "AMB8" on match, "AMB8-optN" on pick) and shows in the log and the report card's log rows. Guard: if the utterance also carries an arrest/jail threat, AMB8 yields and G7/F3 fire instead (mirrors the AMB7 pat-down/step-out guard). "Do you know who you're talking to" deliberately NOT added — the driver says that one too. Where: Live (hands-free + "Choose a reply" tap list). Default: —. Status: LIVE (v12al, Dec 10, 2026). Attorney review owed before public release (new wording; Spanish draft).
+- **F211 — Matcher hygiene: drop "prolonged", add "ABCs".** What: "prolonged" removed from the D5 K9 keywords (added in v12aj from B4/B6 reporting — the word comes from Rodriguez legal analysis, not officer speech; the driver saying it would misfire D5). The prolonged-stop practice step (P-LONGSTOP) and the log/report record are untouched. "abcs" and "abc's" added to E2 as a synonym for "alphabet" (Kyle, Dec 10); bare "alphabet" kept per his tap. Where: matcher. Default: —. Status: LIVE (v12al, Dec 10, 2026).
+
 ## 23. Research reports (no build, for reference)
 
 - **F195 — Hands-free / competitor research (Dec 9).** What: 12 apps + 9 others compared (StopGuide, Rights Advisor, Invoked, Pullover Prep, TurnSignl, Attorney Shield, SafeStops, Virtual Traffic Stop, Make It Home Safe, Traffic Stop Assistant, CalmStop, CopStopReady, ACLU Mobile Justice, etc.); headline: no existing traffic-stop app listens for the officer's words and speaks a pre-verified response aloud, hands-free, with no generative AI during the stop. Report: `traffic-stop-apps-hands-free-voice-20261209-1350/report.md` (in the zip). Status: RESEARCH.
@@ -425,13 +432,13 @@ From the Round 2 bundle (`docs/research/traffic-stop-transcript-bundle-round2-20
 
 ## Feature count
 
-- **LIVE:** **168 features** (F001–F132, plus the Dec 10 corrections: F154, F174–F189, F193, F149–F152, F155–F156, F161–F164, F180, F201–F205, F206–F209).
+- **LIVE:** **170 features** (F001–F132, plus the Dec 10 corrections: F154, F174–F189, F193, F149–F152, F155–F156, F161–F164, F180, F201–F205, F206–F209, F210–F211).
 - **TEST only:** F133–F148 = **16 features**.
 - **QUEUED:** **19 features** (F153, F157–F160, F165–F166, F168–F173, F179, F190–F192, F194 — including F167, explicitly never to build).
 - **RESEARCH:** F195–F200 = **6 reports**.
-- **Total numbered items: 209.**
+- **Total numbered items: 211.**
 
-Counts by area: Sign-in 7 · Setup/Profile 26 · Ready 11 · Live stop 13 · Siren 4 · Hands-free 9 · Map/Drive 6 · Trigger matrix 13 · Ambiguous/Custom 8 · Early watch 3 · Recording/Dashcam 13 · Log/Report card/Score 9 · Safety/sharing (live) 5 · Accessibility/layout/branding 5 · Silent check-in test 15 · PDF system 1 · Map layers 4 · Contacts/mark-safe 8 · Sharing/export 7 · Accessibility/invocation 6 · Officer name/badge 7 · P0 + other queued 14 · Research 6.
+Counts by area: Sign-in 7 · Setup/Profile 26 · Ready 11 · Live stop 13 · Siren 4 · Hands-free 9 · Map/Drive 6 · Trigger matrix 14 · Ambiguous/Custom 9 · Early watch 3 · Recording/Dashcam 13 · Log/Report card/Score 9 · Safety/sharing (live) 5 · Accessibility/layout/branding 5 · Silent check-in test 15 · PDF system 1 · Map layers 4 · Contacts/mark-safe 8 · Sharing/export 7 · Accessibility/invocation 6 · Officer name/badge 7 · P0 + other queued 14 · Research 6.
 
 ## Known limits (honest, as of Dec 10, 2026)
 

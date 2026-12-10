@@ -1653,10 +1653,10 @@ var HF_KEYWORDS = {
   D2:["while you're detained","before i search","consult an attorney","sign this consent","sign the consent form","sign here to consent","sign a consent form"],
   D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea","hand over your phone","give me the phone","i need your phone"],
   D4:["i'm going to search anyway","search anyway","voy a registrar de todos modos","i can get a warrant","i'll get a warrant","ill get a warrant","i have probable cause","we have probable cause","i'm searching anyway","im searching anyway","i don't need your permission","i dont need your permission","i have a warrant","we have a warrant"],
-  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit","bring the dog","waiting for the dog","how long will this take","how long are we going to be here","prolonged","this is taking a long time"], /* Round 2 (v12aj): "dog sniff" already here; the rest are paraphrase-derived variants, B4/B6 \u2014 matcher variants only, never quotes */
+  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit","bring the dog","waiting for the dog","how long will this take","how long are we going to be here","this is taking a long time"], /* Round 2 (v12aj): "dog sniff" already here; the rest are paraphrase-derived variants, B4/B6 \u2014 matcher variants only, never quotes */
   D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording","stop recording me","put that phone away","turn off your phone","put your phone away","stop filming me","are you recording me","turn that camera off"],
   E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste","have you had anything to drink","have you had anything to drink tonight","did you have anything to drink","how much have you had to drink","you been drinking","have you been drinking tonight","i smell alcohol","smell alcohol","have you taken anything","are you on anything","have you used any drugs","have you taken any drugs","how many drinks have you had","did you drink tonight","have you had a drink"],
-  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes","verbal tests","do some verbal tests","verbal test","willing to submit to","are you willing to submit","submit to standardized field sobriety","submit to field sobriety","i want to do some tests on you","do some tests on you real quick","alphabet","recite the alphabet","say the alphabet","eye test","follow the object with your eyes","one-leg stand"], /* Round 2 (v12aj): paraphrase-derived variants, B7/B8 \u2014 matcher variants only, never quotes; "do some tests on you" already covered by the longer variants */
+  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes","verbal tests","do some verbal tests","verbal test","willing to submit to","are you willing to submit","submit to standardized field sobriety","submit to field sobriety","i want to do some tests on you","do some tests on you real quick","alphabet","abcs","abc's","recite the alphabet","say the alphabet","eye test","follow the object with your eyes","one-leg stand"], /* Round 2 (v12aj): paraphrase-derived variants, B7/B8 \u2014 matcher variants only, never quotes; "do some tests on you" already covered by the longer variants */
   E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla","blow into this","blow into the tube","blow into the device","preliminary breath test","take a breath test","breathe into this","blow into the breathalyzer"],
   E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química","submit to a breathalyzer","you need to submit to a test","will you take a chemical test","blood draw","we need a blood sample","submit to a chemical test","take a blood test","blood or breath","express consent","will you take the blood test","i need your blood","we need your blood","blood or breath test"],
   F1:["sign here","sign this","firma aqui","firma aquí","sign the ticket","sign for the citation","sign on the line","here's your ticket","heres your ticket","sign the citation","here is your ticket","here's your citation","sign for your ticket"],
@@ -2025,6 +2025,14 @@ function hfHandleTranscript(raw){
      one line. The driver picks — tap, or 'StopSpeak, option 1/2/3'. */
   var amb = ambBestMatch(norm);
   if(amb){
+    /* v12al AMB8: log the power-trip firing as an escalation event when
+       it first shows (options still closed) \u2014 the pick itself is logged
+       separately by chooseAmbOption. */
+    if(amb.id === "AMB8" && !(pendingAmb && pendingAmb.id === "AMB8")){
+      pushLogEntry({id:"AMB8", officer:amb.officer,
+        line:"Power-trip language heard \u2014 logged as an escalation event. Nothing spoken until you pick a reply.",
+        note:"Escalation event."});
+    }
     hf.lastMatch = "Not one fixed answer — pick the reply you'd give if you were calm and collected.";
     showAmbOptions(amb);
     hfUpdateDom();
@@ -2766,6 +2774,15 @@ var AMBIGUOUS = [
    {label:"Mirror it back", line:"For our safety, my hands are visible.", note:"Mirrors the officer's own safety language. Hands stay visible.", esLabel:"Devolver el gesto", esLine:"Por nuestra seguridad, mis manos est\u00e1n visibles.", esNote:"Refleja el lenguaje de seguridad del oficial. Las manos se mantienen visibles."},
    {label:"Acknowledge, hands visible", line:"Understood, Officer. I will keep my hands visible.", note:"Acknowledges without repeating the officer's words.", esLabel:"Reconocer, manos visibles", esLine:"Entendido, oficial. Mantendr\u00e9 mis manos visibles.", esNote:"Reconoce sin repetir las palabras del oficial."}
   ]},
+ {id:"AMB8", officer:"\u201cI can do whatever I want / because I said so\u201d",
+  question:"The officer asserted unchecked authority \u2014 a power trip, not a lawful order. Nothing is spoken until you pick a reply. Do not argue the point on the roadside; the log carries it.",
+  esQuestion:"El oficial afirm\u00f3 autoridad sin l\u00edmites, no una orden legal. No se dice nada hasta que usted elija una respuesta. No discuta el punto en la carretera; el registro lo lleva.",
+  keywords:["i can do whatever i want","i can do what i want","because i said so","i am the law","i don't need a reason","i don't need any reason","do what i want","shut up","watch your mouth","puedo hacer lo que quiera","porque lo digo yo","yo soy la ley","no necesito una raz\u00f3n","c\u00e1llate","cuida tu boca"],
+  options:[
+   {label:"Acknowledge, keep recording", line:"Understood, Officer. I will follow your instructions. I am recording this stop.", note:"Calm compliance. The recording and the log carry the moment.", esLabel:"Reconocer, seguir grabando", esLine:"Entendido, oficial. Seguir\u00e9 sus instrucciones. Estoy grabando esta parada.", esNote:"Cumplimiento tranquilo. La grabaci\u00f3n y el registro llevan el momento."},
+   {label:"Ask for a supervisor", line:"May I speak with your supervisor, please?", note:"Ask once. If refused or ignored: silence plus compliance.", esLabel:"Pedir un supervisor", esLine:"\u00bfPuedo hablar con su supervisor, por favor?", esNote:"Pregunte una vez. Si se niega o se ignora: silencio m\u00e1s cumplimiento."},
+   {label:"Stay silent", line:"", note:"Say nothing. The power-trip language is logged as an escalation event.", esLabel:"Guardar silencio", esLine:"", esNote:"No diga nada. El lenguaje se registra como un evento de escalada."}
+  ]},
 ];
 /* v12b AMB6: criminal-history fishing (GAP 2).
    Indiana law on probation/parole disclosure during a stop. All three
@@ -2782,6 +2799,10 @@ function ambBestMatch(text){
      "step out \u2026 for my safety" (C-orders). Those are orders to obey, not
      safety framing to mirror, so let the normal matcher fire them. */
   if(best && best.amb.id === "AMB7" && /(pat (you )?down|step out)/.test(norm)) return null;
+  /* v12al AMB8 guard: arrest/jail threats are G7's and an arrest order
+     is F3's \u2014 fixed compliance lines, not a power-trip prompt. If the
+     utterance also carries one, let the normal matcher fire it. */
+  if(best && best.amb.id === "AMB8" && /(arrest you|go to jail|take you in|under arrest)/.test(norm)) return null;
   return best ? best.amb : null;
 }
 function ambOptionsHtml(){
@@ -2819,6 +2840,16 @@ function chooseAmbOption(i){
   var line = (es && o.esLine) ? o.esLine : o.line;
   var label = (es && o.esLabel) ? o.esLabel : o.label;
   var note = (es && o.esNote) ? o.esNote : o.note;
+  if(!String(line || "").trim()){
+    /* Silent option (AMB8 option 3): sayOwn() returns early on an empty
+       line, so log the pick explicitly \u2014 nothing is spoken. */
+    pushLogEntry({id:amb.id + "-opt" + (i + 1), officer:amb.officer,
+      line:"(silent \u2014 logged only, nothing spoken)",
+      note:(es ? "Su elecci\u00f3n: " : "Your choice: ") + label + ". " + note});
+    response = {line:"", does: es ? "Registrado \u2014 no se dijo nada." : "Logged \u2014 nothing spoken."};
+    go("live");
+    return;
+  }
   sayOwn(amb.id + "-opt" + (i + 1), amb.officer, line,
     (es ? "Su elección: " : "Your choice: ") + label + ". " + note);
 }
@@ -5232,6 +5263,7 @@ function render(){
       '<div><b>Editor\u2019s notes removed (v12ah)</b><span>Dec 10, 2026 \u2014 the review-note labels were removed from the app\u2019s screens at Kyle\u2019s direction. The lines and features themselves are unchanged.</span></div>' +
       '<div><b>Ready buttons (v12ai)</b><span>Dec 10, 2026 \u2014 the five middle buttons on the Ready screen are now a small speaker button on the opening quote plus a More row. More opens passenger, hands-free, siren auto-start, and sign out as tidy rows, each with the icon Kyle picked. More starts closed each time you reach Ready.</span></div>' +
       '<div><b>Transcript phrases, Round 2 (v12aj)</b><span>Dec 10, 2026 \u2014 phrases from the second transcript bundle (docs/research/traffic-stop-transcript-bundle-round2-2026-12-10.md): four new driver-chosen tap lines \u2014 provide ID first, one short search refusal, cannot safely exit, and prefer not to do field tests (all EN + draft Spanish, never automatic). D5 and E2 now hear more variants (waiting for the dog / prolonged; alphabet / eye test / one-leg stand), A7 hears \u201clegal basis\u201d-style variants, and practice mode adds seven Round 2 steps. The exit line is offered first after a step-out order when the driver\u2019s profile has a mobility disability. D1 was checked and already matched the Spanish, so it was left unchanged.</span></div>' +
+      '<div><b>Power-trip trigger (v12al)</b><span>Dec 10, 2026 \u2014 new silent-until-pick group AMB8: when the officer asserts unchecked authority (\u201cI can do whatever I want\u201d, \u201cbecause I said so\u201d, \u201cI am the law\u201d, \u201cshut up\u201d), the app offers three replies and never speaks on its own \u2014 acknowledge and keep recording, ask for a supervisor, or stay silent and log it. Every firing is logged as an escalation event. Arrest and jail threats stay with G7; an arrest order stays with F3. Also in v12al: \u201cprolonged\u201d removed from the D5 K9 keywords (it came from legal analysis, not officer speech) and \u201cABCs\u201d added as an E2 synonym for the alphabet. Spanish is draft.</span></div>' +
       '<div><b>Logo (v12ak)</b><span>Dec 10, 2026 \u2014 the logo is now Kyle\u2019s transparent SVG (assets/stopspeak-logo.svg) with no white box, a light-wordmark variant in dark mode (assets/stopspeak-logo-dark.svg), and a soft teal glow behind it, no framing.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
