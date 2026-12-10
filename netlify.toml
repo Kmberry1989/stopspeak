@@ -7,6 +7,25 @@
 # Single-page-app style fallback is NOT used: this is a single index.html
 # with hash/screen navigation handled in-page, so no redirect is needed.
 
+# Durable sign-in proxy (Dec 10, 2026, v12t): serve Firebase Auth's
+# /__/auth/* handlers from the app's own domain so the redirect round
+# trip's hidden iframe is same-origin (browsers partition third-party
+# storage otherwise — see docs/oauth-setup.md "Durable fix for redirect").
+# This is a transparent proxy (status 200), NOT a 302: the handler URL
+# stays https://stopspeak.netlify.app/__/auth/handler.
+# NOTE: this alone does NOT switch sign-in over to it. The app's
+# firebaseConfig authDomain stays just-genius-423911-r8.firebaseapp.com
+# until https://stopspeak.netlify.app/__/auth/handler is added to the
+# OAuth client's Authorized redirect URIs in Google Cloud Console
+# (a browser step for Kyle) — changing authDomain before that would
+# break sign-in with redirect_uri_mismatch. Ready patch documented in
+# docs/oauth-setup.md.
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://just-genius-423911-r8.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]

@@ -157,6 +157,29 @@ Live iPhone test (Dec 10, 04:31–04:32 EST, twice): the Google chooser appeared
 
 **Durable fix for redirect (NOT done — needs Kyle's approval + a Console step):** serve `/__/auth` from the app's own domain so the iframe is same-origin. Two ways: (a) Netlify proxy — add to `netlify.toml` a `[[redirects]]` from `/__/auth/*` to `https://just-genius-423911-r8.firebaseapp.com/__/auth/:splat` with `status = 200, force = true` (a transparent proxy, NOT a 302), then set `authDomain` in the app config to `stopspeak.netlify.app`; (b) move hosting to Firebase Hosting. Either way, the Console step is: Google Cloud Console → Auth Platform → Clients → the Web client → add `https://stopspeak.netlify.app/__/auth/handler` to Authorized redirect URIs, and confirm `stopspeak.netlify.app` is in Firebase Authentication → Authorized domains (it already is). Do NOT change `authDomain` in code before that redirect URI is added — Google will answer `redirect_uri_mismatch` and sign-in will break entirely. Only do this if the pop-up-first fix proves insufficient (e.g. pop-ups also fail inside the in-app browser Kyle uses).
 
+### Step 1 of the durable fix is LIVE (Dec 10, 2026, v12t) — the proxy only
+
+The Netlify proxy in `netlify.toml` is deployed: `/__/auth/*` proxies (status 200) to `https://just-genius-423911-r8.firebaseapp.com/__/auth/:splat`. Verify any time with:
+
+```
+curl -s -o /dev/null -w "%{http_code}\n" https://stopspeak.netlify.app/__/auth/handler
+```
+
+Expect 200 (the Firebase handler page). The proxy alone changes nothing about sign-in today — the app still uses `authDomain: "just-genius-423911-r8.firebaseapp.com"`, and pop-up-first (v12s) is still the live sign-in path.
+
+### Ready patch — apply ONLY after the Console step below (do NOT apply yet)
+
+**Prerequisite (Kyle, browser step, ~2 minutes):** Google Cloud Console → APIs & Services → Credentials → open the `StopSpeak Web` OAuth client (`983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com`) → **Authorized redirect URIs** → **Add URI** → `https://stopspeak.netlify.app/__/auth/handler` → Save. (Also confirm `stopspeak.netlify.app` is listed under Firebase Console → Authentication → Settings → Authorized domains — it already is.)
+
+**Then, and only then,** apply this exact one-line change in `index.html` (in `firebaseConfig`, currently line ~438):
+
+```diff
+-      authDomain: "just-genius-423911-r8.firebaseapp.com",
++      authDomain: "stopspeak.netlify.app",
+```
+
+Then commit, push, wait ~75 s, and verify live: the app must still load, and a Google sign-in **redirect** (not pop-up) round trip must land signed in on a real phone. If Google answers `redirect_uri_mismatch`, the Console step was missed — revert the one line immediately; pop-up-first sign-in still works either way.
+
 ## Sources
 
 - Google Cloud Console: https://console.cloud.google.com/ (project `just-genius-423911-r8`)
