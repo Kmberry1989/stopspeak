@@ -510,8 +510,57 @@
     <div id="motionPreview"></div>
   </div>
 
-  <!-- ============ 15. TEST LOG ============ -->
-  <h2>15. Test log</h2>
+
+  <!-- ============ 16. COMPREHENSIVE SHARING — DRIVE + FIREBASE + SHEETS (SIMULATED — TEST) ============ -->
+  <h2>16. Comprehensive sharing — Drive + Firebase + Sheets index (SIMULATED — TEST)</h2>
+  <div class="card">
+    <p class="muted">The all-inclusive setup, end to end, as Kyle picked it: after a stop the recording, log,
+      and report card upload to BOTH Firebase Storage and Google Drive; one Sheet row per stop is the index
+      pointing at the Drive folder; the Drive folder is shared viewer-only with the emergency contact IN
+      ADVANCE, so the link works the moment it is sent. If the driver does not mark safe, the contact gets
+      the Drive link + last known location in the heads-up.</p>
+    <p class="note"><b>SIMULATED — nothing here is real.</b> No Google sign-in, no Drive upload, no Sheet
+      row, no sharing actually happens on this page. Every link, folder, and message below is a labelled
+      simulation so the flow can be tried before anything is built for real.</p>
+    <p class="note"><b>Honest limits:</b> real Drive upload / sharing needs Google sign-in + the narrow
+      drive.file scope, network, and the contact&rsquo;s Google account for viewer access. The web app
+      cannot change Drive sharing silently — the driver must confirm in Drive or tap Send, or the app opens
+      the share flow for them. Real Sheets append needs the Apps Script webhook / Cloud Function route and
+      queues offline. Never editor, never anyone-with-the-link, never public. Contacts only — nothing
+      automatic to police, public, or court, ever.</p>
+    <label><input type="checkbox" id="ckDriveUp" style="width:auto"> Upload stop files to Google Drive as well as Firebase (opt-in, default off)</label>
+    <label><input type="checkbox" id="ckFirebaseUp" style="width:auto"> Upload stop files to Firebase Storage (opt-in, default off — already exists in the live app)</label>
+    <label><input type="checkbox" id="ckSheetsIdx" style="width:auto"> A Sheet row for each stop — the index pointing at the Drive folder (opt-in, default off)</label>
+    <label><input type="checkbox" id="ckPreshare" style="width:auto"> Share the Drive folder viewer-only with the emergency contact IN ADVANCE (opt-in, default off)</label>
+    <h3>Try the flow, step by step (SIMULATED)</h3>
+    <div class="row">
+      <button id="btnMakeFolder" class="primary">1. Create simulated Drive folder</button>
+      <button id="btnUploadFiles">2. Simulate: upload stop files (Drive + Firebase)</button>
+      <button id="btnSheetRow">3. Simulate: append Sheet row</button>
+    </div>
+    <div class="row">
+      <button id="btnPreshare">4. Simulate: share folder viewer-only with Contact 1</button>
+      <button id="btnTestLink">5. Simulate: contact opened the test link</button>
+    </div>
+    <div class="row">
+      <button id="btnSendLink" class="primary">Send shared link to contact (simulated)</button>
+      <button id="btnSimNotSafe">Simulate: stop ended, not marked safe</button>
+    </div>
+    <h3>Sharing checklist — live states (SIMULATED)</h3>
+    <div id="checklist2"></div>
+    <h3>Upload states</h3>
+    <div id="uploadStates"><p class="muted">No uploads yet.</p></div>
+    <h3>Sheet row — the index (SIMULATED)</h3>
+    <div id="sheetRowBox"><p class="muted">No Sheet row yet.</p></div>
+    <h3>Preview — exactly what Contact 1 would receive</h3>
+    <div id="linkPreview"><p class="muted">No link yet — create the simulated Drive folder first.</p></div>
+    <p class="muted">Shared-link confirmation: <b id="linkSentStatus">Not sent yet.</b></p>
+    <h3>Not-confirmed-safe heads-up — with Drive link (SIMULATED)</h3>
+    <div id="notSafeBox"><p class="muted">Tap “Simulate: stop ended, not marked safe” to see the exact heads-up, including the Drive link and the last known location (labelled stale if signal is lost).</p></div>
+  </div>
+
+  <!-- ============ 17. TEST LOG ============ -->
+  <h2>17. Test log</h2>
   <div class="card">
     <p class="muted">Every attempt, with time, method, safe/duress, and what contacts would have received.
       The duress alert is shown here in the test log only — on the phone itself, a duress check-in
@@ -538,6 +587,7 @@
       <li>Audio and on-screen check-ins are quiet by design: calm voice, one question, at the interval the driver picks, with a small dismissible prompt that never blocks the screen. A missed answer gets a grace before the not-confirmed-safe timer starts. An answer never proves safety.</li>
       <li>Bluetooth disconnects in this test are <b>simulated</b> — a web page cannot detect car Bluetooth. The log entry is a note only, never a danger claim.</li>
       <li>Motion signals log the measured event only (speed change, g-force, rotation rate) with time and location — never a label like &ldquo;reckless&rdquo;. A pothole or a phone sliding off a seat will false-trigger. A spike never proves an altercation or a fall. Simulated events are labelled SIM.</li>
+      <li>Comprehensive sharing in &sect;16 is <b>simulated</b>: the Drive folder, the uploads, the Sheet row, the viewer-only share, and the sent link are all labelled simulations. Real Drive upload / sharing needs Google sign-in + the drive.file scope, network, and the contact&rsquo;s Google account; real Sheets append needs the Apps Script / Cloud Function route and queues offline. The web app cannot change Drive sharing silently.</li>
       <li>Nothing here is a real alert. Nothing leaves this page.</li>
     </ul>
   </details>
@@ -1920,6 +1970,244 @@ function resetBuild2Test(){
   renderCheckPreview();
 }
 
+
+/* ================================================================
+   BUILD 2m (v12m) — comprehensive sharing, SIMULATED (section 16).
+   Nothing here is real: no Google sign-in, no Drive upload, no
+   Sheet row, no sharing. Every link, folder, and message is a
+   labelled simulation of the flow Kyle picked.
+   ================================================================ */
+var sh2 = {
+  folderId: "", folderLink: "", files: {}, sheetRow: false,
+  sharedAt: "", testOpenedAt: "", linkSentAt: ""
+};
+function sh2Stamp(){
+  var d = new Date();
+  function p(n){ return String(n).padStart(2, "0"); }
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes());
+}
+function sh2FileNames(){
+  var s = sh2Stamp();
+  return [
+    "stopspeak-" + s + "-recording.mp4",
+    "stopspeak-" + s + "-log.txt",
+    "stopspeak-" + s + "-report-card.pdf"
+  ];
+}
+function sh2CheckFreqLine(){
+  if($("ckAudioCheck").checked || $("ckScreenCheck").checked)
+    return " They check in every " + checkFreqMin() + " minutes while the app is open.";
+  return "";
+}
+function sh2LinkMessage(){
+  var link = sh2.folderLink || "[Drive folder link — not created yet]";
+  return "StopSpeak: [Name]'s stop files (recording, log, report card) are in this Drive folder, shared viewer-only with you in advance: " + link +
+    ". You can open it any time — no need to wait for [Name] to send it after a stop." +
+    ($("ckSheetsIdx").checked ? " Each stop also gets a row in the Google Sheet index, pointing at its folder." : "") +
+    sh2CheckFreqLine();
+}
+function sh2NotSafeMessage(){
+  var stale = state.signal.lost
+    ? locText() + " — STALE: no new location since " + fmtTime(new Date(state.signal.lostAt)) + ". [Name] is NOT claimed to be at that location now."
+    : locText() + " at " + fmtTime(now());
+  var link = sh2.folderLink || "[Drive folder link — not created yet]";
+  return "StopSpeak: [Name]'s traffic stop ended at " + fmtTime(now()) +
+    " and they have not marked themselves safe. Last known location: " + stale +
+    ". Stop files (recording, log, report card) are in the Drive folder, shared viewer-only with you in advance: " + link +
+    ". This is NOT confirmed danger — they may have forgotten, or their phone may be off or out of signal. Please try to reach them. " +
+    "If worried and you cannot reach them, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone." +
+    sh2CheckFreqLine();
+}
+function sh2RenderChecklist(){
+  function row(label, state){
+    return '<div class="score-factor" style="display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px"><span>' + label + '<br><small style="color:var(--muted)">' + state + '</small></span></div>';
+  }
+  var h = "";
+  h += row("Firebase upload", $("ckFirebaseUp").checked ? "On (simulated choice)" : "Off");
+  h += row("Google Drive upload", $("ckDriveUp").checked
+    ? (sh2.folderId ? "On — folder created (SIMULATED)" : "On — Drive not connected yet (SIMULATED)") : "Off");
+  h += row("Drive folder", sh2.folderLink ? "SIMULATED folder: " + sh2.folderLink : "No Drive folder yet (SIMULATED)");
+  h += row("Drive folder shared with Contact 1?",
+    sh2.sharedAt ? "Shared ✓ viewer-only on " + sh2.sharedAt + " (SIMULATED — never editor, never anyone-with-the-link, never public)" : "Not yet shared");
+  h += row("Sheet index created?",
+    $("ckSheetsIdx").checked
+      ? (sh2.sheetRow ? "Created ✓ — rows appending (SIMULATED)" : "Not created yet (SIMULATED)")
+      : "Off");
+  h += row("Test link opened?",
+    sh2.testOpenedAt ? "Opened ✓ on " + sh2.testOpenedAt + " (SIMULATED)" : "Not yet");
+  $("checklist2").innerHTML = h;
+}
+function sh2RenderPreview(){
+  var box = $("linkPreview");
+  box.innerHTML = "";
+  [1,2].forEach(function(n){
+    var d = document.createElement("div");
+    d.className = "simmsg";
+    d.textContent = "SIMULATED preview for Contact " + n + " (TEST — nothing sent):\n" + sh2LinkMessage();
+    box.appendChild(d);
+  });
+}
+["ckDriveUp","ckFirebaseUp","ckSheetsIdx","ckPreshare"].forEach(function(id){
+  $(id).addEventListener("change", function(){
+    sh2RenderChecklist(); sh2RenderPreview();
+    logEvent("Sharing setup", id + " " + (this.checked ? "ON" : "OFF"),
+      "Simulated choice: " + id + " is now " + (this.checked ? "on" : "off") + ". Default off. Nothing is really uploaded, shared, or sent.");
+  });
+});
+$("btnMakeFolder").onclick = function(){
+  if(!$("ckDriveUp").checked){
+    logEvent("Drive folder", "OFF", "Drive upload is off — turn it on first (opt-in).");
+    return;
+  }
+  sh2.folderId = "SIMULATED-folder-" + sh2Stamp();
+  sh2.folderLink = "SIMULATED Drive folder link (TEST — not a real folder): drive.google.com/drive/folders/" + sh2.folderId;
+  sh2RenderChecklist(); sh2RenderPreview();
+  logEvent("Drive folder", "CREATED (SIMULATED)",
+    "Simulated StopSpeak Drive folder created: " + sh2.folderId +
+    ". In the real flow this is where the recording, log, and report card land, with timestamped names. The link is labelled SIMULATED and is not a real folder.");
+};
+$("btnUploadFiles").onclick = function(){
+  var wantDrive = $("ckDriveUp").checked, wantFb = $("ckFirebaseUp").checked;
+  if(!wantDrive && !wantFb){
+    logEvent("Upload", "NOTHING ON", "Neither Drive nor Firebase upload is on — turn one on first (opt-in).");
+    return;
+  }
+  if(wantDrive && !sh2.folderId){
+    logEvent("Upload", "NO FOLDER YET", "Drive upload is on but there is no Drive folder yet — create the simulated folder first (step 1).");
+    return;
+  }
+  var names = sh2FileNames();
+  var box = $("uploadStates");
+  box.innerHTML = "";
+  names.forEach(function(name){
+    sh2.files[name] = "queued";
+    var d = document.createElement("div");
+    d.className = "simmsg";
+    d.id = "up-" + name.replace(/[^A-Za-z0-9]/g, "");
+    d.textContent = name + " — queued (SIMULATED)";
+    box.appendChild(d);
+  });
+  logEvent("Upload", "QUEUED (SIMULATED)",
+    names.length + " files queued: " + names.join(", ") + ". Destinations: " +
+    (wantDrive ? "Google Drive (StopSpeak folder, SIMULATED)" : "") +
+    (wantDrive && wantFb ? " + " : "") + (wantFb ? "Firebase Storage (SIMULATED)" : "") +
+    ". Same files, timestamped names, both places.");
+  names.forEach(function(name, i){
+    setTimeout(function(){
+      sh2.files[name] = "uploaded";
+      var d = $("up-" + name.replace(/[^A-Za-z0-9]/g, ""));
+      if(d) d.textContent = name + " — uploaded ✓ " + fmtTime(now()) +
+        " to " + (wantDrive ? "Drive (SIMULATED)" : "") + (wantDrive && wantFb ? " + " : "") + (wantFb ? "Firebase (SIMULATED)" : "");
+      if(i === names.length - 1){
+        logEvent("Upload", "UPLOADED (SIMULATED)",
+          "All " + names.length + " files uploaded (SIMULATED) at " + fmtTime(now()) + ". States are honest: queued, then uploaded — never claimed before it happens.");
+        sh2RenderChecklist();
+      }
+    }, 800 * (i + 1));
+  });
+};
+$("btnSheetRow").onclick = function(){
+  if(!$("ckSheetsIdx").checked){
+    logEvent("Sheet index", "OFF", "The Sheet row option is off — turn it on first (opt-in).");
+    return;
+  }
+  sh2.sheetRow = true;
+  var row = {
+    "Date / time": "Dec 10, 2:31:04 PM EST",
+    "Duration": "00:07",
+    "Reason": "“you were going 66 in a 50” (officer's words as heard)",
+    "Stop Score": "67/100",
+    "Location + Maps link": "40.47369, -86.12187 — https://maps.google.com/?q=40.47369,-86.12187",
+    "Battery": batteryText(),
+    "Status": "Ended normally",
+    "Officer name": "Johnson",
+    "Officer badge": "640 (as given)",
+    "Outcome": "Warning — no citation",
+    "Drive link": sh2.folderLink || "[Drive folder link — not created yet]",
+    "Firebase path": "users/[uid]/incidents/[incident]/chunk-000001 (SIMULATED)"
+  };
+  var t = '<table style="width:100%;border-collapse:collapse;font-size:14px">';
+  Object.keys(row).forEach(function(k){
+    t += '<tr><td style="border-bottom:1px solid var(--line);padding:5px 4px;color:var(--muted)">' + k +
+      '</td><td style="border-bottom:1px solid var(--line);padding:5px 4px">' + row[k] + '</td></tr>';
+  });
+  $("sheetRowBox").innerHTML = t + '</table><p class="muted">Row appended (SIMULATED) at ' + fmtTime(now()) +
+    '. In the real flow this row goes to the driver\u2019s own Google Sheet via the Apps Script webhook / Cloud Function, queued offline if needed. The Sheet is the index pointing at the Drive folder.</p>';
+  sh2RenderChecklist();
+  logEvent("Sheet index", "ROW APPENDED (SIMULATED)",
+    "One row per stop (SIMULATED): date/time, duration, reason, Stop Score, location + Maps link, battery, status, officer name/badge, outcome, Drive link, Firebase path. " +
+    (sh2.folderLink ? "Drive link in the row: " + sh2.folderLink : "No Drive folder yet, so the Drive-link cell says so honestly."));
+};
+$("btnPreshare").onclick = function(){
+  if(!$("ckPreshare").checked){
+    logEvent("Pre-share", "OFF", "Pre-sharing is off — turn it on first (opt-in).");
+    return;
+  }
+  if(!sh2.folderId){
+    logEvent("Pre-share", "NO FOLDER YET", "There is no Drive folder yet — create the simulated folder first (step 1).");
+    return;
+  }
+  sh2.sharedAt = fmtTime(now());
+  sh2RenderChecklist(); sh2RenderPreview();
+  logEvent("Pre-share", "SHARED VIEWER-ONLY (SIMULATED)",
+    "Simulated StopSpeak Drive folder shared viewer-only with Contact 1 on " + sh2.sharedAt +
+    ", IN ADVANCE — so the link works the moment it is sent. Never editor, never anyone-with-the-link, never public. " +
+    "In the real flow this needs Contact 1\u2019s Google account, and the driver confirms it in Drive — the web app cannot change sharing silently.");
+  simMsg("StopSpeak (SIMULATED share notice): [Name] shared their StopSpeak Drive folder with you (viewer-only) on " + sh2.sharedAt +
+    ". You can open it any time. Nothing is sent automatically after a stop — the folder is simply ready.");
+};
+$("btnTestLink").onclick = function(){
+  if(!sh2.sharedAt){
+    logEvent("Test link", "NOT SHARED YET", "The folder is not shared yet — share it first (step 4).");
+    return;
+  }
+  sh2.testOpenedAt = fmtTime(now());
+  sh2RenderChecklist();
+  logEvent("Test link", "OPENED (SIMULATED)",
+    "Contact 1 opened the test link on " + sh2.testOpenedAt + " (SIMULATED) — the viewer-only share works. " +
+    "In real use, open the folder link yourself as the contact would, to prove it works before you need it.");
+};
+$("btnSendLink").onclick = function(){
+  if(!sh2.folderId){
+    logEvent("Send shared link", "NO FOLDER YET", "There is no Drive folder link to send yet — create the simulated folder first (step 1).");
+    return;
+  }
+  sh2.linkSentAt = fmtTime(now());
+  $("linkSentStatus").textContent = "Shared with Contact 1 on " + sh2.linkSentAt + " (SIMULATED).";
+  sh2RenderPreview();
+  simMsg(sh2LinkMessage());
+  logEvent("Send shared link", "SENT (SIMULATED)",
+    "Simulated shared link sent to Contact 1 on " + sh2.linkSentAt +
+    ". The preview above is exactly what they would receive. Confirmation state recorded: “Shared with Contact 1 on " + sh2.linkSentAt + "”.");
+};
+$("btnSimNotSafe").onclick = function(){
+  var box = $("notSafeBox");
+  box.innerHTML = "";
+  var d = document.createElement("div");
+  d.className = "simmsg";
+  d.textContent = "SIMULATED heads-up to Contact 1 (TEST — nothing sent):\n" + sh2NotSafeMessage();
+  box.appendChild(d);
+  simMsg(sh2NotSafeMessage());
+  logEvent("Not confirmed safe (SIMULATED)", "HEADS-UP WITH DRIVE LINK",
+    "Stop ended, not marked safe (SIMULATED). The heads-up to Contact 1 includes the Drive folder link" +
+    (sh2.folderLink ? " (" + sh2.folderLink + ")" : " (no folder yet — the message says so honestly)") +
+    " and the last known location" + (state.signal.lost ? ", honestly labelled STALE (signal lost)" : " (current, simulated)") +
+    ". Contacts only — nothing automatic to police, public, or court, ever.");
+};
+sh2RenderChecklist();
+sh2RenderPreview();
+/* ---------- v12m reset (extends the Build 2 reset) ---------- */
+function resetSh2(){
+  sh2.folderId = ""; sh2.folderLink = ""; sh2.files = {}; sh2.sheetRow = false;
+  sh2.sharedAt = ""; sh2.testOpenedAt = ""; sh2.linkSentAt = "";
+  ["ckDriveUp","ckFirebaseUp","ckSheetsIdx","ckPreshare"].forEach(function(id){ $(id).checked = false; });
+  $("uploadStates").innerHTML = '<p class="muted">No uploads yet.</p>';
+  $("sheetRowBox").innerHTML = '<p class="muted">No Sheet row yet.</p>';
+  $("notSafeBox").innerHTML = '<p class="muted">Tap “Simulate: stop ended, not marked safe” to see the exact heads-up, including the Drive link and the last known location (labelled stale if signal is lost).</p>';
+  $("linkSentStatus").textContent = "Not sent yet.";
+  sh2RenderChecklist(); sh2RenderPreview();
+}
+
 /* ---------- 10. reset ---------- */
 $("btnReset").onclick = ()=>{
   state.running = false; state.duressActive = false; state.safeMarked = false; state.missed = false;
@@ -1949,6 +2237,7 @@ $("btnReset").onclick = ()=>{
   $("btnThumb").classList.remove("sel");
   document.querySelectorAll("#patternGrid button").forEach(b=>b.classList.remove("on"));
   resetBuild2Test();
+  resetSh2();
   updateConfirms();
   setStatus("Test reset. Tap “End a test stop” to run another test.", "idle");
   logEvent("Reset", "TEST RESET", "Share selections reset to defaults (everything OFF except the basic heads-up; Contact 1 gets Stop Score + location). Trip, signal, and map state cleared.");
