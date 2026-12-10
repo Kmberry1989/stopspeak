@@ -125,6 +125,9 @@ body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32
 .saved-row{display:grid;grid-template-columns:1fr auto;gap:9px}
 .saved-row .menu-btn{min-height:52px;font-size:16px;padding:10px 12px}
 .saved-row .menu-btn::after{content:""}
+.saved-list{display:grid;gap:9px}
+.menu .saved-list{grid-column:1 / -1}
+.saved-head{font-size:14.5px;color:var(--muted);font-weight:700}
 .big-note{font-size:21px;line-height:1.4}
 a.menu-btn{text-decoration:none;color:inherit}
 .rows.compact{font-size:15.5px}
@@ -1723,6 +1726,20 @@ function hfHandleUserCommand(text){
   /* text here is already wake-stripped, normalised. Returns true if it
      was a user command (so it must NOT be matched as an officer line). */
   var t = text;
+  /* E3 crash check (v12aa): while the crash question is open, "crash"
+     / "no crash" answers it \u2014 nothing else is matched meanwhile. */
+  if(pendingE3){
+    if(/^(yes|yeah|si|s\u00ed|crash|there was a crash|hubo (un )?choque)([ ,]|$)/.test(t)){
+      hf.lastMatch = "Crash check answered: yes \u2014 there was a crash.";
+      answerE3Crash(true); hfUpdateDom(); return true;
+    }
+    if(/^(no|no crash|there was no crash|no hubo (un )?choque)([ ,]|$)/.test(t)){
+      hf.lastMatch = "Crash check answered: no crash.";
+      answerE3Crash(false); hfUpdateDom(); return true;
+    }
+    hf.lastMatch = "Crash check waiting \u2014 say \u201cStopSpeak, crash\u201d or \u201cStopSpeak, no crash\u201d, or tap Yes / No.";
+    hfUpdateDom(); return true;
+  }
   var opt = t.match(/^option (1|2|3|one|two|three)$/);
   if(opt){
     if(!pendingAmb){ hf.lastMatch = "No options are showing right now."; hfUpdateDom(); return true; }
@@ -1823,6 +1840,20 @@ function hfHandleTranscript(raw){
     hfHandleUserCommand(norm);
     hfUpdateDom();
     return;
+  }
+  /* 1a. E3 crash check (v12aa): while the crash question is open, a
+     bare yes / no / crash answer counts \u2014 nothing else is matched. */
+  if(pendingE3){
+    if(/^(yes|yeah|si|s\u00ed|crash|there was a crash|hubo (un )?choque)([ ,]|$)/.test(norm)){
+      hf.lastMatch = "Crash check answered: yes \u2014 there was a crash.";
+      answerE3Crash(true); hfUpdateDom(); return;
+    }
+    if(/^(no|no crash|there was no crash|no hubo (un )?choque)([ ,]|$)/.test(norm)){
+      hf.lastMatch = "Crash check answered: no crash.";
+      answerE3Crash(false); hfUpdateDom(); return;
+    }
+    hf.lastMatch = "Crash check waiting \u2014 tap Yes or No, or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d.";
+    hfUpdateDom(); return;
   }
   /* 1b. Ambiguous conversational pieces: show options, do not fire
      one line. The driver picks — tap, or 'StopSpeak, option 1/2/3'. */
@@ -2668,7 +2699,7 @@ var STATE_PACKS = {
     stateSpecificTriggers:["E4"],
     statutes:[
       {cite:"IC 9-30-6-1, -2, -7, -9", provides:"Operating in Indiana implies consent to chemical testing. On probable cause the officer shall offer a chemical test (within 3 hours); on refusal the officer shall advise that refusal suspends privileges. Suspension length is in -9: one year, or two with a prior OWI conviction.", rows:["E4"]},
-      {cite:"IC 9-30-7-2, -3, -5", provides:"Serious-bodily-injury / fatal crashes: implied consent to a portable breath or chemical test; refusal is a Class C infraction (Class A with a prior OWI conviction) plus one- / two-year suspension.", rows:["E3"], note:"App must ask about a crash before playing E3 — NOT yet built (queued gap, see docs/state-packs.md)."},
+      {cite:"IC 9-30-7-2, -3, -5", provides:"Serious-bodily-injury / fatal crashes: implied consent to a portable breath or chemical test; refusal is a Class C infraction (Class A with a prior OWI conviction) plus one- / two-year suspension.", rows:["E3"], note:"App asks about a crash before playing E3 (v12aa crash check) \u2014 see docs/state-packs.md."},
       {cite:"IC 35-47-2-3(a); IC 35-47-2-1.5(b)", provides:"A person 18 or older, not otherwise prohibited under state or federal law, needs no state license / permit to carry a handgun in Indiana. Neither section states a general proactive-disclosure duty; disclosure stays an onboarding choice.", rows:["C4"]},
       {cite:"IC 9-24-13-3", provides:"Physical license / permit in immediate possession and displayed on demand. For a mobile credential, the officer may not without consent confiscate the device to check compliance, retain it as evidence for this section, or extract data (exceptions: probable cause of a crime, warrant, other legal authority); transmission is not consent to search the device, and the officer shall not handle it to view the credential.", rows:["A2","A8","D3"]},
       {cite:"IC 9-18.1-4-2", provides:"Certificate of registration or legible reproduction carried in the vehicle or by the operator, displayed on a police officer's demand; failure to carry is a Class C infraction. Since July 1, 2025 the bureau may issue the certificate electronically.", rows:["A2"]},
@@ -2682,7 +2713,9 @@ var STATE_PACKS = {
        bundled draft Spanish, same attorney-review flag as ES_LINES). */
     lines:{
       E4:{en:"This is the certified test. Refusing suspends your license for one year, or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.",
-          es:"Esta es la prueba certificada. Rechazarla suspende su licencia por un año, o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea un sí claro puede contar como rechazo. Usted debe responder personalmente."}
+          es:"Esta es la prueba certificada. Rechazarla suspende su licencia por un año, o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea un sí claro puede contar como rechazo. Usted debe responder personalmente."},
+      E3crash:{en:"Officer, there was a crash in this stop. I understand Indiana law treats a crash differently for the roadside breath test, so I am not declining it. Please tell me what you need me to do. I will comply with your other instructions.",
+          es:"Oficial, hubo un choque en esta detenci\u00f3n. Entiendo que la ley de Indiana trata un choque de manera diferente para la prueba de aliento en la carretera, as\u00ed que no la estoy rechazando. Por favor, d\u00edgame qu\u00e9 necesita que haga. Cumplir\u00e9 sus dem\u00e1s instrucciones."}
     },
     /* Indiana caveats on otherwise-generic lines. These are warnings
        about where Indiana differs — not claims about other states. */
@@ -2969,11 +3002,22 @@ function stopScoreText(){
 }
 function stopReasonText(){
   if(!stop) return "Not stated";
-  if(stop.reasonStatedText) return "\u201c" + stop.reasonStatedText + "\u201d (as heard by the app" +
+  var heard = "";
+  if(stop.reasonStatedText) heard = "\u201c" + stop.reasonStatedText + "\u201d (as heard by the app" +
     (stop.reasonStatedAt != null ? ", at " + fmtElapsed(stop.reasonStatedAt) : "") + ")";
-  var a7 = null;
-  for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "A7"){ a7 = stop.used[i]; break; }
-  if(a7) return "Stated by the officer (at " + a7.at + ") — the exact words were not recorded (tapped, not heard).";
+  else {
+    var a7 = null;
+    for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "A7"){ a7 = stop.used[i]; break; }
+    if(a7) heard = "Stated by the officer (at " + a7.at + ") \u2014 the exact words were not recorded (tapped, not heard).";
+  }
+  /* F185 (v12aa): a driver correction wins for display, and the
+     original as-heard words stay attached, so the log never
+     silently rewrites what the app heard. */
+  if(stop.reasonCorrectedText)
+    return "\u201c" + stop.reasonCorrectedText + "\u201d (corrected by you" +
+      (stop.reasonCorrectedAt ? " at " + stop.reasonCorrectedAt : "") + ")" +
+      (heard ? " \u2014 original: " + heard : "");
+  if(heard) return heard;
   return "Not stated by the officer during this stop.";
 }
 function reportCardHtml(){
@@ -3779,6 +3823,9 @@ function sheetsRowForStop(){
   if(stop.officerName) notes.push("Officer: " + stop.officerName);
   if(stop.officerBadge) notes.push("Badge: " + stop.officerBadge);
   if(stop.outcome) notes.push("Outcome: " + stop.outcome);
+  if(stop.reasonCorrectedText) notes.push("Reason corrected by driver" +
+    (stop.reasonCorrectedAt ? " at " + stop.reasonCorrectedAt : "") +
+    ": " + stop.reasonCorrectedText);
   return {
     stopId: stop.incidentId || "",
     startedAt: stop.startedClock || "",
@@ -4326,6 +4373,24 @@ function officerFieldsHtml(){
     '<div class="menu"><button type="button" class="menu-btn" data-act="officer-save">Save officer details</button></div>' +
     '</div></details>';
 }
+/* ---------- Tap-to-correct reason (v12aa, F185) ----------
+   The reason is the raw speech-recognition transcript \u2014 a
+   mishearing becomes an official-looking fact. The driver can
+   correct it after the stop, on the Log and Report card screens.
+   The correction is logged (with the time) and the original
+   as-heard text is kept, so the log never silently rewrites
+   what the app heard. Clearing the field clears the correction. */
+function reasonCorrectHtml(){
+  if(!stop) return "";
+  var current = stop.reasonCorrectedText || stop.reasonStatedText || "";
+  return '<details class="collapse"><summary>Correct the reason for the stop</summary><div class="collapse-body">' +
+    '<p class="note">The reason above is what the app heard (speech recognition) \u2014 it can mishear. Fix it here if it is wrong. The correction is logged with the time, and the original as-heard words stay in the log.</p>' +
+    '<div class="field"><label for="f-reasonCorrect">Reason for the stop (as corrected by you)</label>' +
+    '<input id="f-reasonCorrect" autocomplete="off" placeholder="e.g. Speeding \u2014 66 in a 50" value="' + esc(current) + '"></div>' +
+    (stop.reasonCorrectedText ? '<p class="note">Corrected by you at ' + esc(stop.reasonCorrectedAt || "") + '. Original as heard: \u201c' + esc(stop.reasonStatedText || "") + '\u201d.</p>' : "") +
+    '<div class="menu"><button type="button" class="menu-btn" data-act="reason-save">Save corrected reason</button></div>' +
+    '</div></details>';
+}
 function exportButtonsHtml(){
   var h = "";
   if(profile.driveUpload === "yes")
@@ -4414,12 +4479,14 @@ function render(){
         : '<button type="button" data-act="sign-in-open">'+tr("signin")+'</button>') +
       '</div>' +
       '<div class="menu compact">' +
-        (savedRecording
-          ? '<div class="saved-row"><button type="button" class="menu-btn" data-act="download-saved">Download saved recording (' +
-            savedRecording.chunks + ' chunk' + (savedRecording.chunks === 1 ? "" : "s") +
-            (savedRecording.preStopCount && savedRecording.preStopKept !== false
-              ? ", incl. pre-stop" : "") + ')</button>' +
-            '<button type="button" class="menu-btn" data-act="delete-saved">Delete</button></div>'
+        (savedRecordings.length
+          ? '<div class="saved-list"><div class="saved-head">Saved recordings \u2014 last ' + savedRecordings.length + ' kept (older ones are dropped)</div>' +
+            savedRecordings.map(function(r){
+              return '<div class="saved-row"><button type="button" class="menu-btn" data-act="download-saved" data-id="' + esc(r.incidentId) + '">Download ' + esc(fmtWall(r.createdAt)) + ' (' +
+                r.chunks + ' chunk' + (r.chunks === 1 ? "" : "s") +
+                (r.preStopCount && r.preStopKept !== false ? ", incl. pre-stop" : "") + ')</button>' +
+                '<button type="button" class="menu-btn" data-act="delete-saved" data-id="' + esc(r.incidentId) + '">Delete</button></div>';
+            }).join("") + '</div>'
           : "") +
         '<button type="button" class="menu-btn" data-act="drive-open">'+tr("mapSpeed")+
           (route.active ? " · tracking " + fmtMiles(route.distanceM) : "")+'</button>' +
@@ -4469,6 +4536,7 @@ function render(){
       '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
       (pendingAmb ? ambOptionsHtml() : "") +
       earlyWatchHtml() +
+      e3GateHtml() +
       (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
@@ -4481,7 +4549,7 @@ function render(){
       (view.gate ? '<div class="opts two">' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said YES to certified test">I say yes</button>' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said NO to certified test">I say no</button></div>' : "") +
-      (view.gate ? "" : '<div class="menu compact">' +
+      (view.gate || view.e3gate ? "" : '<div class="menu compact">' +
         '<button type="button" class="menu-btn" data-act="go" data-view="groups">'+tr("officerSaid")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="tell">'+tr("tellOfficer")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="breakdown">'+tr("breakingDown")+'</button>' +
@@ -4631,6 +4699,7 @@ function render(){
       "</div></div></details>" +
       (stop.stopScore ? stopScoreHtml() : "") +
       officerFieldsHtml() +
+      reasonCorrectHtml() +
       safeMarkHtml() +
       silentCheckinHtml() +
       (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
@@ -4662,7 +4731,7 @@ function render(){
   }
   else if(view.name === "report"){
     setScreen("Report card", 100,
-      "<h1>Report card</h1>" + reportCardHtml(),
+      "<h1>Report card</h1>" + reasonCorrectHtml() + reportCardHtml(),
       '<button type="button" class="btn primary" data-act="go" data-view="log">Back to log</button>' +
       '<button type="button" class="btn teal" data-act="download">Download log</button>');
   }
@@ -4824,6 +4893,7 @@ function render(){
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
       '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf, attorney review owed). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code plus attorney review (format: docs/state-packs.md).</span></div>' +
+      '<div><b>Last 3 recordings, correctable reason &amp; E3 crash check (v12aa)</b><span>Dec 10, 2026. (1) The phone now keeps the last 3 recordings, newest first, each labelled by stop date/time with its own Download and Delete \u2014 a second stop no longer overwrites the first, and anything older than 3 is dropped. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only). New wording \u2014 attorney review owed.</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope — connect it in the sharing checklist (Client ID wired Dec 10, 2026); Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
@@ -4911,7 +4981,79 @@ function earlyWatchCheck(t){
         " seconds, no reason stated yet. Suggested: ask why stopped (A5)."});
   }
 }
+/* ---------- E3 crash check (v12aa) ----------
+   The Indiana matrix says the app must ask about a crash before
+   playing the E3 roadside breath-test decline (IC 9-30-7-2, -3, -5:
+   serious-bodily-injury / fatal crashes carry implied consent to a
+   portable breath or chemical test). So inside the Indiana pack the
+   decline line NEVER plays until the driver answers \u2014 tap, or voice
+   ("StopSpeak, crash" / "StopSpeak, no crash"). Crash = the decline
+   is NOT played; the crash-exception line plays instead, and both the
+   answer and the line actually played are logged. No crash = the
+   normal decline plays, and the answer is logged with it. Outside
+   Indiana there is no pack, so Core-Only handling applies: the
+   generic decline plays as before, with no Indiana crash question
+   and no claim about the other state's law. New wording \u2014 attorney
+   review owed, like every other new line. The question is on screen
+   only, never spoken aloud mid-stop (same as the E4 decision gate). */
+var pendingE3 = null;
+function e3GateHtml(){
+  if(!pendingE3 || !view.e3gate) return "";
+  var es = profile.language === "es";
+  return '<div class="watch-box"><div class="amb-q">' +
+    (es ? "Antes de responder sobre la prueba de aliento: \u00bfhubo un choque en esta detenci\u00f3n?"
+        : "Before answering about the breath test: was there a crash in this stop?") + '</div>' +
+    '<p class="amb-note">' +
+    (es ? "En Indiana, un choque cambia la prueba de aliento en la carretera (IC 9-30-7). Si hubo un choque, la aplicaci\u00f3n NO dir\u00e1 que rechaza la prueba."
+        : "In Indiana, a crash changes the roadside breath test (IC 9-30-7). If there was a crash, the app will NOT say you decline the test.") + '</p>' +
+    '<button type="button" class="menu-btn amb-opt" data-act="e3-crash" data-value="yes"><b>' +
+    (es ? "S\u00ed \u2014 hubo un choque" : "Yes \u2014 there was a crash") + '</b></button>' +
+    '<button type="button" class="menu-btn amb-opt" data-act="e3-crash" data-value="no"><b>' +
+    (es ? "No \u2014 no hubo choque" : "No \u2014 no crash") + '</b></button>' +
+    '<p class="amb-note">' +
+    (es ? "O diga \u201cStopSpeak, choque\u201d o \u201cStopSpeak, no hubo choque\u201d."
+        : "Or say \u201cStopSpeak, crash\u201d or \u201cStopSpeak, no crash\u201d.") + '</p></div>';
+}
+function answerE3Crash(crash){
+  if(!pendingE3 || !stop || stop.endedAt){ pendingE3 = null; return; }
+  var t = pendingE3; pendingE3 = null;
+  var es = profile.language === "es";
+  if(crash){
+    pushLogEntry({id:"E3-crash-check", officer:"Crash check (E3)",
+      line:"Driver answered: YES \u2014 there was a crash. Roadside breath-test decline NOT played (Indiana crash exception, IC 9-30-7-2, -3, -5)."});
+    var pack = statePackFor();
+    var line = (pack && pack.lines && pack.lines.E3crash)
+      ? ((es && pack.lines.E3crash.es) ? pack.lines.E3crash.es : pack.lines.E3crash.en)
+      : t.says;
+    silentMode = false;
+    if(profile.commStyle === "text") document.body.classList.add("largetext");
+    applyLine("E3-crash", "Roadside breath test \u2014 crash exception (IC 9-30-7)", line,
+      "Hands visible. Follow the officer's instructions for the test.");
+    go("live");
+  } else {
+    pushLogEntry({id:"E3-crash-check", officer:"Crash check (E3)",
+      line:"Driver answered: NO \u2014 no crash. Roadside breath-test decline played."});
+    earlyWatchCheck(t);
+    pendingAmb = null;
+    var line2 = lineFor(t);
+    silentMode = false;
+    if(profile.commStyle === "text") document.body.classList.add("largetext");
+    applyLine(t.id, t.officer, line2, doesFor(t));
+    go("live");
+  }
+}
 function fireTrigger(t){
+  /* E3 crash check (v12aa): Indiana pack only \u2014 never play the
+     decline before the driver answers the crash question. */
+  if(t.id === "E3" && statePackFor() && !passengerMode){
+    pendingE3 = t;
+    pendingAmb = null;
+    response = {line:"", does: profile.language === "es"
+      ? "Antes de responder sobre la prueba de aliento: \u00bfhubo un choque? Toque S\u00ed o No, o diga \u201cStopSpeak, choque\u201d o \u201cStopSpeak, no hubo choque\u201d."
+      : "Before answering about the breath test: was there a crash? Tap Yes or No, or say \u201cStopSpeak, crash\u201d or \u201cStopSpeak, no crash\u201d."};
+    go("live", {e3gate:true});
+    return;
+  }
   earlyWatchCheck(t);
   pendingAmb = null;
   var line = lineFor(t);
@@ -5094,6 +5236,7 @@ function summaryMessage(){
     (stop.stopScore ? " Stop Score: " + stop.stopScore.score + "/100 (not an official rating)." : "") +
     ". Location: " + stop.locationText + "." + r + " Recording: " + recordingText() +
     (stop.preStopCount && !stop.preStopDiscarded ? " " + preStopLabel(stop) + " kept." : "") +
+    (stop.outcome ? " Outcome: " + stop.outcome + " (added by you after the stop)." : "") +
     (stop.uploadEnabled ? " Upload: " + uploadText() + "." : "") +
     " I can send the full log.";
 }
@@ -5119,8 +5262,11 @@ function recordingText(){
 
 /* Recording chunks are written to IndexedDB as each one arrives, so they
    survive the page closing or reloading. Counts and downloads read back
-   from that stored copy. Only the latest recording is kept on the phone. */
+   from that stored copy. The last 3 recordings are kept on the phone
+   (v12aa, F186) \u2014 older ones are dropped. */
 var savedRecording = null;
+var savedRecordings = []; /* newest first, max 3 (v12aa, F186).
+   savedRecording is the newest, kept as a shorthand. */
 var dbPromise = null;
 function openDb(){
   if(dbPromise) return dbPromise;
@@ -5339,10 +5485,17 @@ function incidentMeta(s){
     bytes:s.bytes || 0};
 }
 function updateSavedRecording(s){
-  savedRecording = {incidentId:s.incidentId, mime:s.mime, createdAt:s.createdAt,
+  var rec = {incidentId:s.incidentId, mime:s.mime, createdAt:s.createdAt,
     startedClock:s.startedClock, chunks:s.persistedChunks,
     preStopCount:s.preStopCount || 0, preStopKept:!s.preStopDiscarded,
     hasVideo:!!s.hasVideo};
+  var found = false;
+  for(var i = 0; i < savedRecordings.length; i++)
+    if(savedRecordings[i].incidentId === rec.incidentId){ savedRecordings[i] = rec; found = true; }
+  if(!found) savedRecordings.unshift(rec);
+  savedRecordings.sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
+  savedRecordings = savedRecordings.slice(0, 3);
+  savedRecording = savedRecordings[0] || null;
 }
 function persistChunkOnce(s, seq, blob, isPre){
   var type = (blob && blob.type) || s.mime;
@@ -5363,16 +5516,25 @@ function persistChunkOnce(s, seq, blob, isPre){
         incidentsStore.put(incidentMeta(s));
         if(!s.cleanedOld){
           s.cleanedOld = true;
-          var ck = chunksStore.getAllKeys();
-          ck.onsuccess = function(){
-            ck.result.forEach(function(k){
-              if(k[0] !== s.incidentId) chunksStore.delete(k);
-            });
-          };
-          var ik = incidentsStore.getAllKeys();
+          /* F186 (v12aa): keep the last 3 recordings, newest first.
+             Anything older than the 3 newest incidents is dropped \u2014
+             its incident row and all its chunks. Runs on the first
+             chunk of a stop, so a second stop no longer wipes the first. */
+          var ik = incidentsStore.getAll();
           ik.onsuccess = function(){
-            ik.result.forEach(function(k){
-              if(k !== s.incidentId) incidentsStore.delete(k);
+            var all = (ik.result || []).slice().sort(function(a, b){
+              return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+            var keep = {};
+            all.slice(0, 3).forEach(function(m){ keep[m.id] = true; });
+            all.forEach(function(m){
+              if(keep[m.id]) return;
+              incidentsStore.delete(m.id);
+              var ck = chunksStore.index("byIncident")
+                .getAllKeys(window.IDBKeyRange.only(m.id));
+              ck.onsuccess = function(){
+                ck.result.forEach(function(k){ chunksStore.delete(k); });
+              };
             });
           };
         }
@@ -5472,7 +5634,8 @@ function downloadRecording(incidentId, mime, fallback, startMs){
       });
     parts.sort(function(a, b){ return a.seq - b.seq; });
     if(!parts.length){
-      if(savedRecording && savedRecording.incidentId === incidentId) savedRecording = null;
+      savedRecordings = savedRecordings.filter(function(r){ return r.incidentId !== incidentId; });
+      savedRecording = savedRecordings[0] || null;
       logMsg = "No saved recording.";
       render();
       return;
@@ -5487,9 +5650,9 @@ function downloadRecording(incidentId, mime, fallback, startMs){
       recordingFileName(startMs, ext));
   });
 }
-function deleteSavedRecording(){
-  if(!savedRecording) return;
-  var id = savedRecording.incidentId;
+function deleteSavedRecording(id){
+  id = id || (savedRecording && savedRecording.incidentId);
+  if(!id) return;
   if(currentUser && firebaseStorage){
     try{
       var folder = firebaseStorage.ref("users/" + currentUser.uid + "/incidents/" + id);
@@ -5512,7 +5675,8 @@ function deleteSavedRecording(){
       tx.objectStore("incidents").delete(id);
     });
   }).then(function(){
-    if(savedRecording && savedRecording.incidentId === id) savedRecording = null;
+    savedRecordings = savedRecordings.filter(function(r){ return r.incidentId !== id; });
+    savedRecording = savedRecordings[0] || null;
     if(stop && stop.incidentId === id){ stop.persistedChunks = 0; stop.chunks = totalChunks(stop); }
     render();
   }).catch(function(){ render(); });
@@ -5527,19 +5691,23 @@ function restoreSavedRecording(){
   }).then(function(incidents){
     if(!incidents.length || (stop && stop.persistedChunks > 0)) return null;
     incidents.sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
-    var latest = incidents[0];
-    return countPersisted(latest.id).then(function(count){
-      if(count > 0 && !(stop && stop.persistedChunks > 0)){
-        savedRecording = {incidentId:latest.id, mime:latest.mime || "",
-          createdAt:latest.createdAt || 0,
-          startedClock:latest.startedClock || "", chunks:count,
-          preStopCount:latest.preStopCount || 0,
-          preStopKept:latest.preStopKept !== false,
-          hasVideo:!!latest.hasVideo};
-      }
+    /* F186 (v12aa): restore the last 3 recordings with chunks, newest first. */
+    var top = incidents.slice(0, 3), chain = Promise.resolve(), found = [];
+    top.forEach(function(inc){
+      chain = chain.then(function(){
+        return countPersisted(inc.id).then(function(count){
+          if(count > 0) found.push({incidentId:inc.id, mime:inc.mime || "",
+            createdAt:inc.createdAt || 0, startedClock:inc.startedClock || "",
+            chunks:count, preStopCount:inc.preStopCount || 0,
+            preStopKept:inc.preStopKept !== false, hasVideo:!!inc.hasVideo});
+        }).catch(function(){});
+      });
+    });
+    return chain.then(function(){
+      if(found.length){ savedRecordings = found; savedRecording = found[0]; }
     });
   }).then(function(){
-    if(!savedRecording) return;
+    if(!savedRecordings.length) return;
     if(view.name === "ready") render();
     else if(view.name === "setup" && view.id === "state" && !stop) go("ready");
   }).catch(function(){});
@@ -6063,6 +6231,7 @@ function startStop(how){
   stop = {startedClock:fmtClock(new Date()), endedClock:"", duration:"",
     chunks:preCount, used:[], interrupted:false, endedAt:null, how:how, tick:0, timerId:null,
     lastActivitySec:0, lastMinuteMarked:0, ladderMax:0, stopScore:null, reasonStatedText:"", reasonStatedAt:null,
+    reasonCorrectedText:"", reasonCorrectedAt:"",
     officerName:"", officerBadge:"", outcome:"",
     passenger:passengerMode, account:accountLabel(),
     recMode: fromDashcam ? (preSimulated ? "simulated" : "real") : "asking",
@@ -7830,6 +7999,7 @@ document.addEventListener("click", function(e){
     render();
   }
   else if(act === "repeat"){ if(lastLine) speak(lastLine, true); }
+  else if(act === "e3-crash"){ answerE3Crash(b.dataset.value === "yes"); }
   else if(act === "gate"){
     pushLogEntry({id:"E4-decision", officer:"Certified test", line:b.dataset.value});
     stopSpeech();
@@ -7936,9 +8106,15 @@ document.addEventListener("click", function(e){
     if(stop) downloadRecording(stop.incidentId, stop.mime, stop.fallbackChunks, stop.createdAt);
   }
   else if(act === "download-saved"){
-    if(savedRecording) downloadRecording(savedRecording.incidentId, savedRecording.mime, [], savedRecording.createdAt);
+    var did = b.dataset.id || (savedRecording && savedRecording.incidentId);
+    if(did){
+      var drec = null;
+      for(var di = 0; di < savedRecordings.length; di++)
+        if(savedRecordings[di].incidentId === did) drec = savedRecordings[di];
+      downloadRecording(did, drec ? drec.mime : "", [], drec ? drec.createdAt : 0);
+    }
   }
-  else if(act === "delete-saved"){ deleteSavedRecording(); }
+  else if(act === "delete-saved"){ deleteSavedRecording(b.dataset.id); }
   else if(act === "copy"){ copyText(logText(), "Copied."); }
   else if(act === "alert-open"){ logMsg = ""; go("alert", {from:b.dataset.from || "live"}); }
   else if(act === "alert-back"){
@@ -7984,6 +8160,27 @@ document.addEventListener("click", function(e){
       stop.outcome = oo ? oo.value : "";
     }
     logMsg = "Officer details saved.";
+    render();
+  }
+  else if(act === "reason-save"){
+    var rc = $("f-reasonCorrect");
+    if(stop){
+      var val = rc ? rc.value.trim() : "";
+      if(val && val !== (stop.reasonStatedText || "")){
+        stop.reasonCorrectedText = val;
+        stop.reasonCorrectedAt = fmtWall(Date.now());
+        pushLogEntry({id:"REASON-CORRECTED", officer:"Reason corrected",
+          line:"Driver corrected the reason to: \u201c" + val + "\u201d (original as heard: \u201c" + (stop.reasonStatedText || "not recorded") + "\u201d)."});
+        logMsg = "Corrected reason saved \u2014 the original as-heard words stay in the log.";
+      } else if(!val && stop.reasonCorrectedText){
+        stop.reasonCorrectedText = ""; stop.reasonCorrectedAt = "";
+        pushLogEntry({id:"REASON-CORRECTED", officer:"Reason correction cleared",
+          line:"Driver cleared the corrected reason \u2014 back to the original as heard."});
+        logMsg = "Correction cleared \u2014 back to the original as heard.";
+      } else {
+        logMsg = "No change \u2014 the reason already says that.";
+      }
+    }
     render();
   }
   else if(act === "drive-upload-now"){ driveUploadNow(); }

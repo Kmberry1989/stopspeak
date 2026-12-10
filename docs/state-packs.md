@@ -1,6 +1,6 @@
 # StopSpeak — State packs (multi-state, Phase 0)
 
-**Status: Phase 0 LIVE Dec 10, 2026 (v12w). Only Indiana has a pack. Every other state is Core-Only.**
+**Status: Phase 0 LIVE Dec 10, 2026 (v12w); E3 crash check LIVE in v12aa, Dec 10, 2026. Only Indiana has a pack. Every other state is Core-Only.**
 **Nothing in this document is legal advice. Attorney review is owed for the Indiana pack and for every future pack, before public release.**
 
 ## Why packs exist
@@ -69,7 +69,7 @@ Converted from `docs/legal/indiana-trigger-response-matrix.pdf` (Dec 8, 2026). S
 | Trigger | Indiana content in the pack |
 |---|---|
 | E4 (certified chemical test) | Spoken advisory (EN + ES): refusal suspends one year, two with a prior OWI conviction; anything short of a clear yes may count as refusal; driver answers personally. Statutes: IC 9-30-6-1, -2, -7, -9. Decision gate unchanged: the app never answers the test. |
-| E3 (roadside breath test) | Caveat only: Indiana PBT decline has a crash exception (IC 9-30-7-2, -3, -5). **Queued gap:** the matrix says the app must ask about a crash before playing E3 — that check is NOT built yet. |
+| E3 (roadside breath test) | Caveat only: Indiana PBT decline has a crash exception (IC 9-30-7-2, -3, -5). **LIVE in v12aa (Dec 10, 2026):** the app asks about a crash before playing E3 — tap or voice ("StopSpeak, crash" / "StopSpeak, no crash"); a crash means the decline is NOT played and the crash-exception line plays instead, and the answer + the line actually played are logged. Outside Indiana, Core-Only: the generic decline plays as before, with no Indiana crash question. New wording — attorney review owed. Code: `fireTrigger` / `answerE3Crash` / `e3GateHtml` in `index.html` (+ `local-prototype/index.html`), `STATE_PACKS.IN.lines.E3crash`. |
 | C4 (firearm disclosure) | Caveat only: Indiana has permitless carry (IC 35-47-2-3(a); IC 35-47-2-1.5(b)) and no general proactive-disclosure duty; disclosure stays the driver's onboarding choice. |
 | A2 / A8 / D3 | Statutes recorded: IC 9-24-13-3 (license display; mobile-credential limits), IC 9-18.1-4-2 (registration), IC 9-25-4-1 / IC 9-25-8-2 (financial responsibility — neither section itself states a roadside display duty; attorney question stands). Spoken lines are generic. |
 | A4 / A5 / D3 / G4 | Statutes recorded: IC 34-28-5-3 (detention scope; no phone-data extraction without consent absent probable cause / warrant / other authority), IC 34-28-5-3.5 (refusing ID is a Class C misdemeanor). |
@@ -78,6 +78,6 @@ Converted from `docs/legal/indiana-trigger-response-matrix.pdf` (Dec 8, 2026). S
 ## Queue (not done — needs real research + attorney review)
 
 - **A second state pack.** No state is next until Kyle picks one. Each pack needs that state's code + a matrix-style source + attorney review. Do not start one from memory or from a web summary.
-- **E3 crash check.** The matrix requires asking about a crash before playing the PBT decline (IC 9-30-7). Not built; needs Kyle's call on the prompt wording (it is a new driver-facing question, not a pack-format issue).
+- **E3 crash check.** ~~The matrix requires asking about a crash before playing the PBT decline (IC 9-30-7). Not built.~~ **LIVE in v12aa (Dec 10, 2026)** — Kyle approved it Dec 10, 2026. Built as above; the prompt is the app's own question ("Before answering about the breath test: was there a crash in this stop?"), attorney review owed.
 - **Pack versioning / update channel.** Packs are bundled in `index.html` today; a future phase may load them as versioned JSON. Not needed while there is one pack.
 - **AMB6 probation/parole disclosure.** The matrix flags Indiana law on probation/parole disclosure as attorney-review-owed; all three AMB6 options decline, none answers with history. If a future pack changes that, it changes here, not in the option text.
