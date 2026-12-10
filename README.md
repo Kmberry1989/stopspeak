@@ -133,6 +133,24 @@ slider. It is now a Setup step ("How fast should it speak?", right after
   the rate mid-stop is a distraction; set it before the stop, and Repeat
   re-speaks at the chosen rate.
 
+## Logo + redundant "Sign in" header fixed (v12e, Dec 10, 2026)
+
+Kyle sent a phone screenshot: the app bar at the top said "Sign in" and
+the large heading below also said "Sign in". The header was repeating
+the screen name on every screen, not just sign-in.
+
+- **Header now shows the StopSpeak logo** (`assets/stopspeak-logo.png`,
+  teal speech bubble + white "StopSpeak" wordmark on dark navy) on
+  every screen, 32px tall (26px on short/landscape screens). The old
+  screen-name text is kept, visually hidden, so `setScreen()` still has
+  somewhere to write it — it is no longer visible.
+- **Sign-in screen:** the logo appears prominently above the single
+  "Sign in" heading (320px wide on portrait, 240px on landscape).
+- **About screen:** the logo appears at the top of the About collapse.
+  Ready's header is the logo — no extra copy there.
+- **Favicon** is the same logo. The local prototype uses
+  `../assets/stopspeak-logo.png` (it lives in a subfolder).
+
 ## Early-stop escalation watch + calmer opening (v12c, Dec 9, 2026)
 
 Kyle shared the Eberhardt study (Sep 10, 2024): the first 45 words / first

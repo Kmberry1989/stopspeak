@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#102a3d">
-<link rel="icon" href="data:,">
+<link rel="icon" href="assets/stopspeak-logo.png">
 <title>StopSpeak</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -32,6 +32,14 @@ button{cursor:pointer}
 header{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;
   min-height:52px;padding:max(8px,env(safe-area-inset-top,0px)) max(18px,env(safe-area-inset-right,0px)) 8px max(18px,env(safe-area-inset-left,0px));background:var(--navy);color:#fff}
 header .where{font-weight:700;font-size:16px}
+/* v12e: header shows the StopSpeak logo, not the screen name — the
+   screen name was repeating the <h1> on every screen ("Sign in" in
+   the header AND as the heading). .where is kept, visually hidden,
+   so setScreen() still has somewhere to write it. */
+header .brand-logo{height:32px;width:auto;max-width:180px;display:block;border-radius:6px;background:#1c2444}
+header .where{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.signin-logo{display:block;width:min(320px,100%);height:auto;border-radius:14px;margin:2px auto 16px;background:#1c2444}
+.about-logo{display:block;width:min(280px,100%);height:auto;border-radius:12px;margin:0 0 12px;background:#1c2444}
 .rec{display:none;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#ff8a8a;
   border:1px solid rgba(255,138,138,.6);border-radius:999px;padding:3px 11px;font-size:13px}
 .rec.on{display:block}
@@ -248,6 +256,8 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
    the 740px rules win the cascade on equal specificity. */
 @media (max-height:520px){
   main{padding-top:10px;padding-bottom:8px}
+  header .brand-logo{height:26px}
+  .signin-logo{width:min(240px,80%);margin-bottom:10px}
   header{min-height:44px}
   h1{font-size:22px;margin-bottom:8px}
   .sub{margin:-4px 0 8px}
@@ -288,6 +298,7 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 <body>
 <div class="app">
   <header>
+    <img class="brand-logo" src="assets/stopspeak-logo.png" alt="StopSpeak">
     <span class="where" id="where">Setup</span>
     <span class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></span>
   </header>
@@ -2236,6 +2247,7 @@ function render(){
   if(view.name === "signin"){
     var creating = authMode === "create";
     setScreen("Sign in", 0,
+      '<img class="signin-logo" src="assets/stopspeak-logo.png" alt="StopSpeak logo">' +
       "<h1>Sign in</h1>" +
       '<button type="button" class="opt google-btn" data-act="google-signin"'+
         (authBusy ? " disabled" : "")+
@@ -2633,7 +2645,7 @@ function render(){
   else if(view.name === "about"){
     setScreen(tr("futureOptions"), 100,
       "<h1>"+tr("futureOptions")+"</h1>" +
-      '<details class="collapse"><summary>About StopSpeak — tap to expand</summary><div class="collapse-body"><div class="about-rows">' +
+      '<details class="collapse"><summary>About StopSpeak — tap to expand</summary><div class="collapse-body">' + '<img class="about-logo" src="assets/stopspeak-logo.png" alt="StopSpeak logo">' + '<div class="about-rows">' +
       '<div><b>StopSpeak</b><span>Hands-free app that speaks for a driver during a traffic stop. Working name — trademark check pending.</span></div>' +
       '<div><b>Maps now</b><span>Leaflet + OpenStreetMap — free, no API key.</span></div>' +
       '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
