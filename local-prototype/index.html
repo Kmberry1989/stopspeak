@@ -124,6 +124,10 @@ a.menu-btn{text-decoration:none;color:inherit}
 .google-btn:disabled,.btn:disabled{opacity:.55}
 .g-mark{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#14232f;
   border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.fb-btn{background:#1877f2;color:#fff}
+.fb-btn:disabled{opacity:.55}
+.f-mark{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#1877f2;
+  display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
 .or{text-align:center;color:var(--muted);margin:12px 0 0;font-weight:700}
 .auth-switch{display:block;margin:2px auto 0;min-height:44px;background:none;border:none;
   color:inherit;font-weight:700;text-decoration:underline;padding:8px 12px}
@@ -385,7 +389,8 @@ function accountLabel(){
   if(!currentUser) return "";
   return currentUser.email || currentUser.displayName || "";
 }
-function authErrorMessage(err){
+function authErrorMessage(err, who){
+  who = who || "Google";
   var code = err && err.code ? err.code : "";
   if(code === "auth/invalid-email") return "That email doesn’t look right.";
   if(code === "auth/user-not-found" || code === "auth/wrong-password" ||
@@ -395,9 +400,9 @@ function authErrorMessage(err){
     return "That email already has an account. Sign in instead.";
   if(code === "auth/weak-password") return "Password needs at least 6 characters.";
   if(code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request")
-    return "Google sign-in was closed. Try again, or continue without signing in.";
+    return who + " sign-in was closed. Try again, or continue without signing in.";
   if(code === "auth/unauthorized-domain")
-    return "Google sign-in isn’t allowed from this address yet. Continue without signing in for now.";
+    return who + " sign-in isn’t allowed from this address yet. Continue without signing in for now.";
   if(code === "auth/network-request-failed")
     return "No connection. Try again, or continue without signing in.";
   if(code === "auth/too-many-requests")
@@ -405,11 +410,11 @@ function authErrorMessage(err){
   if(code === "auth/operation-not-allowed")
     return "That sign-in method isn’t turned on. Continue without signing in for now.";
   if(code === "auth/operation-not-supported-in-this-environment")
-    return "Google sign-in isn’t supported in this browser. Open StopSpeak in Safari (share \u2192 Open in Safari), or continue without signing in.";
+    return who + " sign-in isn’t supported in this browser. Open StopSpeak in Safari (share \u2192 Open in Safari), or continue without signing in.";
   if(code === "auth/redirect-cancelled-by-user")
     return "Google sign-in was cancelled. Try again, or continue without signing in.";
   if(code === "auth/web-storage-unsupported")
-    return "This browser blocks the storage Google sign-in needs. Open StopSpeak in Safari, or continue without signing in.";
+    return "This browser blocks the storage " + who + " sign-in needs. Open StopSpeak in Safari, or continue without signing in.";
   return "Sign-in didn’t work. Try again, or continue without signing in.";
 }
 function readAuthInputs(){
@@ -464,10 +469,11 @@ function initAuth(){
        continuing without signing in. No Firebase Console change is needed:
        stopspeak.netlify.app is already an authorized domain, and the
        redirect returns to the page the app was loaded from. */
-    var redirectPending = false;
-    try{ redirectPending = sessionStorage.getItem("stopspeak-auth-redirect") === "google"; }catch(e){}
+    var redirectProvider = "";
+    try{ redirectProvider = sessionStorage.getItem("stopspeak-auth-redirect") || ""; }catch(e){}
+    var redirectPending = redirectProvider === "google" || redirectProvider === "facebook";
     if(redirectPending){
-      authMsg = "Completing Google sign-in\u2026";
+      authMsg = "Completing " + (redirectProvider === "facebook" ? "Facebook" : "Google") + " sign-in\u2026";
       if(view.name === "signin") render();
     }
     firebaseAuth.getRedirectResult().then(function(result){
@@ -475,13 +481,13 @@ function initAuth(){
       if(result && result.user){ authBusy = false; authMsg = ""; }
       else if(redirectPending){
         authBusy = false;
-        authMsg = "Google sign-in didn\u2019t complete. Try again, or continue without signing in.";
+        authMsg = (redirectProvider === "facebook" ? "Facebook" : "Google") + " sign-in didn\u2019t complete. Try again, or continue without signing in.";
         if(view.name === "signin") render();
       }
     }).catch(function(err){
       try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
       authBusy = false;
-      authMsg = authErrorMessage(err);
+      authMsg = authErrorMessage(err, redirectProvider === "facebook" ? "Facebook" : "Google");
       if(view.name === "signin") render();
     });
     firebaseAuth.onAuthStateChanged(function(user){
@@ -530,6 +536,51 @@ function signInGoogle(){
     try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
     authBusy = false;
     authMsg = authErrorMessage(err);
+    if(view.name === "signin") render();
+  });
+}
+function signInFacebook(){
+  /* Facebook sign-in (v12p). Same shape as Google: redirect on iOS /
+     in-app browsers, popup on desktop. Needs a Meta app + the Facebook
+     provider enabled in Firebase Console (docs/facebook-setup.md).
+     Until then Firebase throws auth/operation-not-allowed and the app
+     says so honestly ("That sign-in method isn’t turned on") instead of
+     pretending to sign in. No App ID or secret lives in this file —
+     both live in the Firebase Console. Facebook may also refuse OAuth
+     inside some embedded WebViews — then the honest fallback is
+     opening StopSpeak in Safari, or email sign-in, or continuing
+     without signing in. */
+  if(authBusy) return;
+  if(!firebaseAuth){
+    authMsg = "Sign-in unavailable. Continue without signing in.";
+    render();
+    return;
+  }
+  authBusy = true; authMsg = ""; render();
+  var provider = new firebase.auth.FacebookAuthProvider();
+  provider.addScope("email");
+  if(googleSignInNeedsRedirect()){
+    try{ sessionStorage.setItem("stopspeak-auth-redirect", "facebook"); }catch(e){}
+    firebaseAuth.signInWithRedirect(provider).catch(function(err){
+      try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
+      authBusy = false;
+      authMsg = authErrorMessage(err, "Facebook");
+      if(view.name === "signin") render();
+    });
+    return;
+  }
+  firebaseAuth.signInWithPopup(provider).catch(function(err){
+    if(err && err.code === "auth/popup-blocked"){
+      try{ sessionStorage.setItem("stopspeak-auth-redirect", "facebook"); }catch(e){}
+      return firebaseAuth.signInWithRedirect(provider);
+    }
+    authBusy = false;
+    authMsg = authErrorMessage(err, "Facebook");
+    if(view.name === "signin") render();
+  }).catch(function(err){
+    try{ sessionStorage.removeItem("stopspeak-auth-redirect"); }catch(e){}
+    authBusy = false;
+    authMsg = authErrorMessage(err, "Facebook");
     if(view.name === "signin") render();
   });
 }
@@ -599,6 +650,10 @@ var profile = {
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"no", safetyTripleTap:"no", safetyPhoto:"no",
   contactName2:"", contactPhone2:"",
+  contactChannel:"", contactChannel2:"", contactEmail:"", contactEmail2:"",
+  contactMessenger:"", contactMessenger2:"",
+  socialFacebook:"", socialInstagram:"", socialThreads:"", socialX:"",
+  socialWhatsApp:"", socialTelegram:"",
   tripHome:"", tripGrace:"15",
   batteryThreshold:"10", batterySim:"no", batterySimLevel:"45",
   shareSel:{score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false},
@@ -634,6 +689,8 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
   "recordQuality","recordingDisclosure","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
+  "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
+  "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
   "tripHome","tripGrace","batteryThreshold","batterySim","batterySimLevel",
   "shareSel","shareC1","shareC2"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
@@ -2953,6 +3010,28 @@ var steps = [
     return '<p class="sub">Optional. Leave blank for none. Two contacts are needed for the duress stand-down: both must confirm by voice or video before a duress alarm can be stood down.</p>' +
       textField("contactName2","Second contact — name","") + textField("contactPhone2","Second contact — mobile","", "tel");
   }},
+ {id:"contactChannel", when:function(){ return !!profile.contactName.trim(); }, title:"How should we reach your contact?", body:function(){
+    var chans = [["sms","Text message (SMS)"],["whatsapp","WhatsApp"],["signal","Signal"],
+      ["telegram","Telegram"],["messenger","Facebook Messenger"],["email","Email"]];
+    var h = '<p class="sub">Optional — pick how StopSpeak opens a message to each contact. Only used to open the right app, with a preview first. Nothing is ever sent automatically.</p>' +
+      '<p class="sub">' + esc(profile.contactName.trim()) + ':</p>' + opts("contactChannel", chans);
+    if(profile.contactName2.trim()) h += '<p class="sub">' + esc(profile.contactName2.trim()) + ':</p>' + opts("contactChannel2", chans);
+    if(profile.contactChannel === "email") h += textField("contactEmail", profile.contactName.trim() + " — email address", "name@example.com", "email");
+    if(profile.contactChannel2 === "email" && profile.contactName2.trim()) h += textField("contactEmail2", profile.contactName2.trim() + " — email address", "name@example.com", "email");
+    if(profile.contactChannel === "messenger") h += textField("contactMessenger", profile.contactName.trim() + " — Facebook profile name or link", "e.g. jane.smith or facebook.com/jane.smith");
+    if(profile.contactChannel2 === "messenger" && profile.contactName2.trim()) h += textField("contactMessenger2", profile.contactName2.trim() + " — Facebook profile name or link", "e.g. jane.smith or facebook.com/jane.smith");
+    h += '<p class="note">WhatsApp and Telegram open that app with the message filled in. Signal opens the chat — you paste the message yourself, the app cannot pre-fill text there. Facebook Messenger opens Messenger — pick the chat there. Email needs the contact’s email address above.</p>';
+    return h;
+  }},
+ {id:"socials", title:"Your socials? (optional)", body:function(){
+    return '<p class="sub">Optional — leave blank for none. These stay private in your profile on this phone (and in your account if you sign in). They are only used to show you which accounts you have on file and to open the right app when you share — never for public posting, never auto-posted, never shared with anyone.</p>' +
+      textField("socialFacebook","Facebook — profile name or link","") +
+      textField("socialInstagram","Instagram — @username","") +
+      textField("socialThreads","Threads — @username","") +
+      textField("socialX","X — @username","") +
+      textField("socialWhatsApp","WhatsApp — your number","") +
+      textField("socialTelegram","Telegram — your @username","");
+  }},
  {id:"location", title:"Use your location during a stop?", body:function(){
     return opts("locationPerm",[["precise","Yes, precise"],["approx","Approximate only"],["off","No"]]);
   }},
@@ -4167,7 +4246,11 @@ function render(){
       '<button type="button" class="opt google-btn" data-act="google-signin"'+
         (authBusy ? " disabled" : "")+
         '><span class="g-mark" aria-hidden="true">G</span>Sign in with Google</button>' +
-      ((window.firebase && googleSignInNeedsRedirect()) ? '<p class="note">On iPhone, Google sign-in opens Google, then returns you to StopSpeak.</p>' : '') +
+      '<button type="button" class="opt fb-btn" data-act="facebook-signin"'+
+        (authBusy ? " disabled" : "")+
+        '><span class="f-mark" aria-hidden="true">f</span>Sign in with Facebook</button>' +
+      '<p class="note">Facebook sign-in is new — it needs a Meta app connected first (see docs/facebook-setup.md). Until then it will say the method isn’t turned on.</p>' +
+      ((window.firebase && googleSignInNeedsRedirect()) ? '<p class="note">On iPhone, sign-in opens Google or Facebook, then returns you to StopSpeak.</p>' : '') +
       '<p class="or">or with email</p>' +
       '<form id="authForm" novalidate>' +
         '<div class="field"><label for="authEmail">Email</label>' +
@@ -4384,6 +4467,7 @@ function render(){
       (logMsg ? '<p class="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
         '<button type="button" class="menu-btn" data-act="share-summary">Share summary</button>' +
+        '<button type="button" class="menu-btn" data-act="share-facebook">Share on Facebook</button>' +
         (profile.contactPhone.trim()
           ? '<a class="menu-btn" data-act="text-summary" href="'+esc(smsHref(profile.contactPhone, summaryMessage()))+'">Text '+esc(profile.contactName.trim() || "contact")+' summary</a>'
           : "") +
@@ -4392,7 +4476,7 @@ function render(){
         '<button type="button" class="menu-btn" data-act="download">Download log</button>' +
         (totalChunks(stop) > 0
           ? '<button type="button" class="menu-btn" data-act="download-recording">Download recording</button>' : "") +
-      '</div>' + shareDraftsHtml(),
+      '</div>' + facebookShareHtml() + shareDraftsHtml(),
       '<button type="button" class="btn primary" data-act="go" data-view="log">Back to log</button>');
   }
   else if(view.name === "log"){
@@ -4612,6 +4696,7 @@ function render(){
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
+      '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is on the sign-in screen, next to Google and email — same redirect-on-iPhone rule as Google. It needs a Meta app + the Facebook provider enabled in Firebase (docs/facebook-setup.md); until then it honestly says the method isn’t turned on. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
@@ -6099,8 +6184,8 @@ function scMapReset(){ scMapLayers = {pins:[], dashed:null, lastKnown:null}; }
 function contactNameFor(n){ var c = scContacts()[n-1]; return c ? c.name : "your contact"; }
 function scContacts(){
   var list = [];
-  if(profile.contactName.trim()) list.push({n:1, name:profile.contactName.trim(), phone:profile.contactPhone});
-  if(profile.contactName2.trim()) list.push({n:2, name:profile.contactName2.trim(), phone:profile.contactPhone2});
+  if(profile.contactName.trim()) list.push({n:1, name:profile.contactName.trim(), phone:profile.contactPhone, channel:profile.contactChannel || "sms", email:profile.contactEmail, messenger:profile.contactMessenger});
+  if(profile.contactName2.trim()) list.push({n:2, name:profile.contactName2.trim(), phone:profile.contactPhone2, channel:profile.contactChannel2 || "sms", email:profile.contactEmail2, messenger:profile.contactMessenger2});
   return list;
 }
 function scLastKnownText(){
@@ -6262,13 +6347,28 @@ function scSharePreviewHtml(){
     return '<div class="sc-simmsg">Preview for ' + esc(c.name) + ' (sample data — nothing sent):\n' + esc(scContactMessage(c.n, true)) + '</div>';
   }).join("");
 }
+var SC_CHANNELS = {sms:"Text", whatsapp:"WhatsApp", signal:"Signal", telegram:"Telegram", messenger:"Facebook Messenger", email:"Email"};
+function contactChannelLabel(c){ return SC_CHANNELS[c.channel] || "Text"; }
+function contactChannelHref(c, text){
+  var digits = (c.phone || "").replace(/[^+0-9]/g, "");
+  if(c.channel === "whatsapp") return "https://wa" + ".me/" + digits.replace(/^\+/, "") + "?text=" + encodeURIComponent(text);
+  if(c.channel === "signal") return "https://signal" + ".me/#p/" + digits;
+  if(c.channel === "telegram") return "https://t" + ".me/" + digits + "?text=" + encodeURIComponent(text);
+  if(c.channel === "messenger"){
+    var h = (c.messenger || "").trim().replace(/^https?:\/\/(www\.)?facebook\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, "");
+    return h ? "https://m" + ".me/" + encodeURIComponent(h) : "https://www.facebook.com/messages/";
+  }
+  if(c.channel === "email" && (c.email || "").trim()) return "mailto:" + (c.email || "").trim() + "?subject=" + encodeURIComponent("StopSpeak — traffic stop") + "&body=" + encodeURIComponent(text);
+  return smsHref(c.phone, text);
+}
 function scContactPreviewsHtml(){
   var contacts = scContacts();
   if(!contacts.length) return "";
   var h = '<h2 style="margin-top:14px">Exactly what each contact would receive</h2>';
   contacts.forEach(function(c){
     h += '<p class="note">' + esc(c.name) + ':</p><div class="box share-msg">' + esc(scContactMessage(c.n, false)) + '</div>';
-    if(c.phone.trim()) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(c.phone, scContactMessage(c.n, false))) + '">Text ' + esc(c.name) + '</a></div>';
+    if(c.phone.trim() || c.channel === "email" || c.channel === "messenger") h += '<div class="menu"><a class="menu-btn" href="' + esc(contactChannelHref(c, scContactMessage(c.n, false))) + '">' + esc(contactChannelLabel(c)) + ' ' + esc(c.name) + '</a></div>' +
+      ((c.channel === "signal" || c.channel === "messenger") ? '<p class="note">' + esc(contactChannelLabel(c)) + ' opens the chat — paste the message yourself; the app cannot pre-fill text there.</p>' : "");
   });
   return h;
 }
@@ -7322,6 +7422,32 @@ function copyText(text, msg){
       function(){ logMsg = "Copy blocked. Use Download."; render(); });
   } else { logMsg = "Copy unavailable. Use Download."; render(); }
 }
+/* ---------- Facebook Share Dialog (v12p) ----------
+   Honest route only (docs/research/sharing-destinations-2026-12-10.md):
+   Meta removed publish_actions in 2018 — no app can post to a personal
+   profile via API, and the Groups API was removed in Apr 2024. The Share
+   Dialog shares a LINK (here, StopSpeak itself — there is no public
+   per-stop page to link to); it cannot post the stop text for the driver.
+   The driver taps the button, Facebook opens, the driver picks the
+   audience (Public / Friends / Only me) and adds their own words.
+   Nothing is posted until the driver posts it, and the stop summary is
+   shown below only so the driver can copy/paste it themselves if they
+   choose — never pasted by the app, and never with an exact location
+   in a public post. "Opened" is logged as opened, never as sent. */
+function facebookShareHtml(){
+  var h = '<h2 style="margin-top:14px">Share on Facebook</h2>' +
+    '<p class="note">Facebook cannot post your stop for you — no app can post to a personal profile by API (removed in 2018). This opens Facebook’s Share Dialog with a link to StopSpeak. You choose the audience in Facebook and add your own words. Nothing is posted until you post it.</p>' +
+    (profile.socialFacebook
+      ? '<p class="note">Your Facebook on file: ' + esc(profile.socialFacebook) + ' — the Share Dialog posts from whichever Facebook account you are signed in to in your browser; StopSpeak does not post for you.</p>' : "") +
+    '<p class="note">If you want your stop details in the post, copy the summary below and paste it into Facebook yourself — and do not paste an exact location in a public post.</p>' +
+    '<div class="box share-msg">' + esc(summaryMessage()) + '</div>';
+  return h;
+}
+function shareOnFacebook(){
+  window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent("https://stopspeak.netlify.app/"), "_blank", "noopener");
+  logMsg = "Facebook Share Dialog opened — opened, not sent. You post it yourself in Facebook and pick the audience.";
+  render();
+}
 function shareText(text, title){
   if(navigator.share){
     navigator.share({title:title, text:text}).then(
@@ -7429,6 +7555,7 @@ document.addEventListener("click", function(e){
   }
   else if(act === "hear-opening"){ speak(openingLine(), true); }
   else if(act === "google-signin"){ signInGoogle(); }
+  else if(act === "facebook-signin"){ signInFacebook(); }
   else if(act === "auth-toggle"){
     readAuthInputs();
     authMode = authMode === "create" ? "signin" : "create";
@@ -7676,6 +7803,7 @@ document.addEventListener("click", function(e){
   else if(act === "share-alert"){ markAlertPrepared(); shareText(alertMessage(), "Traffic stop alert"); }
   else if(act === "copy-alert"){ markAlertPrepared(); copyText(alertMessage(), "Copied."); }
   else if(act === "share-summary"){ shareText(logText(), "Traffic stop log"); }
+  else if(act === "share-facebook"){ shareOnFacebook(); }
   else if(act === "drive-open"){ go("drive"); }
   else if(act === "drive-back"){ go("ready"); }
   else if(act === "route-open"){ go("route"); }
