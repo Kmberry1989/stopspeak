@@ -2,6 +2,8 @@
 
 **Date: Dec 10, 2026. Status: RESEARCH — nothing here is built, native or otherwise.**
 
+**Update, Dec 10, 2026 (evening):** the web workarounds evolved since this doc was first written — the server silent check-in is now deployed with Google secrets set, the Drive/Sheets server functions are live, and all six Cloud Functions are deployed (see `functions/README.md`). None of that changes what is native-only below: the server holds timers and uploads, but it cannot listen, watch, or act on the phone while the page is closed. The entries below are still the native-only list.
+
 This is the honest list: features the web app (stopspeak.netlify.app, a page running in Safari/Chrome on the driver's phone) **cannot** do, no matter how well it is written — because the browser or the OS will not allow it. Each entry gives the specific API limit, what the web *can* do instead (labelled honestly), and what a native phase would need.
 
 A note on scope: a native app is a separate build (Swift for iOS, Kotlin for Android — or one cross-platform build, e.g. Flutter/React Native), a separate App Store / Play Store listing, and a separate review process. It does not replace the web app; the web app stays the $0, no-install route. Nothing in this list is a reason to delay the web app — it is the list of what a native phase would *add*.
@@ -108,6 +110,96 @@ A note on scope: a native app is a separate build (Swift for iOS, Kotlin for And
 
 **Native phase needs:** nothing — not available natively either. The native equivalent is the same screen-on check-in, plus the background timer and the duress-word path, which do not need the camera.
 
+## 11. Lock-screen and home-screen widgets (F173)
+
+**What it would do:** a widget on the lock screen (iOS) or home screen (Android) that shows StopSpeak's state — armed, stop in progress, check-in due — and lets the driver start a stop or check in safe with one tap, without unlocking the phone or opening a browser.
+
+**Why the web can't do it:** a web page cannot install a widget. iOS widgets are WidgetKit extensions and Android widgets are AppWidget providers — both are compiled app extensions, not web pages. The closest a web app gets is a home-screen shortcut ("Add to Home Screen") that deep-links to stopspeak.netlify.app: tapping it opens the browser, loads the page, and the driver still has to tap Start. A shortcut cannot show live state (armed, stop running, check-in due) and cannot act while the phone stays locked.
+
+**Workaround (web, honest label):** a home-screen shortcut that deep-links to the app, labelled as a shortcut that opens the page — not a widget. Do not call it a widget, and do not claim it shows state or works from the lock screen.
+
+**Native phase needs:** a WidgetKit extension (iOS) / AppWidgetProvider (Android), a shared App Group / data store between the app and the widget so the widget can read state, deep-link handling for the tap actions, and the iOS widget refresh budget (refreshes are limited — state must be pushed, not polled). Decide what state may be visible on the lock screen: a stranger holding the phone can read it, so keep it minimal (e.g. "StopSpeak armed" rather than names, locations, or stop details).
+
+## 12. Real Bluetooth-button + lock-screen start (F190, F042)
+
+**What it would do:** the Ready screen's "Bluetooth" and "Lock screen" buttons become real triggers — pressing a paired Bluetooth button (a car steering-wheel button, a BLE remote) starts a stop, and a lock-screen control starts a stop from the lock screen. Today both buttons are labels that just call Start stop, and they only work because the page is already open and unlocked when the driver taps them.
+
+**Why the web can't do it:** a web page cannot receive a Bluetooth button press — Web Bluetooth needs a chooser, a foreground page, and BLE GATT; it cannot see HID buttons or car buttons, and iOS Safari implements none of it. A web page also cannot put a control on the lock screen (see §11). The labels exist in the web app because there is no other way to offer the choice there.
+
+**Workaround (web, honest label):** the labels as they are, honestly labelled as buttons that start a stop from the open page; the on-screen hidden-dot / triple-tap stand-ins; a lock-screen shortcut that deep-links to the page. None of these is a button press that acts by itself.
+
+**Native phase needs:** BLE peripheral pairing with a background connection for the button press, and a lock-screen widget / Control Center control / App Intent for the lock-screen start (§11 is the surface, this entry is the trigger behaviour). This overlaps §6 (the watch / BLE button hardware) — the difference is that §6 is the physical device and this entry is the phone-side trigger that answers it.
+
+## 13. Speaker separation / voiceprint enrollment (F192)
+
+**What it would do:** tell the officer from the driver by voice, so an officer saying the wake word cannot trigger the app and the driver's own commands are recognised as the driver's. The driver enrolls with a few spoken samples; the app builds a voiceprint and scores incoming speech against it.
+
+**Why the web can't do it:** no web API exposes speaker embeddings or voiceprints. Web Speech recognition returns text only, with no speaker label and no enrollment. A page could run a speaker-embedding model in JavaScript while open, but it would stop the moment the screen locks or the browser backgrounds, drain battery, and still could not enrol a voiceprint the OS trusts.
+
+**Workaround (web, honest label):** separation by words only — the wake word plus command phrasing. The honest limit stands: an officer could in theory say the wake word. No enrollment exists in the web app, so never claim the app knows whose voice it heard.
+
+**Native phase needs:** on-device speaker recognition — there is no public speaker-ID API on iOS, so this needs a third-party or on-device embedding model (e.g. a Core ML model) with samples stored on-device only; Android's options vary by vendor (ML Kit has no speaker-ID API either). Enrollment UX (3–5 short samples, re-enrollment after illness or a cold), a plain-language privacy note (the voiceprint never leaves the device), and a fallback to word-only separation when no enrollment exists. No enrollment means no separation — never claim otherwise.
+
+## 14. Apple Personal Voice authorization + Live Speech (F029, F132, F192)
+
+**What it would do:** the app speaks its lines in the driver's own banked Personal Voice — created in iOS Settings → Accessibility → Personal Voice from about 15 minutes of recorded samples — and/or hands a line to iOS Live Speech so the system speaks it.
+
+**Why the web can't do it:** Safari exposes system voices through `speechSynthesis.getVoices()` and will list a Personal Voice *if the OS exposes it*, but the web cannot authorise, create, or guarantee use of a Personal Voice, and it cannot trigger Live Speech at all — Live Speech is a system feature with no web API. The web app can only use whatever voices Safari hands it.
+
+**Workaround (web, honest label):** the voice picker lists device voices with Personal Voice badging where Safari exposes one (F029, F132 — LIVE, v8), and the driver picks the closest system voice. Real iPhone voice-list testing is still owed — nobody has confirmed which voices actually appear on Kyle's phone.
+
+**Native phase needs:** the driver creates the Personal Voice in iOS Settings first (the app cannot create or enrol it); the app then uses it through `AVSpeechSynthesizer` with the personal voice identifier, falling back to a system voice when it is unavailable. Test that the voice actually renders in a car over Bluetooth. Live Speech, if used, is a system handoff, not something the app drives.
+
+## 15. On-device translation for the Spanish matrix (F192)
+
+**What it would do:** the Spanish trigger matrix works with no network — the officer's Spanish phrases are matched and the app's Spanish lines are spoken offline, e.g. in a dead zone on a rural road.
+
+**Why the web can't do it:** the matrix text itself is local and the tap-to-speak Spanish lines work offline once the page is loaded, but *spoken* Spanish recognition depends on the browser's speech service — Android Chrome recognition is a cloud service and stops on network loss, and iPhone Safari has no recognition at all. There is no web API for on-device translation models.
+
+**Workaround (web, honest label):** the matrix text and tap-to-speak lines work offline once loaded; recognition of spoken Spanish needs network on Android Chrome and does not exist on iPhone web. Label which parts are offline and which are not — do not call the Spanish flow "offline" as a whole.
+
+**Native phase needs:** Apple Translation framework / on-device Speech framework with the Spanish locale downloaded (iOS), or ML Kit Translate with the on-device model downloaded (Android); an offline test of the full Spanish matrix; and the standing note that the translations are drafts pending attorney review before real use.
+
+## 16. Geofencing + Significant-Change location for the not-marked-safe watch (F157, F192)
+
+**What it would do:** while the driver has not marked safe, the phone watches for leaving a geofence around the stop (moved a long way — the research threshold is roughly 150–200 m) or Significant-Change location updates, and feeds that into the not-marked-safe watch — moved far from the stop, moving at driving speed, or the location gone stale.
+
+**Why the web can't do it:** there is no web geofence API, and `watchPosition` dies when the page backgrounds or the screen locks (see §3). The web can only compare fixes while the page is open and visible.
+
+**Workaround (web, honest label):** while the page is open, compare fixes and log movement honestly ("measured events only"); the server timer holds the deadline with the last known location, labelled stale. Movement alone never proves danger — it only feeds the contact heads-up, and the web version can only say so while the page is alive.
+
+**Native phase needs:** `CLRegion` geofencing / Significant-Change location service (iOS) or the Geofencing API with Fused Location (Android), background ("always") location permission with the justification stated in plain language, the research thresholds (150–200 m exit, 2 fixes, 2–3 min dwell, hard stop 2 hours), a battery budget, and the honest rule that movement alone never proves danger.
+
+## 17. Background siren listening (siren auto-start with the screen locked)
+
+**What it would do:** the siren auto-start listener keeps working with the screen locked — hears a siren (the web listener watches the 600–1500 Hz band), runs the 3-second cancellable countdown, and starts the stop flow without the driver touching the phone.
+
+**Why the web can't do it:** the AnalyserNode siren listener only runs while the page is open, screen on, and in the foreground. Locking the screen or backgrounding the browser suspends it (F194). The siren auto-start toggle exists in the web app (OFF by default) but only works while the stop screen is visible.
+
+**Workaround (web, honest label):** siren auto-start while the page is open, labelled as working only while the page is open and visible; otherwise the driver starts the stop by voice or button.
+
+**Native phase needs:** microphone background mode + audio session (iOS `audio` background mode; Android foreground service with microphone), an on-device siren classifier running continuously, a battery budget, and the same 3-second cancellable countdown before anything starts — siren auto-start must prompt, never start silently. This is the opt-in exception to the "never auto-start" rule, and it stays opt-in.
+
+## 18. Notification actions — "I'm safe" / "Send alert" on the notification itself (§9, F135–F139)
+
+**What it would do:** the push notification itself carries buttons — "I'm safe" and "Send alert" — so the driver can check in or escalate from the notification without opening the app.
+
+**Why the web can't do it:** Web Push notifications on Android can carry actions, but on iOS a Home Screen web app cannot offer notification actions, and a web action cannot reach the server-side check-in state reliably when the page is closed. The §9 limits apply here too: a web notification can only show text the driver must tap.
+
+**Workaround (web, honest label):** tapping the notification opens the app to the check-in screen; the server timer keeps running regardless. Label the tap as opening the app, not as acting from the notification.
+
+**Native phase needs:** `UNNotificationAction` (iOS) / notification actions (Android) wired to the silent-check-in functions (`startSilentCheckIn` / `silentCheckIn`), with duress handling — an action pressed under coercion must not silently cancel an alert; the duress-word path still applies — and App Store justification for the actions.
+
+## 19. Other facial-expression triggers — mouth open, smile, frown (F170)
+
+**What it would do:** mouth open, smile, frown, and other expressions as hands-free triggers, alongside the double-blink (§2) — silent alternatives to saying the app name, to be tested as options, not picked yet.
+
+**Why the web can't do it:** the same wall as §2 — there is no web API for facial-expression classification. `getUserMedia` plus a JavaScript model only works while the page is open, screen on, and in the foreground, drains battery and heats the phone, and stops the instant the screen locks or the browser backgrounds.
+
+**Workaround (web, honest label):** the same as §2 — a manual photo/thumbs-up check-in while the screen is on, and the triple-tap stand-in (F138, TEST). Gestures are a good duress channel but a poor proof of safety; say so, and do not claim any expression was detected when it was only tapped.
+
+**Native phase needs:** the same as §2 — ARKit face tracking on iOS / ML Kit face detection on Android with expression classifiers, running as a foreground service, with a battery/heat budget and a plain-language privacy note (camera frames never leave the device). Expressions stay test options until Kyle picks one.
+
 ---
 
 ## Summary table
@@ -124,18 +216,36 @@ A note on scope: a native app is a separate build (Swift for iOS, Kotlin for And
 | Live location sharing in background | No (GPS stops on background) | Last-known pin + honest timestamp | Yes (background location + live map) |
 | Push notifications when closed | Partial (Android OK; iOS needs Home Screen add, unreliable) | Android Web Push; iOS via server SMS nudge | Yes (APNs/FCM + notification actions) |
 | Camera presence, screen off | No (OS forbids for everyone) | Screen-on photo check-in only | **No — forbidden natively too** |
+| Lock-screen / home-screen widgets (F173) | No (no widget API for web) | Home-screen shortcut that deep-links to the page | Yes (WidgetKit / AppWidgetProvider) |
+| Real Bluetooth-button + lock-screen start (F190) | No (labels only; no BT-button or lock-screen API) | Labels that call Start stop from the open page | Yes (BLE background connection + lock-screen control / App Intent) |
+| Speaker separation / voiceprint enrollment | No (no speaker API; text only) | Separation by wake word only | Yes (on-device embedding model; no public iOS speaker-ID API) |
+| Personal Voice + Live Speech | Partial (lists exposed voices; cannot authorise or trigger) | Voice picker with Personal Voice badging where exposed | Yes (AVSpeechSynthesizer with banked voice; driver creates it in Settings) |
+| On-device translation (Spanish matrix) | Partial (matrix text local; spoken recognition needs network) | Tap-to-speak lines offline once loaded | Yes (Apple Translation / ML Kit on-device models) |
+| Geofencing + Significant-Change location | No (no geofence API; GPS dies on background) | Fix comparison while page open; server timer with stale last-known | Yes (CLRegion / Geofencing API + always-location permission) |
+| Background siren listening | No (AnalyserNode stops on lock/background) | Siren auto-start while page open only | Yes (microphone background mode + on-device classifier) |
+| Notification actions ("I'm safe" / "Send alert") | No (iOS web has no notification actions) | Tap notification to open the app | Yes (UNNotificationAction / Android actions wired to check-in functions) |
+| Other facial-expression triggers (F170) | No (no expression API; camera dies on lock) | Manual photo check-in; triple-tap stand-in | Yes (ARKit / ML Kit expression classifiers) |
 
 ## What a native phase would need (checklist, not a plan)
 
 - One codebase decision: Swift + Kotlin (two apps) or Flutter / React Native (one codebase, two stores). No decision made; cost it before choosing.
 - App Store + Play Store listings, privacy policy, and review — including a justification for background location, microphone, and camera permissions (both stores ask; "safety" alone is not always enough — the exact user-facing benefit must be stated).
-- Background modes declared and tested on real phones: location, audio (recording + speech), Bluetooth-central, remote notifications.
+- Background modes declared and tested on real phones: location, audio (recording + speech + siren listening, §17), Bluetooth-central, remote notifications.
 - Battery/heat budget measured on real devices for continuous listening + GPS + recording together.
+- Widget extension + App Group shared storage; decide what lock-screen state may show (§11) and get the lock-screen widget sizes right.
+- App Intents / Siri Shortcuts for the lock-screen start and the vocal shortcuts (F173, §12) — a shortcut that opens the page is not a native action.
+- Speech enrollment UX for the voiceprint (§13): 3–5 short samples, re-enrollment, on-device-only storage, fallback to word-only separation.
+- Personal Voice: the driver creates it in iOS Settings first; the app uses it via `AVSpeechSynthesizer` and tests it over car Bluetooth (§14).
+- On-device translation models downloaded per locale; offline test of the full Spanish matrix (§15).
+- Geofence "always" location permission justified in plain language; thresholds from the research (§16).
+- Notification actions wired to the silent-check-in functions, with duress handling (§18).
 - The web app stays live as the $0 no-install route; the native app is an addition, not a replacement. Features that exist in both must behave identically, and the server (Firestore + Cloud Functions + Twilio) is shared — it does not get rebuilt.
 
 ## Sources
 
 - Feature list F133–F147, F162–F163, F191: `docs/feature-list/stopspeak-complete-feature-list-2026-12-10.md`
+- Feature list F029/F132 (voice picker, Personal Voice badging, Live Speech), F042/F190 (Bluetooth + lock-screen labels), F168–F173 (wake word, silent triggers, gestures, safe words, patterns/PINs, widgets), F179–F180 (tone/escalation, visualizer), F192 (native app: speaker separation, geofence, Personal Voice authorisation, Apple Translation / ML Kit, battery), F194 (background behaviour): same file
+- Cloud Functions deployed Dec 10, 2026, Google secrets set: `functions/README.md`
 - Find My / Find Hub: no public API (verified Dec 10, 2026) — `docs/research/sharing-destinations-2026-12-10.md`, `docs/feature-list/...` F147
 - Battery / Send Last Location: `test-silent-checkin/test.html` (battery section, simulated) + F147
 - Sharing / Sheets / Drive routes: `docs/research/sharing-destinations-2026-12-10.md`
