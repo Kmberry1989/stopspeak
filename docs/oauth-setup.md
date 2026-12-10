@@ -1,6 +1,6 @@
 # StopSpeak — Google OAuth setup (Drive + Sheets)
 
-**Status: PREP ONLY — nothing here is created yet. Every step in this file needs Kyle signed in to Google.**
+**Status: Steps 1–4 DONE Dec 10, 2026 by Kyle in the console; Step 5 (wiring into the app) DONE the same day. Step 6 (Apps Script webhook) still open.**
 **Project: "My First Project", project ID `just-genius-423911-r8`** (same project already used for Firebase Auth / Firestore / Cloud Storage).
 **Date: Dec 10, 2026.**
 
@@ -13,7 +13,7 @@
 
 Decision already made (Dec 9–10): **CSV/PDF download + share sheet ship first ($0, no OAuth).** Drive/Sheets are opt-in, off by default, and the driver's own records — private by default, sharing is always the driver's action in Drive/Sheets, never StopSpeak's. StopSpeak must never change a file's sharing on its own.
 
-**Nothing in this file is a credential.** No Client ID, secret, or token exists yet, and none is invented here. The Client ID is created by Kyle in the console in Step 2 below.
+**The Client ID below is public by design** (it appears in the page source, like the Firebase `apiKey`). No client secret or access token is in this file — the secret was never used for the web app and must never be pasted here, in the repo, or in chat.
 
 ---
 
@@ -98,21 +98,20 @@ No billing change: Drive and Sheets API use is free; usage is governed by quotas
    - **The client secret is NOT needed for the web app and must never be put in the page.** The GIS token flow uses only the Client ID. Do not paste the secret into any repo file, Netlify setting, or chat message. If it is ever needed server-side, it goes into Firebase secrets (`firebase functions:secrets:set`), never into the repo.
 9. Click **OK**. The client now appears in the Credentials list as `StopSpeak Web`.
 
-**Record the result:** Client ID created on (date) ____, by (who) ____. The ID itself lives in the console — do not paste it into this doc or any repo file until it is wired into the app (Step 5).
+**Record the result:** Client ID created Dec 10, 2026, by Kyle — `983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com` (public ID; client secret NOT used and NOT recorded here). Origins: `https://stopspeak.netlify.app`, `http://localhost`. No redirect URIs. Consent: External, Testing, test user kylematthewberry@gmail.com.
 
 ---
 
 ## Step 5 — Where the Client ID goes in the app
 
-**NOT DONE — another agent owns `index.html`; this is the wiring spec for that agent.**
+**DONE Dec 10, 2026 — wired into `index.html` and `local-prototype/index.html` as `GOOGLE_OAUTH_CLIENT_ID` (v12q).**
 
-- **File:** `index.html` (live app). The local prototype (`local-prototype/index.html`) does **not** get Drive/Sheets — it is local-storage-only by design.
+- **File:** `index.html` (live app) and `local-prototype/index.html` (same Client ID placed there Dec 10, 2026). The local prototype remains local-storage-only for recordings by design — Drive upload is not offered there; the ID there is inert unless the private checklist is used.
 - **Field:** a new constant next to the existing `firebaseConfig` (around line 394 in `index.html`):
   ```js
   // Google Identity Services OAuth client for Drive (drive.file) + Sheets.
-  // Created in Google Cloud Console — see docs/oauth-setup.md.
-  // PLACEHOLDER ONLY — replace with the real Client ID from Step 4.
-  var GOOGLE_OAUTH_CLIENT_ID = 'YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com';
+  // Created in Google Cloud Console Dec 10, 2026 — see docs/oauth-setup.md.
+  var GOOGLE_OAUTH_CLIENT_ID = '983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com';
   ```
 - **How it is used:** the page loads the GIS library (`https://accounts.google.com/gsi/client`) and calls `google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_OAUTH_CLIENT_ID, scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/spreadsheets', callback: ... })`. The access token lives in memory only, expires in ~1 hour, and is never written to localStorage, IndexedDB, or the repo.
 - **Client ID is not a secret** — it is public by design (it appears in the page source, like the Firebase `apiKey` already embedded in `index.html`). The access token and any refresh token are the secrets, and they never go in the page.
@@ -141,11 +140,11 @@ This is the **cheaper interim route** for the Sheets row (F163) — it needs no 
 
 ## Checklist (for Kyle)
 
-- [ ] Step 1 — opened console, confirmed project `just-genius-423911-r8`
-- [ ] Step 2 — Drive API enabled, Sheets API enabled
-- [ ] Step 3 — consent screen: External, app name StopSpeak, home page set, `netlify.app` domain added, scopes `drive.file` + `spreadsheets` only, test users added, left in **Testing**
-- [ ] Step 4 — OAuth client `StopSpeak Web` created; origins added; no redirect URIs; Client ID copied (secret NOT used)
-- [ ] Step 5 — Client ID wired into `index.html` as `GOOGLE_OAUTH_CLIENT_ID` (placeholder replaced) — needs the agent that owns `index.html`
+- [x] Step 1 — opened console, confirmed project `just-genius-423911-r8` (Dec 10, 2026)
+- [x] Step 2 — Drive API enabled, Sheets API enabled (Dec 10, 2026)
+- [x] Step 3 — consent screen: External, app name StopSpeak, home page set, `netlify.app` domain added, scopes `drive.file` + `spreadsheets` only, test users added, left in **Testing** (Dec 10, 2026)
+- [x] Step 4 — OAuth client `StopSpeak Web` created; origins added; no redirect URIs; Client ID copied (secret NOT used) (Dec 10, 2026)
+- [x] Step 5 — Client ID wired into `index.html` + `local-prototype/index.html` as `GOOGLE_OAUTH_CLIENT_ID` (v12q, Dec 10, 2026)
 - [ ] Step 6 (interim) — Apps Script webhook deployed, URL pasted in Setup on the driver's phone only
 
 ## Sources

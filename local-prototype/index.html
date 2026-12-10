@@ -3418,7 +3418,7 @@ function nextBtn(label){ return '<button type="button" class="btn primary" data-
    StopSpeak — Dec 10, 2026 fold-in (v12n base, HEAD 78df3f3)
    1. Emergency / Resources (assets/emergency-resources.json)
    2. Pre-trip map layers: ALPR / cameras (Overpass/OSM) + INDOT WZDx
-   3. Real Google Drive export + Sheets append (GIS OAuth, placeholder ID)
+   3. Real Google Drive export + Sheets append (GIS OAuth, Client ID wired Dec 10, 2026)
    4. Optional audio visualizer (off by default, never labels a sound)
    5. Officer name/badge + outcome fields (opt-in, never invented)
    Nothing here auto-dials, auto-texts, auto-posts, or auto-sends anything.
@@ -3426,12 +3426,12 @@ function nextBtn(label){ return '<button type="button" class="btn primary" data-
    ========================================================================== */
 
 /* ---------- Google Identity Services (Drive + Sheets) ---------- */
-/* Placeholder only — replace with the real Client ID from Google Cloud
-   Console (docs/oauth-setup.md Step 4). While this placeholder is here,
-   every Drive/Sheets button honestly says "Not connected" and does
-   nothing fake. The Client ID is public by design; the access token
-   lives in memory only and is never written to storage. */
-var GOOGLE_OAUTH_CLIENT_ID = "YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com";
+/* Real Client ID wired Dec 10, 2026 (docs/oauth-setup.md Step 5) —
+   OAuth client "StopSpeak Web", origins stopspeak.netlify.app +
+   localhost, scopes drive.file + spreadsheets, consent in Testing.
+   The Client ID is public by design; the access token lives in memory
+   only and is never written to storage. */
+var GOOGLE_OAUTH_CLIENT_ID = "983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com";
 var DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 var SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 var googleToken = null, googleTokenClient = null, googleMsg = "", driveExportMsg = "", sheetsMsg = "";

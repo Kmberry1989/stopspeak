@@ -3126,7 +3126,7 @@ var steps = [
   }},
  {id:"safetyDriveExport", when:function(){ return PRIVATE_OPTIONS; }, title:"Also save a copy to Google Drive after a stop?", body:function(){
     return opts("safetyDriveExport",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">Not active in the web prototype yet — it needs Google sign-in and a server step to upload reliably. Your choice is saved for when it is built. Only the narrow drive.file scope would ever be used — files this app creates, never your whole Drive. Sharing a Drive file is always your action in Drive, afterwards.</p>';
+      '<p class="note">Now connectable: tap \u201cConnect Google Drive / Sheets\u201d in the sharing checklist and sign in (drive.file scope — files this app creates, never your whole Drive). A server step is still the reliable route for uploads after the phone closes. Sharing a Drive file is always your action in Drive, afterwards.</p>';
   }},
  {id:"safetySend", when:function(){ return !!profile.contactName.trim() && safetySendTriggersShown().some(function(t){ return profile[t.on]==="yes"; }); }, title:"Send status updates to your contact?", body:function(){ return safetySendStepHtml(); }},
  {id:"shareLists", when:function(){ return !!profile.contactName.trim(); }, title:"What may be shared with each contact?", body:function(){ return shareListsStepHtml(); }},
@@ -3163,7 +3163,7 @@ var steps = [
    sharing silently; the driver confirms in Drive or taps Send. */
  {id:"driveUpload", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
     return opts("driveUpload",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">After a stop, the recording, the log, and the report card go to BOTH Firebase Storage (existing — only if you picked “Phone and upload” and you are signed in) AND Google Drive (new). Same files, timestamped names. Drive upload needs Google sign-in, the narrow drive.file scope (files this app creates, never your whole Drive), and network. Drive is not connected yet — this saves your choice, and the upload starts working once Drive is connected.</p>' +
+      '<p class="note">After a stop, the recording, the log, and the report card go to BOTH Firebase Storage (existing — only if you picked “Phone and upload” and you are signed in) AND Google Drive (new). Same files, timestamped names. Drive upload needs Google sign-in, the narrow drive.file scope (files this app creates, never your whole Drive), and network. Tap \u201cConnect Google Drive / Sheets\u201d in the sharing checklist to connect — your choice is saved, and uploads start once you are connected.</p>' +
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so Drive upload is not available here — your choice is saved for the main app.</p>' : "");
   }},
  {id:"recordingDisclosure", title:"Tell the officer you are recording?", body:function(){
@@ -3305,7 +3305,7 @@ function sharingChecklistHtml(){
     profile.storage === "upload" ? "On — Phone and upload (only when signed in)" : "Off — Phone only", "");
   h += row("Google Drive upload",
     profile.driveUpload === "yes"
-      ? "On — waiting for Drive to be connected (Google sign-in + drive.file scope + network still needed)"
+      ? "On — connect Drive in the checklist below (Google sign-in + drive.file scope + network) and uploads start"
       : "Off", "");
   h += row("Google Drive connection",
     googleStatusText() + (googleMsg ? " " + googleMsg : ""),
@@ -3418,7 +3418,7 @@ function nextBtn(label){ return '<button type="button" class="btn primary" data-
    StopSpeak — Dec 10, 2026 fold-in (v12n base, HEAD 78df3f3)
    1. Emergency / Resources (assets/emergency-resources.json)
    2. Pre-trip map layers: ALPR / cameras (Overpass/OSM) + INDOT WZDx
-   3. Real Google Drive export + Sheets append (GIS OAuth, placeholder ID)
+   3. Real Google Drive export + Sheets append (GIS OAuth, Client ID wired Dec 10, 2026)
    4. Optional audio visualizer (off by default, never labels a sound)
    5. Officer name/badge + outcome fields (opt-in, never invented)
    Nothing here auto-dials, auto-texts, auto-posts, or auto-sends anything.
@@ -3426,12 +3426,12 @@ function nextBtn(label){ return '<button type="button" class="btn primary" data-
    ========================================================================== */
 
 /* ---------- Google Identity Services (Drive + Sheets) ---------- */
-/* Placeholder only — replace with the real Client ID from Google Cloud
-   Console (docs/oauth-setup.md Step 4). While this placeholder is here,
-   every Drive/Sheets button honestly says "Not connected" and does
-   nothing fake. The Client ID is public by design; the access token
-   lives in memory only and is never written to storage. */
-var GOOGLE_OAUTH_CLIENT_ID = "YOUR_GOOGLE_OAUTH_CLIENT_ID.apps.googleusercontent.com";
+/* Real Client ID wired Dec 10, 2026 (docs/oauth-setup.md Step 5) —
+   OAuth client "StopSpeak Web", origins stopspeak.netlify.app +
+   localhost, scopes drive.file + spreadsheets, consent in Testing.
+   The Client ID is public by design; the access token lives in memory
+   only and is never written to storage. */
+var GOOGLE_OAUTH_CLIENT_ID = "983849907639-dch27371enagrib45nsvd2cdap5mlsdv.apps.googleusercontent.com";
 var DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 var SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 var googleToken = null, googleTokenClient = null, googleMsg = "", driveExportMsg = "", sheetsMsg = "";
@@ -4702,7 +4702,7 @@ function render(){
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
-      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
+      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope — connect it in the sharing checklist (Client ID wired Dec 10, 2026); Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
       '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is on the sign-in screen, next to Google and email — same redirect-on-iPhone rule as Google. It needs a Meta app + the Facebook provider enabled in Firebase (docs/facebook-setup.md); until then it honestly says the method isn’t turned on. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
