@@ -1,12 +1,12 @@
 # StopSpeak — Firebase Cloud Functions
 
-**SCAFFOLD — NOT DEPLOYED.** This directory is a starting skeleton (Dec 10, 2026). Nothing here has been deployed, tested against the real project, or given a secret. Do not treat any of it as live.
+**CODE COMPLETE — NOT DEPLOYED.** The deploy-time TODOs were finished Dec 10, 2026 (v12u): `appendStopToSheets` reads the Sheet ID from Firestore, `uploadToDrive` is a real resumable upload, the silent-check-in escalation is wired, and `sendStopAlert` loads contacts + wording from Firestore. Nothing here has been deployed, tested against the real project, or given a secret. Do not treat any of it as live.
 
 ## Files
 
 | File | What |
 |---|---|
-| `index.js` | Four functions: `appendStopToSheets`, `uploadToDrive`, `startSilentCheckIn` / `silentCheckIn` / `runSilentCheckInSweep`, `sendStopAlert` (Twilio). Each is marked with its TODOs. `uploadToDrive`'s resumable upload body is not yet written — it throws `unimplemented` on purpose rather than pretending to work. |
+| `index.js` | Seven callables/scheduled functions: `appendStopToSheets`, `uploadToDrive` (real resumable Drive upload, 8 MB chunks, streams from Cloud Storage), `startSilentCheckIn` / `silentCheckIn` / `runSilentCheckInSweep` (duress + missed-deadline escalation via the shared `sendStopAlertInternal`), `sendStopAlert` (Twilio SMS to profile contacts only, message built server-side). |
 | `package.json` | Deps: `firebase-admin`, `firebase-functions`, `googleapis`, `twilio`. Node 18. Private — this package is never published. |
 | `apps-script-webhook.js` | The **interim** Sheets route (no server needed): paste into the driver's Sheet → Extensions → Apps Script → deploy as a web app. Full steps in `docs/oauth-setup.md` §6. |
 | `.gitignore` | Blocks `.env`, service-account keys, and `node_modules/` from ever being committed. |
@@ -17,17 +17,18 @@ Firebase project **"My First Project"**, ID `just-genius-423911-r8` (Blaze pay-a
 
 ## Deploy checklist (needs Kyle)
 
-1. `cd functions && npm install`
+1. `cd functions && npm install` — done Dec 10, 2026 in this sandbox (dependency tree resolves; `node_modules/` is git-ignored and stays local).
 2. Set secrets — **interactive, never in the repo, never in a file:**
    ```
    firebase functions:secrets:set TWILIO_ACCOUNT_SID
    firebase functions:secrets:set TWILIO_AUTH_TOKEN
    firebase functions:secrets:set TWILIO_MESSAGING_SERVICE_SID
    firebase functions:secrets:set GOOGLE_OAUTH_REFRESH_TOKEN
+   firebase functions:secrets:set GOOGLE_OAUTH_CLIENT_SECRET
    ```
-   Twilio values come from `docs/twilio-setup.md` Step 4. The Google refresh token comes from the OAuth consent flow in `docs/oauth-setup.md` (server phase only — obtained once with offline access).
-3. Finish the TODOs in `index.js` first: load contacts + templates from Firestore in `sendStopAlert` (never trust contact lists sent by the caller); implement the resumable Drive upload in `uploadToDrive`; wire the escalation call in `runSilentCheckInSweep`.
-4. `firebase deploy --only functions` from the repo root.
+   Twilio values come from `docs/twilio-setup.md` Step 4. The Google refresh token comes from the OAuth consent flow in `docs/oauth-setup.md` (server phase only — obtained once with offline access). **GOOGLE_OAUTH_CLIENT_SECRET is a 5th secret added Dec 10, 2026 (v12u):** exchanging a refresh token for an access token server-side requires the OAuth client's secret. It comes from Google Cloud Console → APIs & Services → Credentials → the `StopSpeak Web` OAuth client (it was shown once at creation; if lost, the console lets Kyle reset/regenerate it). The Client ID is public and already in the code; the secret must never go in the repo, the page, or chat.
+3. ~~Finish the TODOs in `index.js` first~~ — **DONE Dec 10, 2026 (v12u).** `sendStopAlert` loads contacts + message wording from Firestore (never trusts the caller); `uploadToDrive` is a real resumable upload; the escalation call in `runSilentCheckInSweep` + duress path is wired.
+4. `firebase deploy --only functions` from the repo root. **BLOCKED in this sandbox: Firebase CLI cannot authenticate here** (`firebase login` fails on configstore permissions). Run it from Kyle's own machine, or from Cloud Shell signed in as Kyle (the route used before for Firestore rules).
 5. Live test, in order: one Sheets row append (check for no duplicate on retry), one Drive upload (check the file opens), one test SMS to Kyle's own verified number (check the Firestore log says "sent" only after Twilio confirms).
 
 ## Rules this scaffold follows (do not break them)
