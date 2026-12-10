@@ -149,6 +149,12 @@ a.menu-btn{text-decoration:none;color:inherit}
   padding:8px 14px;font-weight:700;min-height:54px}
 .badge{display:inline-block;background:var(--amber);color:var(--amber-ink);border-radius:999px;
   padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
+/* v12k: voice-picker filters — two columns, search full width. */
+.voice-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 2px 10px}
+.voice-filters label{display:block;font-size:13px;font-weight:700;color:var(--muted)}
+.voice-filters select,.voice-filters input{width:100%;min-height:44px;border:2px solid var(--line);
+  border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px;padding:6px 8px;margin-top:3px}
+.voice-filters .wide{grid-column:1/-1}
 .rate-box{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 14px;margin-top:4px}
 .rate-row{display:flex;align-items:center;gap:12px}
 .rate-row input[type=range]{flex:1;min-width:0;min-height:44px;accent-color:var(--navy2)}
@@ -931,16 +937,72 @@ function spanishLineFor(t){
   return ES_LINES[t.id] || null;
 }
 
-/* voices: every voice the device offers, via speechSynthesis.getVoices() */
+/* voices: every voice the device offers, via speechSynthesis.getVoices()
+   v12k: geography-first picker — voices are grouped by PLACE first
+   ("United States \u2014 English"), not by locale code, with filters above
+   the list. Filter first, then page, so a group header never strands
+   alone at the bottom of a page: a header is only ever rendered directly
+   above a voice on the same page. */
 var voicePage = 0, lastVoiceList = [];
+/* Session-only picker filters (not saved in the profile): language,
+   region (only regions actually on this device), type, name search. */
+var voiceFilter = {lang:"all", region:"all", type:"all", q:""};
+function voiceLangBase(v){ return String((v && v.lang) || "").split(/[-_]/)[0].toLowerCase(); }
+function voiceRegion(v){
+  /* Region subtag of the locale: en-US -> US, es-MX -> MX, es-419 -> 419
+     (Latin America). Skips script subtags (zh-Hant-TW -> TW). "" when the
+     locale carries no region. */
+  var parts = String((v && v.lang) || "").split(/[-_]/);
+  for(var i = parts.length - 1; i >= 1; i--){
+    if(/^[A-Za-z]{2}$/.test(parts[i])) return parts[i].toUpperCase();
+    if(/^[0-9]{3}$/.test(parts[i])) return parts[i];
+  }
+  return "";
+}
+var _regionNames = null;
+function regionDisplay(code){
+  if(!code) return "";
+  try{
+    if(window.Intl && Intl.DisplayNames){
+      if(!_regionNames)
+        _regionNames = new Intl.DisplayNames([profile.language === "es" ? "es" : "en"], {type:"region"});
+      var n = _regionNames.of(code);
+      if(n) return n;
+    }
+  }catch(e){}
+  return code;
+}
+function voiceGroupKey(v){ return voiceLangBase(v) + "|" + voiceRegion(v); }
+function voiceGroupLabel(v){
+  var base = voiceLangBase(v), region = voiceRegion(v);
+  var langName = langDisplay(base);
+  return region ? regionDisplay(region) + " \u2014 " + langName : langName;
+}
+function voiceGroupRank(v){
+  /* Driver's own language first; United States first within English;
+     then regions A-Z by place name. */
+  var base = voiceLangBase(v), region = voiceRegion(v);
+  return {
+    langFirst: base === (profile.language || "en") ? 0 : 1,
+    langName: langDisplay(base),
+    usFirst: (base === "en" && region === "US") ? 0 : 1,
+    regionName: regionDisplay(region) || ""
+  };
+}
 function allVoices(){
   var list = [];
   try{
     if("speechSynthesis" in window) list = window.speechSynthesis.getVoices() || [];
   }catch(e){ list = []; }
   list = list.slice().sort(function(a, b){
-    var la = (a.lang || "").toLowerCase(), lb = (b.lang || "").toLowerCase();
-    if(la !== lb) return la < lb ? -1 : 1;
+    var ra = voiceGroupRank(a), rb = voiceGroupRank(b);
+    if(ra.langFirst !== rb.langFirst) return ra.langFirst - rb.langFirst;
+    if(ra.langName !== rb.langName) return ra.langName < rb.langName ? -1 : 1;
+    if(ra.usFirst !== rb.usFirst) return ra.usFirst - rb.usFirst;
+    if(ra.regionName !== rb.regionName) return ra.regionName < rb.regionName ? -1 : 1;
+    /* Personal Voice pinned at the top of its region group. */
+    var pa = isPersonalVoice(a) ? 0 : 1, pb = isPersonalVoice(b) ? 0 : 1;
+    if(pa !== pb) return pa - pb;
     return String(a.name).localeCompare(String(b.name));
   });
   lastVoiceList = list;
@@ -971,6 +1033,51 @@ function chosenVoice(){
   }
   return bestVoiceFor(profile.language);
 }
+function voiceRegionsOnDevice(){
+  /* Regions actually on this device, within the current Language filter,
+     A-Z by place name — these are the Region filter's options. */
+  var seen = {}, out = [];
+  allVoices().forEach(function(v){
+    if(voiceFilter.lang !== "all" && voiceLangBase(v) !== voiceFilter.lang) return;
+    var r = voiceRegion(v);
+    if(r && !seen[r]){ seen[r] = 1; out.push(r); }
+  });
+  out.sort(function(a, b){ return regionDisplay(a).localeCompare(regionDisplay(b)); });
+  return out;
+}
+function filteredVoices(){
+  var q = String(voiceFilter.q || "").trim().toLowerCase();
+  return allVoices().filter(function(v){
+    if(voiceFilter.lang !== "all" && voiceLangBase(v) !== voiceFilter.lang) return false;
+    if(voiceFilter.region !== "all" && voiceRegion(v) !== voiceFilter.region) return false;
+    if(voiceFilter.type === "local" && !v.localService) return false;
+    if(voiceFilter.type === "personal" && !isPersonalVoice(v)) return false;
+    if(voiceFilter.type === "default" && !v.default) return false;
+    if(q && String(v.name || "").toLowerCase().indexOf(q) === -1) return false;
+    return true;
+  });
+}
+function voiceFiltersActive(){
+  return voiceFilter.lang !== "all" || voiceFilter.region !== "all" ||
+    voiceFilter.type !== "all" || String(voiceFilter.q || "").trim() !== "";
+}
+function applyVoiceFilter(el, keepFocus){
+  /* Wired in render() for [data-vfilter] controls. Changing Language
+     resets Region (its options come from the new language's voices). */
+  var k = el.dataset.vfilter;
+  voiceFilter[k] = el.value;
+  if(k === "lang") voiceFilter.region = "all";
+  voicePage = 0;
+  render();
+  if(keepFocus){
+    var next = document.querySelector('[data-vfilter="q"]');
+    if(next){
+      next.focus();
+      var len = next.value.length;
+      try{ next.setSelectionRange(len, len); }catch(e){}
+    }
+  }
+}
 function setLanguage(lang){
   profile.language = lang;
   /* Pick a matching voice automatically: a hand-picked voice in the old
@@ -979,6 +1086,9 @@ function setLanguage(lang){
      (profile.voiceLang || "").toLowerCase().indexOf(lang) !== 0){
     profile.voiceURI = ""; profile.voiceName = ""; profile.voiceLang = "";
   }
+  /* Re-aim the picker at the new language: its regions differ. */
+  voiceFilter.lang = lang;
+  voiceFilter.region = "all";
   voicePage = 0;
 }
 function langDisplay(lang){
@@ -992,24 +1102,71 @@ function langDisplay(lang){
   return lang;
 }
 var VOICES_PER_PAGE = 4;
+function voiceFiltersHtml(){
+  var regions = voiceRegionsOnDevice();
+  var langOpts = [["all","All languages"],["en","English"],["es","Spanish"]];
+  var typeOpts = [["all","All types"],["local","On device only"],["personal","Personal Voice only"],["default","Default only"]];
+  var h = '<div class="voice-filters">' +
+    '<label>Language<select data-vfilter="lang" aria-label="Filter by language">' +
+    langOpts.map(function(o){
+      return '<option value="'+o[0]+'"'+(voiceFilter.lang===o[0]?" selected":"")+'>'+esc(o[1])+'</option>';
+    }).join("") + '</select></label>' +
+    '<label>Region<select data-vfilter="region" aria-label="Filter by region">' +
+    '<option value="all"'+(voiceFilter.region==="all"?" selected":"")+'>All regions</option>' +
+    regions.map(function(r){
+      return '<option value="'+esc(r)+'"'+(voiceFilter.region===r?" selected":"")+'>'+esc(regionDisplay(r))+'</option>';
+    }).join("") + '</select></label>' +
+    '<label>Type<select data-vfilter="type" aria-label="Filter by voice type">' +
+    typeOpts.map(function(o){
+      return '<option value="'+o[0]+'"'+(voiceFilter.type===o[0]?" selected":"")+'>'+esc(o[1])+'</option>';
+    }).join("") + '</select></label>' +
+    '<label class="wide">Search by name<input type="search" data-vfilter="q" aria-label="Search voices by name" ' +
+    'placeholder="e.g. Samantha" value="'+esc(voiceFilter.q)+'" autocomplete="off"></label>' +
+    '</div>';
+  return h;
+}
 function voicePickerHtml(){
   var list = allVoices();
+  /* A Region picked under a previous Language filter may no longer exist
+     on this device — drop it rather than showing a blank select. */
+  if(voiceFilter.region !== "all" && voiceRegionsOnDevice().indexOf(voiceFilter.region) === -1)
+    voiceFilter.region = "all";
+  var filtered = filteredVoices();
   var chosen = chosenVoice();
   var auto = !(profile.voiceURI || profile.voiceName);
-  var items = [{auto:true}].concat(list.map(function(v, i){ return {voice:v, index:i}; }));
-  var pages = Math.max(1, Math.ceil(items.length / VOICES_PER_PAGE));
-  if(voicePage >= pages) voicePage = pages - 1;
-  if(voicePage < 0) voicePage = 0;
-  var start = voicePage * VOICES_PER_PAGE;
-  var slice = items.slice(start, start + VOICES_PER_PAGE);
+  var fRegions = {};
+  filtered.forEach(function(v){ var r = voiceRegion(v); if(r) fRegions[r] = 1; });
+  var regionCount = Object.keys(fRegions).length;
+  var countText = (voiceFiltersActive()
+    ? filtered.length + " of " + list.length + " voices"
+    : list.length + " voices") + " \u00b7 " + regionCount +
+    (regionCount === 1 ? " region" : " regions");
   var html = '<div class="voice-head"><span class="chosen">Chosen: ' +
-    esc(chosen ? chosen.name + " (" + chosen.lang + ")" + (auto ? " · automatic" : "") : "automatic") +
-    '</span><span class="page">' + (list.length ? list.length + " voices" : "") + '</span></div>';
+    esc(chosen ? chosen.name + " (" + chosen.lang + ")" + (auto ? " \u00b7 automatic" : "") : "automatic") +
+    '</span><span class="page">' + esc(countText) + '</span></div>';
+  html += voiceFiltersHtml();
+  if(voiceFiltersActive()){
+    html += '<div class="pager"><button type="button" data-act="voice-clear-filters">Clear filters</button></div>';
+  }
   if(!list.length){
     html += '<p class="note">No voices found yet. They can take a moment to load.</p>' +
       '<div class="pager"><button type="button" data-act="voice-refresh">Refresh voices</button></div>';
   } else {
-    var lastLang = null;
+    /* Filter first, then page: items are [Automatic] + filtered voices,
+       4 per page. A group header is rendered directly above the first
+       voice of its group ON THE SAME PAGE (repeating the header when a
+       group continues onto the next page), so a header can never strand
+       alone at the bottom of a page. data-idx stays the index into the
+       full list (lastVoiceList), so pick/test keep working. */
+    var items = [{auto:true}].concat(filtered.map(function(v){
+      return {voice:v, index:lastVoiceList.indexOf(v)};
+    }));
+    var pages = Math.max(1, Math.ceil(items.length / VOICES_PER_PAGE));
+    if(voicePage >= pages) voicePage = pages - 1;
+    if(voicePage < 0) voicePage = 0;
+    var start = voicePage * VOICES_PER_PAGE;
+    var slice = items.slice(start, start + VOICES_PER_PAGE);
+    var lastGroup = null;
     slice.forEach(function(item){
       if(item.auto){
         html += '<div class="voice-group">Automatic</div>' +
@@ -1018,13 +1175,14 @@ function voicePickerHtml(){
           '<span class="vmeta">Picks a ' + (profile.language === "es" ? "Spanish" : "English") +
           ' voice for you</span></button>' +
           '<button type="button" class="voice-test" data-act="voice-test-auto">Test</button></div>';
-        lastLang = null;
+        lastGroup = null;
         return;
       }
       var v = item.voice;
-      if(v.lang !== lastLang){
-        html += '<div class="voice-group">' + esc(langDisplay(v.lang)) + " · " + esc(v.lang) + '</div>';
-        lastLang = v.lang;
+      var g = voiceGroupKey(v);
+      if(g !== lastGroup){
+        html += '<div class="voice-group">' + esc(voiceGroupLabel(v)) + '</div>';
+        lastGroup = g;
       }
       var picked = !auto && chosen && v.voiceURI === chosen.voiceURI && v.name === chosen.name;
       var meta = [v.lang, v.localService ? "On device" : "Network"];
@@ -1034,16 +1192,19 @@ function voicePickerHtml(){
         'data-idx="'+item.index+'" aria-pressed="'+!!picked+'">' +
         '<span class="vname">' + esc(v.name) +
         (isPersonalVoice(v) ? '<span class="badge">Personal Voice</span>' : "") + '</span><br>' +
-        '<span class="vmeta">' + esc(meta.join(" · ")) + '</span></button>' +
+        '<span class="vmeta">' + esc(meta.join(" \u00b7 ")) + '</span></button>' +
         '<button type="button" class="voice-test" data-act="voice-test" data-idx="'+item.index+'">Test</button></div>';
     });
+    if(!filtered.length){
+      html += '<p class="note">No voices match these filters.</p>';
+    }
     html += '<div class="pager">' +
-      '<button type="button" data-act="voice-prev"'+(voicePage===0?" disabled":"")+'>‹ Previous voices</button>' +
-      '<button type="button" data-act="voice-next"'+(voicePage>=pages-1?" disabled":"")+'>More voices ›</button></div>' +
+      '<button type="button" data-act="voice-prev"'+(voicePage===0?" disabled":"")+'>\u2039 Previous voices</button>' +
+      '<button type="button" data-act="voice-next"'+(voicePage>=pages-1?" disabled":"")+'>More voices \u203a</button></div>' +
       '<p class="note" style="text-align:center">Page ' + (voicePage+1) + " of " + pages + '</p>';
   }
   html += '<p class="note">On iPhone, your Personal Voice appears here if you created one in ' +
-    'Settings &gt; Accessibility &gt; Personal Voice. Live Speech is an iPhone system feature — ' +
+    'Settings &gt; Accessibility &gt; Personal Voice. Live Speech is an iPhone system feature \u2014 ' +
     'type in any app and it speaks with your voice. On Android, this list shows the Google TTS ' +
     'voices installed on the device.</p>';
   return html;
@@ -2786,6 +2947,11 @@ function setScreen(where, pct, mainHtml, footerHtml){
       }
       markProfileDirty();
     });
+  });
+  document.querySelectorAll("[data-vfilter]").forEach(function(el){
+    el.addEventListener("change", function(){ applyVoiceFilter(el, false); });
+    if(el.dataset.vfilter === "q")
+      el.addEventListener("input", function(){ applyVoiceFilter(el, true); });
   });
   document.querySelectorAll("[data-auth]").forEach(function(el){
     el.addEventListener("input", function(){
@@ -4976,6 +5142,7 @@ document.addEventListener("click", function(e){
   else if(act === "test-rate"){ testSpeechRate(); }
   else if(act === "voice-prev"){ voicePage--; render(); }
   else if(act === "voice-next"){ voicePage++; render(); }
+  else if(act === "voice-clear-filters"){ voiceFilter = {lang:"all", region:"all", type:"all", q:""}; voicePage = 0; render(); }
   else if(act === "voice-refresh"){ allVoices(); render(); }
   if(["opt","handsfree-toggle","siren-toggle","voice-pick","voice-auto","confirm-firearm","preset-note"].indexOf(act) !== -1) markProfileDirty();
 });
@@ -4983,6 +5150,11 @@ if("speechSynthesis" in window){
   try{
     window.speechSynthesis.onvoiceschanged = function(){
       allVoices();
+      /* Voices reloaded: a Region picked earlier may be gone — drop it
+         rather than filtering the list to nothing. */
+      if(voiceFilter.region !== "all" &&
+         voiceRegionsOnDevice().indexOf(voiceFilter.region) === -1)
+        voiceFilter.region = "all";
       if(view.name === "setup" && view.id === "voice") render();
     };
   }catch(e){}
