@@ -4868,6 +4868,15 @@ function earlyWatchReset(){
 }
 function earlyWatchHtml(){
   if(!earlyWatch || !earlyWatch.visible) return "";
+  var es = profile.language === "es";
+  if(es) return '<div class="watch-box"><div class="amb-q">Al inicio de esta detención \u2014 ' +
+    earlyWatch.orders + ' órdenes en los primeros ' + EARLY_WATCH.windowSec +
+    ' segundos, y aún no se ha dicho el motivo.</div>' +
+    '<p class="amb-note">Las investigaciones muestran que las detenciones que empiezan así tienen más probabilidad de escalar. Esto es una sugerencia, no una predicción. Respuesta tranquila sugerida \u2014 tóquela para decirla, o descártela:</p>' +
+    '<button type="button" class="menu-btn amb-opt" data-act="early-watch-say">' +
+    '<b>Decirlo: \u201cNo lo sé, oficial. Por favor, dígamelo.\u201d</b><br>' +
+    '<span class="amb-note">Pide el motivo, con calma. No admite nada.</span></button>' +
+    '<button type="button" class="menu-btn" data-act="early-watch-dismiss">Descartar \u2014 no decirlo</button></div>';
   return '<div class="watch-box"><div class="amb-q">Early in this stop \u2014 ' +
     earlyWatch.orders + ' orders in the first ' + EARLY_WATCH.windowSec +
     ' seconds, and no reason stated yet.</div>' +

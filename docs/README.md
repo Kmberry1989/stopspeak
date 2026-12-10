@@ -8,7 +8,7 @@ Attorney review is set aside until public release (Kyle, Dec 10, 2026) — it is
 
 ## Feature list — the complete inventory
 
-- `feature-list/stopspeak-complete-feature-list-2026-12-10.pdf` (43 pp) and `.md` — **200 features, F001–F200**: 132 LIVE (v12–v12j), 16 TEST-only, 46 QUEUED, 6 RESEARCH. Each entry: what it does, where it lives, default on/off, what still needs a phone test.
+- `feature-list/stopspeak-complete-feature-list-2026-12-10.pdf` (43 pp) and `.md` — **200 features, F001–F200**: 141 LIVE, 16 TEST-only, 37 QUEUED, 6 RESEARCH (corrected Dec 10, 2026 — F174–F177, F181–F184, F187 were wrongly QUEUED; they are LIVE in v12l/v12v/v12x. The PDF twin is a snapshot and still shows the old counts). Each entry: what it does, where it lives, default on/off, what still needs a phone test.
 - `feature-list/shots/` — 11 real headless screenshots (390×844 portrait): sign-in, setup, Ready, drive/Stop Clock, live stop, live trigger, log/Stop Score, report card, About, silent check-in test. No landscape shots yet. Known issue in shot 09: the Report Card Stop Score box is dark-on-dark, low contrast.
 
 ## Costs and membership
