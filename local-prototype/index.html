@@ -84,6 +84,8 @@ footer{flex:none;display:flex;gap:10px;padding:10px max(18px,env(safe-area-inset
 .ready-opening{font-size:17.5px}
 .timer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .timer{font-family:"IBM Plex Mono",monospace;font-size:32px;font-weight:700;line-height:1}
+.timer-wrap{display:flex;flex-direction:column}
+.timer-label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#b9cfdd;font-weight:700}
 .timer-row .meta{color:var(--muted);font-size:13.5px;text-align:right}
 .says-box{background:var(--navy);color:#fff;border-radius:18px;padding:13px 16px}
 .says-box .who{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#b9cfdd;font-weight:700}
@@ -193,6 +195,14 @@ a.menu-btn{text-decoration:none;color:inherit}
 .hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
 .amb-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:12px 14px;margin:10px 0}
 .watch-box{background:#2a1a08;border:2px solid #b45309;border-radius:14px;padding:12px 14px;margin:10px 0}
+.score-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0}
+.score-head{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;font-weight:700}
+.score-head b{font-size:34px}
+.score-head small{font-size:16px}
+.score-factor{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.score-factor small{color:var(--muted)}
+.score-factor b{white-space:nowrap}
+.score-disclaimer{font-size:12px;line-height:1.45;color:var(--muted);margin:10px 0 0}
 .siren-overlay{position:fixed;inset:0;z-index:50;background:rgba(10,10,20,.92);display:flex;align-items:center;justify-content:center;padding:20px}
 .siren-overlay[hidden]{display:none}
 .siren-box{background:#2a1a08;border:3px solid #b45309;border-radius:18px;padding:22px 18px;max-width:420px;width:100%;text-align:center;color:#fff}
@@ -1085,7 +1095,7 @@ function speakWith(text, voice, onDone){
     else u.lang = profile.language === "es" ? "es-ES" : "en-US";
     var done = false;
     var finish = function(){
-      if(done) return; done = true; speechActive = false;
+      if(done) return; done = true; speechActive = false; noteActivity();
       if(speechTimer){ clearTimeout(speechTimer); speechTimer = null; }
       hfResumeAfterSpeech();
       if(onDone) onDone();
@@ -1104,7 +1114,7 @@ function speakWith(text, voice, onDone){
   }catch(e){ speechActive = false; hfResumeAfterSpeech(); if(onDone) onDone(); }
 }
 function speak(text, force, onDone){
-  lastLine = text;
+  lastLine = text; noteActivity();
   if(!force && (profile.commStyle !== "speak")){ if(onDone) onDone(); return; }
   if(!speechOn || silentMode){ if(onDone) onDone(); return; }
   speakWith(text, chosenVoice(), onDone);
@@ -1333,8 +1343,8 @@ function hfStartListening(){
         if(r.isFinal) finalText += r[0].transcript;
         else interim += r[0].transcript;
       }
-      if(interim){ hf.lastInterim = interim.trim(); hfUpdateDom(); }
-      if(finalText && finalText.trim()) hfHandleTranscript(finalText.trim());
+      if(interim){ hf.lastInterim = interim.trim(); noteActivity(); hfUpdateDom(); }
+      if(finalText && finalText.trim()){ hfHandleTranscript(finalText.trim()); noteActivity(); }
     };
     rec.onerror = function(ev){
       var err = ev && ev.error ? String(ev.error) : "";
@@ -1488,6 +1498,10 @@ function hfHandleUserCommand(text){
 function hfHandleTranscript(raw){
   var text = String(raw || "").trim();
   if(!text || !stop || stop.endedAt) return;
+  /* NOTE: do NOT noteActivity() here — pushLogEntry measures the silence
+     gap from the last activity BEFORE this transcript, and noting it
+     first would erase the gap. Activity is noted in onresult, after
+     this handler returns. */
   hf.lastHeard = text; hf.lastInterim = "";
   var norm = hfNormalize(text);
   /* 1. Wake-word user commands first — never match these as officer lines. */
@@ -1529,6 +1543,7 @@ function hfHandleTranscript(raw){
   var trig = TRIGGERS.filter(function(x){ return x.id === best.id; })[0];
   if(!trig && best.id.charAt(0) === "X") trig = customPseudo(best.id);
   if(!trig) return;
+  if(best.id === "A7" && stop){ stop.reasonStatedText = text; stop.reasonStatedAt = elapsed(); }
   hf.lastTriggerId = best.id; hf.lastTriggerAt = now;
   hf.lastMatch = "Matched " + best.id + " (" + trig.officer + ") — heard “" + text + "”";
   fireTrigger(trig);
@@ -2403,6 +2418,193 @@ function fmtElapsed(s){ var m = Math.floor(s/60), r = s%60;
 function fmtClock(d){ return d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}); }
 function elapsed(){ return stop ? (stop.tick || 0) : 0; }
 
+/* ---------- v12j: silence log, minute timestamps, Stop Score, report card ----------
+   Silence: no spoken trigger, no app speech, and no detected speech /
+   transcript in a window. A silence of 5 seconds or more is logged as
+   its own line "(Silence — N seconds)" with the timestamp when it was
+   noted. Silences under 5 seconds are not logged.
+   Minute timestamps: every log entry carries a full wall-clock
+   timestamp with seconds and timezone (fmtWall), and a MINUTE marker
+   is inserted when each one-minute interval passes.
+   Stop Score: a personal reflection / de-escalation review, 0-100,
+   from ONLY what the app observed/logged. It is NOT an official
+   rating, NOT evidence or proof of wrongdoing by any party, has no
+   jurisdiction and no grounds in court, and is not a legal basis.
+   Factors are listed with the score, in fine print, every time. */
+function fmtWall(ms){
+  try{
+    return new Date(ms).toLocaleString("en-US", {month:"short", day:"numeric",
+      hour:"2-digit", minute:"2-digit", second:"2-digit", timeZoneName:"short"});
+  }catch(e){ return new Date(ms).toLocaleString(); }
+}
+function fmtWallForEntry(u){
+  if(u && u.wall) return fmtWall(u.wall);
+  if(stop && stop.createdAt != null) return fmtWall(stop.createdAt + ((u && u.tick) || 0) * 1000);
+  return "";
+}
+function noteActivity(){
+  if(stop && !stop.endedAt) stop.lastActivitySec = elapsed();
+}
+function checkMinuteBoundary(now, wall){
+  if(!stop || stop.endedAt) return;
+  var m = Math.floor(now / 60);
+  while((stop.lastMinuteMarked || 0) < m){
+    stop.lastMinuteMarked = (stop.lastMinuteMarked || 0) + 1;
+    var mm = stop.lastMinuteMarked;
+    stop.used.push({id:"MINUTE", officer:mm + " minute" + (mm > 1 ? "s" : "") + " into the stop",
+      line:"[" + fmtElapsed(mm * 60) + " \u2014 " + fmtWall(wall) + "] " + mm +
+        " minute" + (mm > 1 ? "s" : "") + " into the stop",
+      at:fmtElapsed(mm * 60), wall:wall, tick:mm * 60});
+  }
+}
+function flushSilenceLog(){
+  if(!stop || !stop.used.length) return;
+  var now = elapsed(), gap = now - (stop.lastActivitySec || 0);
+  if(gap >= 5){
+    stop.used.push({id:"SILENCE", officer:"Silence",
+      line:"(Silence \u2014 " + gap + " seconds)", at:fmtElapsed(now),
+      wall:Date.now(), tick:now, silenceSecs:gap});
+    stop.lastActivitySec = now;
+  }
+}
+function pushLogEntry(u){
+  if(!stop) return;
+  var now = elapsed(), wall = Date.now();
+  checkMinuteBoundary(now, wall);
+  if(stop.used.length && stop.lastActivitySec != null){
+    var gap = now - stop.lastActivitySec;
+    if(gap >= 5){
+      stop.used.push({id:"SILENCE", officer:"Silence",
+        line:"(Silence \u2014 " + gap + " seconds)", at:fmtElapsed(now),
+        wall:wall, tick:now, silenceSecs:gap});
+    }
+  }
+  u.at = u.at || fmtElapsed(now);
+  u.wall = wall; u.tick = now;
+  stop.used.push(u);
+  stop.lastActivitySec = now;
+}
+function computeStopScore(s){
+  if(!s) return null;
+  var used = s.used || [];
+  function first(id){ for(var i=0;i<used.length;i++) if(used[i].id===id) return used[i]; return null; }
+  function any(ids){ for(var i=0;i<used.length;i++) if(ids.indexOf(used[i].id)>=0) return used[i]; return null; }
+  var factors = [], earned = 0, applicable = 0;
+  function add(name, pts, max, detail, na){
+    if(na){ factors.push({name:name, pts:0, max:max, detail:detail, na:true}); return; }
+    factors.push({name:name, pts:pts, max:max, detail:detail, na:false});
+    earned += pts; applicable += max;
+  }
+  /* 1. Reason stated — applicable to every stop. */
+  var a7 = first("A7");
+  add("Reason for the stop stated", a7 ? (a7.tick <= 60 ? 20 : 12) : 0, 20,
+    a7 ? ("Stated at " + a7.at + (a7.tick <= 60 ? " (promptly, in the first minute)" : " (after the first minute)")) : "Not stated by the officer during this stop", false);
+  /* 2. Early minutes calm (Eberhardt watch) — applicable to every stop. */
+  var w = first("WATCH"), a5 = first("A5");
+  add("Early minutes calm", w ? (a5 && a5.tick > w.tick ? 10 : 0) : 20, 20,
+    w ? (a5 && a5.tick > w.tick ? "Early-stop watch fired, then the driver asked for the reason" : "Early-stop watch fired — 2+ orders in the first 30 seconds, no reason stated yet") : "No early-stop watch fired in the first 30 seconds", false);
+  /* 3. Orders complied with (body) — only if an order was given. */
+  var ord = any(["C1","C2","C6","C7","C8"]);
+  add("Complied with orders (body)", 20, 20,
+    ord ? ("Order given (" + ord.id + " at " + ord.at + ") — the app spoke the comply line; the driver complied with the body") : "No order to step out / move / show hands was given", !ord);
+  /* 4. Search, tests & consent — only if asked. */
+  var srch = any(["D1","D2","D3","B3","C3","E4"]);
+  var dec = first("E4-decision");
+  add("Search, tests & consent handled clearly", srch ? 20 : 0, 20,
+    srch ? ("Asked about (" + srch.id + " at " + srch.at + ") — the app spoke a clear decline" + (dec ? ", and the driver made a choice on the certified test" : "") + "; no consent was given through the app") : "No search, pat-down, or test question came up", !srch);
+  /* 5. How it ended — applicable to every stop. */
+  var lm = s.ladderMax || 0;
+  add("How the stop ended", s.interrupted ? 0 : (lm >= 2 ? 10 : 20), 20,
+    s.interrupted ? "Interrupted (phone taken / shut off)" : (lm >= 2 ? "Ended normally, after the de-escalation ladder was used (step " + lm + ")" : "Ended normally, without the de-escalation ladder"), false);
+  var score = applicable ? Math.round(earned / applicable * 100) : 100;
+  return {score:score, earned:earned, applicable:applicable, factors:factors};
+}
+var STOP_SCORE_DISCLAIMER = "Stop Score is NOT an official rating. It is a personal reflection / de-escalation review tool only, based only on what this app logged during this stop. It is NOT evidence or proof of wrongdoing by any party involved, has no jurisdiction and no grounds in court, and is not a legal basis for any claim.";
+function stopScoreHtml(){
+  var sc = stop && stop.stopScore;
+  if(!sc) return "";
+  var rows = sc.factors.map(function(f){
+    return '<div class="score-factor"><span>' + esc(f.name) + '<br><small>' + esc(f.detail) + '</small></span><b>' +
+      (f.na ? "N/A" : f.pts + "/" + f.max) + '</b></div>';
+  }).join("");
+  return '<div class="score-box"><div class="score-head"><span>Stop Score</span><b>' + sc.score + '<small>/100</small></b></div>' +
+    '<div class="score-factors">' + rows + '</div>' +
+    '<p class="score-disclaimer">' + esc(STOP_SCORE_DISCLAIMER) + ' Based on: ' +
+    sc.factors.map(function(f){ return f.name + " (" + (f.na ? "did not come up" : f.pts + "/" + f.max) + ")"; }).join("; ") + '.</p></div>';
+}
+function stopScoreText(){
+  var sc = stop && stop.stopScore;
+  if(!sc) return ["Stop Score: not calculated."];
+  var lines = ["Stop Score: " + sc.score + "/100 (" + sc.earned + " of " + sc.applicable + " applicable points)"];
+  sc.factors.forEach(function(f){
+    lines.push("  - " + f.name + ": " + (f.na ? "N/A (did not come up)" : f.pts + "/" + f.max) + " — " + f.detail);
+  });
+  lines.push(STOP_SCORE_DISCLAIMER);
+  return lines;
+}
+function stopReasonText(){
+  if(!stop) return "Not stated";
+  if(stop.reasonStatedText) return "\u201c" + stop.reasonStatedText + "\u201d (as heard by the app" +
+    (stop.reasonStatedAt != null ? ", at " + fmtElapsed(stop.reasonStatedAt) : "") + ")";
+  var a7 = null;
+  for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "A7"){ a7 = stop.used[i]; break; }
+  if(a7) return "Stated by the officer (at " + a7.at + ") — the exact words were not recorded (tapped, not heard).";
+  return "Not stated by the officer during this stop.";
+}
+function reportCardHtml(){
+  if(!stop) return "";
+  var sc = stop.stopScore;
+  var sil = stop.used.filter(function(u){ return u.id === "SILENCE"; });
+  var silTotal = sil.reduce(function(n, u){ return n + (u.silenceSecs || 0); }, 0);
+  var w = null;
+  for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "WATCH"){ w = stop.used[i]; break; }
+  var logRows = stop.used.map(function(u){
+    return '<div class="score-factor"><span>[' + esc(u.at) + ' \u2014 ' + esc(fmtWallForEntry(u)) + '] ' + esc(u.officer) + '<br><small>' + esc(u.line) + '</small></span></div>';
+  }).join("");
+  return '<div class="rows compact">' +
+    '<div><span>Reason for the stop</span><b>' + esc(stopReasonText()) + '</b></div>' +
+    '<div><span>Date / time</span><b>' + esc(fmtWall(stop.createdAt)) + '</b></div>' +
+    '<div><span>Stopwatch</span><b>' + esc(stop.duration || fmtElapsed(elapsed())) + '</b></div>' +
+    '<div><span>Status</span><b>' + (stop.interrupted ? "Interrupted" : "Ended normally") + '</b></div>' +
+    '<div><span>Location</span><b>' + esc(stop.locationText) + '</b></div>' +
+    (stop.route && stop.route.tracked && stop.route.points.length
+      ? '<div><span>Route</span><b>' + esc(fmtMiles(stop.route.distanceM) + " \u00b7 " + fmtDuration(stop.route.durationSec) + (stop.route.maxSpeedMph != null ? " \u00b7 top speed " + Math.round(stop.route.maxSpeedMph) + " mph" : "")) + '</b></div>' : "") +
+    (stop.route && stop.route.maxSpeedMph != null
+      ? '<div><span>Top speed (Stop Clock)</span><b>' + Math.round(stop.route.maxSpeedMph) + ' mph</b></div>' : "") +
+    '<div><span>Recording</span><b>' + esc(recordingText()) + '</b></div>' +
+    '<div><span>Silences (5s+)</span><b>' + sil.length + ' silence' + (sil.length === 1 ? "" : "s") + ', ' + silTotal + ' seconds total</b></div>' +
+    '<div><span>Early-stop watch</span><b>' + (w ? esc(w.line) : "Did not fire") + '</b></div>' +
+    '</div>' +
+    (sc ? stopScoreHtml() : '<p class="note">Stop Score was not calculated for this stop.</p>') +
+    '<h2 style="margin-top:14px">Trigger log</h2><div class="score-factors">' + (logRows || '<p class="note">Nothing was logged.</p>') + '</div>' +
+    '<p class="score-disclaimer">' + esc(STOP_SCORE_DISCLAIMER) + '</p>';
+}
+function reportCardText(){
+  if(!stop) return ["Report card: no stop."];
+  var sc = stop.stopScore;
+  var sil = stop.used.filter(function(u){ return u.id === "SILENCE"; });
+  var silTotal = sil.reduce(function(n, u){ return n + (u.silenceSecs || 0); }, 0);
+  var w = null;
+  for(var i=0;i<stop.used.length;i++) if(stop.used[i].id === "WATCH"){ w = stop.used[i]; break; }
+  var lines = ["REPORT CARD",
+    "Reason for the stop: " + stopReasonText(),
+    "Date / time: " + fmtWall(stop.createdAt),
+    "Stopwatch: " + (stop.duration || fmtElapsed(elapsed())),
+    "Status: " + (stop.interrupted ? "Interrupted" : "Ended normally"),
+    "Location: " + stop.locationText];
+  if(stop.route && stop.route.tracked && stop.route.points.length)
+    lines.push("Route: " + routeSummaryText(stop.route));
+  if(stop.route && stop.route.maxSpeedMph != null)
+    lines.push("Top speed (Stop Clock): " + Math.round(stop.route.maxSpeedMph) + " mph");
+  lines.push("Recording: " + recordingText());
+  lines.push("Silences (5 seconds or more): " + sil.length + " silence" + (sil.length === 1 ? "" : "s") + ", " + silTotal + " seconds total");
+  lines.push("Early-stop watch: " + (w ? w.line : "Did not fire"));
+  lines.push("");
+  lines = lines.concat(stopScoreText());
+  return lines;
+}
+
+
 /* ---------- setup steps: one question per screen ---------- */
 function opts(field, list, two){
   return '<div class="opts'+(two?" two":"")+'">' + list.map(function(o){
@@ -2688,7 +2890,7 @@ function render(){
   else if(view.name === "live"){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
     setScreen(tr("liveStop"), 100,
-      '<div class="timer-row"><span class="timer" id="timer">'+fmtElapsed(elapsed())+'</span>' +
+      '<div class="timer-row"><span class="timer-wrap"><span class="timer-label">Stopwatch</span><span class="timer" id="timer" aria-label="Stopwatch">'+fmtElapsed(elapsed())+'</span></span>' +
       (stop.hasVideo && stop.stream
         ? '<video class="live-preview" id="preview" muted playsinline autoplay ' +
           'aria-label="Live camera preview"></video>' : "") +
@@ -2818,7 +3020,7 @@ function render(){
   else if(view.name === "share"){
     setScreen(tr("share"), 100,
       "<h1>"+tr("share")+"</h1>" +
-      '<p class="sub">'+esc(stop.interrupted ? "Interrupted" : "Ended normally")+" \u00b7 "+
+      '<p class="sub">'+esc(stop.interrupted ? "Interrupted" : "Ended normally")+" \u00b7 Stopwatch "+
         esc(stop.duration)+" \u00b7 "+esc(stop.locationText)+'</p>' +
       (logMsg ? '<p class="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
@@ -2840,7 +3042,7 @@ function render(){
       "<div><span>Role</span><b>"+(stop.passenger ? "Passenger" : "Driver")+"</b></div>" +
       "<div><span>Account</span><b>"+esc(stop.account || "Not signed in")+"</b></div>" +
       "<div><span>Time</span><b>"+esc(stop.startedClock)+" – "+esc(stop.endedClock)+"</b></div>" +
-      "<div><span>Length</span><b>"+esc(stop.duration)+"</b></div>" +
+      "<div><span>Stopwatch</span><b>"+esc(stop.duration)+"</b></div>" +
       "<div><span>Location</span><b>"+esc(stop.locationText)+"</b></div>" +
       (stop.route && stop.route.tracked
         ? "<div><span>"+tr("route")+"</span><b>"+esc(stop.route.points.length
@@ -2860,11 +3062,13 @@ function render(){
       (stop.uploadEnabled
         ? "<div><span>Upload</span><b>"+esc(uploadText())+"</b></div>" : "") +
       "</div></div></details>" +
+      (stop.stopScore ? stopScoreHtml() : "") +
       (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
         (stop.route && stop.route.points.length
           ? '<button type="button" class="menu-btn" data-act="route-open">'+tr("viewRoute")+'</button>' : "") +
         '<button type="button" class="menu-btn" data-act="go" data-view="said">'+tr("whatSaid")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="go" data-view="report">Report card</button>' +
         (stop.uploadEnabled && stop.recMode === "real" &&
          (stop.uploadFailed > 0 || !currentUser)
           ? '<button type="button" class="menu-btn" data-act="retry-upload">Retry upload</button>' : "") +
@@ -2877,11 +3081,18 @@ function render(){
     setScreen("What was said", stop.used.length ? (saidIndex+1)/stop.used.length*100 : 100,
       u ? "<h1>"+esc(u.at)+"</h1>" +
           '<p class="sub">'+esc(u.officer)+'</p>' +
+          '<p class="sub">'+esc(fmtWallForEntry(u))+'</p>' +
           '<div class="says-box"><div class="who">'+tr("appSays")+'</div><p class="says long">“'+esc(u.line)+'”</p></div>' +
           (u.note ? '<p class="does">'+esc(u.note)+'</p>' : "")
         : "<h1>Nothing said</h1>",
       backBtn(saidIndex===0 ? "Back to log" : "Back") +
       (saidIndex < stop.used.length-1 ? nextBtn() : '<button type="button" class="btn primary" data-act="back">Done</button>'));
+  }
+  else if(view.name === "report"){
+    setScreen("Report card", 100,
+      "<h1>Report card</h1>" + reportCardHtml(),
+      '<button type="button" class="btn primary" data-act="go" data-view="log">Back to log</button>' +
+      '<button type="button" class="btn amber" data-act="download">Download log</button>');
   }
   else if(view.name === "permissions"){
     var wantVideo = pendingVideo || profile.recordVideo === "on";
@@ -2970,7 +3181,7 @@ function render(){
   else if(view.name === "drive"){
     setScreen(tr("mapSpeed"), 100,
       "<h1>"+tr("mapSpeed")+"</h1>" +
-      '<div class="speed-row"><div><span class="speed-num" id="speedNum">' +
+      '<div class="speed-row"><div><span class="timer-label">Stop Clock</span><span class="speed-num" id="speedNum">' +
         (route.speedMph == null ? "—" : Math.round(route.speedMph)) +
         '</span><span class="speed-unit">mph</span></div>' +
       '<div class="drive-stats">'+tr("distance")+'<br><b id="driveDist">'+fmtMiles(route.distanceM)+'</b>' +
@@ -3028,6 +3239,9 @@ function render(){
       '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction \u2014 attorney review owed.</span></div>' +
       '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence. New opening wording \u2014 attorney review owed.</span></div>' +
       '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A siren starts a 3-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, 2–3 seconds), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
+      '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
+      '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
+      '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Planned: code on GitHub, Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>',
@@ -3046,7 +3260,7 @@ function go(name, extra){
 }
 function applyLine(id, officer, line, does){
   response = {line:line || "", does:does || ""};
-  stop.used.push({id:id, officer:officer, line:line || "(silent)", at:fmtElapsed(elapsed()), note:does || ""});
+  pushLogEntry({id:id, officer:officer, line:line || "(silent)", note:does || ""});
   if(line) speak(line);
 }
 /* ---------- early-stop escalation watch (v12c) ----------
@@ -3087,11 +3301,10 @@ function earlyWatchCheck(t){
   earlyWatch.orders++; earlyWatch.orderIds.push(t.id);
   if(earlyWatch.orders >= EARLY_WATCH.orderThreshold && !earlyWatch.reasonStated){
     earlyWatch.shown = true; earlyWatch.visible = true;
-    stop.used.push({id:"WATCH", officer:"Early-stop watch",
+    pushLogEntry({id:"WATCH", officer:"Early-stop watch",
       line:"(prompt shown \u2014 not spoken automatically) " + earlyWatch.orders +
         " orders in the first " + EARLY_WATCH.windowSec +
-        " seconds, no reason stated yet. Suggested: ask why stopped (A5).",
-      at:fmtElapsed(elapsed())});
+        " seconds, no reason stated yet. Suggested: ask why stopped (A5)."});
   }
 }
 function fireTrigger(t){
@@ -3263,7 +3476,7 @@ function alertLocation(){
 function alertMessage(){
   if(stop.endedAt)
     return "My traffic stop " + (stop.interrupted ? "was interrupted" : "ended") +
-      ". Started " + stop.startedClock + ", length " + stop.duration + "." +
+      ". Started " + stop.startedClock + ", Stopwatch " + stop.duration + "." +
       alertLocation() + " Please check on me.";
   return "I am in a traffic stop" + (stop.alertDue === "long" ? " that has lasted over 15 minutes" : "") +
     ". Started " + stop.startedClock + ". I am the " + (stop.passenger ? "passenger" : "driver") + "." +
@@ -3273,7 +3486,8 @@ function summaryMessage(){
   var r = stop.route && stop.route.tracked && stop.route.points.length
     ? " " + routeSummaryText(stop.route) : "";
   return "Traffic stop log: " + (stop.interrupted ? "interrupted" : "ended normally") +
-    ", started " + stop.startedClock + ", length " + stop.duration +
+    ", started " + stop.startedClock + ", Stopwatch " + stop.duration +
+    (stop.stopScore ? " Stop Score: " + stop.stopScore.score + "/100 (not an official rating)." : "") +
     ". Location: " + stop.locationText + "." + r + " Recording: " + recordingText() +
     (stop.preStopCount && !stop.preStopDiscarded ? " " + preStopLabel(stop) + " kept." : "") +
     (stop.uploadEnabled ? " Upload: " + uploadText() + "." : "") +
@@ -4193,6 +4407,7 @@ function startStop(how){
   }
   stop = {startedClock:fmtClock(new Date()), endedClock:"", duration:"",
     chunks:preCount, used:[], interrupted:false, endedAt:null, how:how, tick:0, timerId:null,
+    lastActivitySec:0, lastMinuteMarked:0, ladderMax:0, stopScore:null, reasonStatedText:"", reasonStatedAt:null,
     passenger:passengerMode, account:accountLabel(),
     recMode: fromDashcam ? (preSimulated ? "simulated" : "real") : "asking",
     mime: fromDashcam ? dashcam.mime : "",
@@ -4242,9 +4457,9 @@ function startStop(how){
   response = {line:openingLine(), does: passengerMode
     ? "Hands visible. Stay seated unless told to get out."
     : "Hands on the wheel, window down."};
-  stop.used.push({id:"A1", officer:"First contact", line:openingLine(), at:"00:00"});
+  pushLogEntry({id:"A1", officer:"First contact", line:openingLine(), at:"00:00"});
   if(preCount)
-    stop.used.push({id:"pre-stop", officer:"Dashcam",
+    pushLogEntry({id:"pre-stop", officer:"Dashcam",
       line:preStopLabel(stop) + " preserved.", at:"00:00"});
   if(profile.commStyle === "text") document.body.classList.add("largetext");
   /* v12c: the opening plays FULLY before anything else can speak or
@@ -4267,6 +4482,8 @@ function startStop(how){
   });
   stop.timerId = setInterval(function(){
     s.tick++;
+    checkMinuteBoundary(s.tick, Date.now());
+    if(speechActive) noteActivity();
     if(s.recMode === "simulated")
       s.chunks = (s.preStopCount || 0) + Math.floor(s.tick / 6);
     var t = $("timer");
@@ -4309,6 +4526,10 @@ function resumeDashcam(){
 function endStop(interrupted){
   hfStopListening("ended");
   clearInterval(stop.timerId);
+  stop.ladderMax = Math.max(stop.ladderMax || 0, ladderStep);
+  flushSilenceLog();
+  checkMinuteBoundary(elapsed(), Date.now());
+  stop.stopScore = computeStopScore(stop);
   if(stop.recMode === "asking") stop.recMode = totalChunks(stop) ? "real" : "none";
   if(stop.recorder && stop.recorder.state !== "inactive"){
     stop.discardFinal = interrupted;
@@ -4383,7 +4604,7 @@ function logText(){
   var lines = ["TRAFFIC STOP LOG",
     "Date: " + fileStamp(stop.createdAt).slice(0, 10),
     "Status: " + (stop.interrupted ? "Interrupted" : "Ended normally"),
-    "Started: " + stop.startedClock + "  Ended: " + stop.endedClock + "  Length: " + stop.duration,
+    "Started: " + stop.startedClock + "  Ended: " + stop.endedClock + "  Stopwatch: " + stop.duration,
     "Role: " + (stop.passenger ? "Passenger" : "Driver"),
     "Account: " + (stop.account || "Not signed in"),
     "Place: " + (profile.jurisdictionOther || profile.jurisdiction),
@@ -4408,7 +4629,9 @@ function logText(){
   if(stop.uploadEnabled) lines.push("Upload: " + uploadText());
   else lines.push("Upload: phone only, nothing uploaded");
   lines.push("", "What was said:");
-  stop.used.forEach(function(u){ lines.push("["+u.at+"] "+u.officer+" -> "+u.line + (u.note ? " ("+u.note+")" : "")); });
+  stop.used.forEach(function(u){ lines.push("["+u.at+" \u2014 "+fmtWallForEntry(u)+"] "+u.officer+" -> "+u.line + (u.note ? " ("+u.note+")" : "")); });
+  lines.push("");
+  Array.prototype.push.apply(lines, reportCardText());
   return lines.join("\n");
 }
 
@@ -4653,27 +4876,28 @@ document.addEventListener("click", function(e){
   }
   else if(act === "repeat"){ if(lastLine) speak(lastLine, true); }
   else if(act === "gate"){
-    stop.used.push({id:"E4-decision", officer:"Certified test", line:b.dataset.value, at:fmtElapsed(elapsed())});
+    pushLogEntry({id:"E4-decision", officer:"Certified test", line:b.dataset.value});
     stopSpeech();
     go("live");
   }
   else if(act === "ladder-next"){
     if(ladderStep >= LADDER.length) return;
     ladderStep++;
+    if(stop) stop.ladderMax = Math.max(stop.ladderMax || 0, ladderStep);
     var step = LADDER[ladderStep-1];
     if(ladderStep === 3) document.body.classList.add("largetext");
     if(step.g){
       var lt = TRIGGERS.filter(function(x){ return x.id === step.g; })[0];
       breakdownLine = lineFor(lt) || "";
       response = {line:breakdownLine, does:doesFor(lt)};
-      stop.used.push({id:lt.id, officer:lt.officer, line:breakdownLine, at:fmtElapsed(elapsed())});
+      pushLogEntry({id:lt.id, officer:lt.officer, line:breakdownLine});
       speak(breakdownLine);
     } else {
       silentMode = true;
       stopSpeech();
       breakdownLine = "";
       response = {line:"", does:"Comply. Hands visible."};
-      stop.used.push({id:"silent", officer:"Go silent and comply", line:"(silent)", at:fmtElapsed(elapsed())});
+      pushLogEntry({id:"silent", officer:"Go silent and comply", line:"(silent)"});
     }
     render();
   }

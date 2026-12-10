@@ -227,6 +227,68 @@ is not the driver's stop or not in their interest.
   no console exceptions. Real siren detection in a car is NOT proven
   headlessly — Kyle's phone test is still needed.
 
+## Stopwatch — the stop timer renamed (v12i, Dec 10, 2026)
+
+Kyle, on a voice call: call the feature that tracks the time for
+the stop the Stopwatch.
+
+- **Name:** Stopwatch is the name for the elapsed time of the
+  stop. CORRECTION (Dec 10, voice call): "Stop Clock" is NOT the
+  stop timer — it is the mph speedometer (see v12j below). Any
+  earlier wording that put Stop Clock on the timer was wrong and
+  has been fixed.
+- **Where it appears:** a "Stopwatch" label above the timer on the
+  Live screen, "Stopwatch" instead of "Length" in the log's Stop
+  details, "Stopwatch 03:52" in the share screen subtitle, and
+  "Stopwatch: 03:52" in the alert message, the share summary, and
+  the downloaded log. Also noted in About.
+- **Behaviour unchanged:** it still counts up from Start stop,
+  same timer, same code — only the label/name changed.
+
+## Silence log, minute timestamps, Stop Score, report card, Stop Clock (v12j, Dec 10, 2026)
+
+- **Stop Clock (CORRECTION):** the mph speedometer on the Drive
+  screen is now labelled "Stop Clock". It shows current speed in
+  mph while driving; top speed is kept in the stop log and report
+  card. It is not the stop timer — that is the Stopwatch.
+- **Silence in the log:** any period of silence lasting 5 seconds
+  or more is logged as its own line, "(Silence — N seconds)", with
+  the timestamp when it was noted. Silence means no spoken
+  trigger, no app speech, and no detected speech/transcript in
+  that window. Silences under 5 seconds are not logged.
+- **One-minute timestamps:** every log entry carries a full
+  wall-clock timestamp with seconds and timezone (e.g.
+  "Dec 10, 12:45:03 EST", device local timezone), and a MINUTE
+  marker is inserted when each one-minute interval passes. The
+  same format is used in the app, the downloaded log, and the
+  share summary.
+- **Stop Score (0–100):** shown at the end of a stop, in the log
+  and in the report card, with a factor breakdown. Factors, each
+  0–20, from only what the app observed/logged: reason stated
+  (promptly / late / not stated), early minutes calm (no
+  early-stop watch, or watch then asked for the reason), orders
+  complied with (only if an order was given), search/tests/consent
+  handled clearly (only if asked), how the stop ended. Factors
+  that did not come up are marked N/A and excluded, and the
+  score is rescaled over the applicable factors.
+- **Disclaimer, in fine print under the score and in the log:**
+  the Stop Score is NOT an official rating, is a personal
+  reflection / de-escalation review tool only, is NOT evidence or
+  proof of wrongdoing by any party, has no jurisdiction and no
+  grounds in court, and is not a legal basis for any claim.
+- **Report card:** a new "Report card" view from the log screen,
+  and a REPORT CARD section in the downloaded/shared log. It
+  pulls together what the app already knows: reason for the stop
+  (the officer's actual words as heard, or "stated — exact words
+  not recorded", or "Not stated" — never invented), date/time
+  with timezone, Stopwatch duration, location/route, speed
+  (top speed, Stop Clock), the trigger log with timestamps and
+  silence durations, the early-stop watch if it fired, and the
+  Stop Score with its factor breakdown and disclaimer.
+- **Verified headlessly** (`fit-work/verify_v12j.mjs`): see below.
+  Real-voice / real-car behaviour is NOT proven headlessly —
+  Kyle's phone test is still needed.
+
 ## Header bar removed entirely (v12f, Dec 10, 2026)
 
 Kyle's next screenshot: the header now showed a small StopSpeak logo, and
