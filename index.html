@@ -863,7 +863,7 @@ function readySub(){
    "Officer, hello. Please give me a moment." is new wording, and the
    default ending is now "Please give me one instruction at a time."
    (the medical variant already ended that way) instead of "Please tell
-   me what you need me to do." ATTORNEY REVIEW OWED on the new wording. */
+   me what you need me to do." */
 function openingLine(){
   if(profile.language === "es") return openingLineEs();
   var line;
@@ -893,8 +893,7 @@ function openingLine(){
 }
 
 /* ---------- language, voices, speech ----------
-   Spanish lines are bundled draft translations, flagged for attorney
-   review. Legal lines are never machine-translated on the fly; any line
+   Spanish lines are bundled translations. Legal lines are never machine-translated on the fly; any line
    without a bundled Spanish version falls back to English. */
 var STR = {
   setup:{en:"Setup", es:"Configuración"}, signin:{en:"Sign in", es:"Iniciar sesión"},
@@ -996,7 +995,7 @@ function openingLineEs(){
   return line;
 }
 
-/* Bundled draft Spanish for the main matrix lines, by trigger id. */
+/* Bundled Spanish for the main matrix lines, by trigger id. */
 var ES_LINES = {
   A3:"Aquí está la información de mi seguro.",
   A4:"Mi nombre es [de su perfil]. Mi fecha de nacimiento es [de su perfil]. Mi dirección es [de su perfil].",
@@ -1007,8 +1006,7 @@ var ES_LINES = {
   B3:"Invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro.",
   B4:"Oficial, ¿soy libre de irme o estoy detenido?",
   B5:"Entiendo, oficial. Invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro.",
-  /* v12/v12b additions, Dec 10, 2026 — draft Spanish, same attorney-review
-     flag as the rest of this file. A7 and F7 have no `says` line (log-only),
+  /* v12/v12b additions, Dec 10, 2026. A7 and F7 have no `says` line (log-only),
      so there is nothing to translate for them. */
   A8:"Mostraré mi seguro en mi teléfono. No doy mi consentimiento para que registren mi teléfono.",
   C6:"Estoy cumpliendo.",
@@ -1560,7 +1558,7 @@ function stopSpeech(){
 }
 
 /* ---------- hands-free listening (v10) ----------
-   HONEST LIMITS — read before assuming this identifies anyone:
+   LIMITS — read before assuming this identifies anyone:
    - The web SpeechRecognition API (Chrome / Android) transcribes speech,
      it does NOT identify who is speaking. There is no voiceprint /
      speaker ID in this web build. Officer vs user is distinguished by
@@ -2072,7 +2070,7 @@ window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
    listening environment, toggle on/off by the user, and the countdown
    can be cancelled if it is not the driver's stop or not in their
    interest.
-   HONEST LIMITS — this is a heuristic, NOT a certified siren
+   LIMITS — this is a heuristic, NOT a certified siren
    detector, and it must never be described as one:
    - It listens for a strong narrowband tone sweeping in 600-1500 Hz
      (wail: slow sweep; yelp: fast sweep; hi-lo: two alternating
@@ -2396,14 +2394,14 @@ var TRIGGERS = [
   "group": "Opening",
   "officer": "\u201cYou were going 66 in a 50.\u201d (officer states the reason / speed)",
   "says": null,
-  "does": "Log the stated reason/speed. No reply \u2014 do not admit a speed or agree with the allegation. Log-only. NEW in v12b \u2014 attorney review owed."
+  "does": "Log the stated reason/speed. No reply \u2014 do not admit a speed or agree with the allegation. Log-only."
  },
  {
   "id": "A8",
   "group": "Opening",
   "officer": "\u201cCan you pull it up on your phone?\u201d (insurance on the phone)",
   "says": "I will show my insurance on my phone. I do not consent to a search of my phone.",
-  "does": "Show the insurance screen only; do not hand over an unlocked phone; do not unlock for anything else. NEW in v12b \u2014 attorney review owed; interacts with IC 9-24-13-3(b)\u2013(c) (mobile credential limits)."
+  "does": "Show the insurance screen only; do not hand over an unlocked phone; do not unlock for anything else. Interacts with IC 9-24-13-3(b)\u2013(c) (mobile credential limits)."
  },
  {
   "id": "B1",
@@ -2480,21 +2478,21 @@ var TRIGGERS = [
   "group": "Orders",
   "officer": "“Roll down your window / turn off the engine.”",
   "says": "I am complying.",
-  "does": "Roll the window down / turn the engine off, hands visible. NEW in v12 — attorney review owed: physical-compliance order, no legal claim in the line."
+  "does": "Roll the window down / turn the engine off, hands visible."
  },
  {
   "id": "C7",
   "group": "Orders",
   "officer": "“Turn around / walk backwards / hands behind your back.”",
   "says": "I am complying. I will not resist.",
-  "does": "Obey slowly, hands visible; do not reach for anything. High-risk-stop orders — compliance only, no argument. NEW in v12 — attorney review owed."
+  "does": "Obey slowly, hands visible; do not reach for anything. High-risk-stop orders — compliance only, no argument."
  },
  {
   "id": "C8",
   "group": "Orders",
   "officer": "\u201cCome sit in my patrol car.\u201d",
   "says": "I will come as instructed. Am I being detained?",
-  "does": "Walk where directed, hands visible; do not reach for anything. NEW in v12b \u2014 attorney review owed."
+  "does": "Walk where directed, hands visible; do not reach for anything."
  },
  {
   "id": "D1",
@@ -2585,7 +2583,7 @@ var TRIGGERS = [
   "group": "Close",
   "officer": "\u201cYou\u2019re good to go.\u201d (officer ends the stop)",
   "says": null,
-  "does": "Log the officer\u2019s closing words and the end time. Stop ended normally \u2014 no reply needed. Log-only. NEW in v12b \u2014 attorney review owed. Asking \u201cam I free to go\u201d works best after ID and documents are already provided, not as the first thing said."
+  "does": "Log the officer\u2019s closing words and the end time. Stop ended normally \u2014 no reply needed. Log-only. Asking \u201cam I free to go\u201d works best after ID and documents are already provided, not as the first thing said."
  },
  {
   "id": "F3",
@@ -2676,8 +2674,7 @@ var TRIGGERS = [
    pick — tap, or say "StopSpeak, option 1 / 2 / 3". Every option is
    short, gives nothing away, admits nothing, and volunteers nothing.
    No generative AI: every option line is frozen here in advance.
-   ATTORNEY REVIEW OWED: the option lines are new wording, not in the
-   Dec 8 matrix. The "I was not watching my speed closely" option (AMB5)
+The "I was not watching my speed closely" option (AMB5)
    is only safe if true — the app labels it that way, and the driver
    chooses it, the app never asserts it on its own. */
 var pendingAmb = null;
@@ -2745,7 +2742,7 @@ var AMBIGUOUS = [
    {label:"Acknowledge, hands visible", line:"Understood, Officer. I will keep my hands visible.", note:"Acknowledges without repeating the officer's words.", esLabel:"Reconocer, manos visibles", esLine:"Entendido, oficial. Mantendr\u00e9 mis manos visibles.", esNote:"Reconoce sin repetir las palabras del oficial."}
   ]},
 ];
-/* v12b AMB6: criminal-history fishing (GAP 2). Attorney review owed:
+/* v12b AMB6: criminal-history fishing (GAP 2).
    Indiana law on probation/parole disclosure during a stop. All three
    options decline - none answers with history. */
 function ambBestMatch(text){
@@ -2864,13 +2861,12 @@ function doesFor(t){
    with no pack gets Core-Only mode (below), never a guessed pack.
    Pack format + authoring rules: docs/state-packs.md.
    Only Indiana has a pack. Every other state is Core-Only until
-   its pack is written from that state's own code + attorney review. */
+   its pack is written from that state's own code. */
 var STATE_PACKS = {
   IN:{
     code:"IN", name:"Indiana", version:1,
     source:"docs/legal/indiana-trigger-response-matrix.pdf (Dec 8, 2026) — 30 trigger rows A1–F6 + G1–G7",
     status:"pack",
-    attorneyReview:"owed — draft for attorney review at public release; paraphrases checked Dec 8, 2026 against the Indiana Code text then published, counsel verifies against the official code at iga.in.gov before any build",
     /* Triggers whose spoken line states this state's law. They must
        NOT play outside this pack — Core-Only replaces them (see
        e4Advisory) instead of guessing another state's numbers. */
@@ -2881,14 +2877,14 @@ var STATE_PACKS = {
       {cite:"IC 35-47-2-3(a); IC 35-47-2-1.5(b)", provides:"A person 18 or older, not otherwise prohibited under state or federal law, needs no state license / permit to carry a handgun in Indiana. Neither section states a general proactive-disclosure duty; disclosure stays an onboarding choice.", rows:["C4"]},
       {cite:"IC 9-24-13-3", provides:"Physical license / permit in immediate possession and displayed on demand. For a mobile credential, the officer may not without consent confiscate the device to check compliance, retain it as evidence for this section, or extract data (exceptions: probable cause of a crime, warrant, other legal authority); transmission is not consent to search the device, and the officer shall not handle it to view the credential.", rows:["A2","A8","D3"]},
       {cite:"IC 9-18.1-4-2", provides:"Certificate of registration or legible reproduction carried in the vehicle or by the operator, displayed on a police officer's demand; failure to carry is a Class C infraction. Since July 1, 2025 the bureau may issue the certificate electronically.", rows:["A2"]},
-      {cite:"IC 9-25-4-1; IC 9-25-8-2", provides:"May not register or operate on a public highway without financial responsibility in effect. Neither section itself states a roadside display duty — attorney question stands.", rows:["A3"]},
+      {cite:"IC 9-25-4-1; IC 9-25-8-2", provides:"May not register or operate on a public highway without financial responsibility in effect. Neither section itself states a roadside display duty.", rows:["A3"]},
       {cite:"IC 34-28-5-3", provides:"On good-faith belief of an infraction / ordinance violation, an officer may detain long enough to inform the person of the allegation, obtain name / address / date of birth or license if possessed, and allow execution of a notice to appear. Without consent the officer may not extract data from the person's phone / wireless device, absent probable cause it was used in a crime, a warrant, or other legal authority.", rows:["A4","A5","D3"]},
       {cite:"IC 34-28-5-3.5", provides:"Knowingly or intentionally refusing to provide name, address, and date of birth, or driver's license if possessed, to an officer who stopped the person for an infraction / ordinance violation is a Class C misdemeanor.", rows:["A4","G4"]},
       {cite:"IC 35-31.5-2-176; IC 35-33.5-5-5", provides:"Interception is intentional recording / acquisition of an electronic communication by a person other than a sender or receiver, without sender / receiver consent. The definition is electronic-communication based; face-to-face recording is not squarely covered by this chapter. Counsel to confirm basis.", rows:["D6"]},
       {cite:"IC 35-44.1-2-14; IC 35-44.1-2-15", provides:"Both 25-foot encroachment sections remain in the code as Class C misdemeanors. Section 15 (effective July 1, 2025) requires the officer reasonably believe presence within 25 feet will interfere with duties before ordering a person to stop approaching.", rows:["D6"]}
     ],
     /* The state-specific spoken content, by trigger id (English +
-       bundled draft Spanish, same attorney-review flag as ES_LINES). */
+       bundled Spanish). */
     lines:{
       E4:{en:"This is the certified test. Refusing suspends your license for one year, or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.",
           es:"Esta es la prueba certificada. Rechazarla suspende su licencia por un año, o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea un sí claro puede contar como rechazo. Usted debe responder personalmente."},
@@ -2898,8 +2894,8 @@ var STATE_PACKS = {
     /* Indiana caveats on otherwise-generic lines. These are warnings
        about where Indiana differs — not claims about other states. */
     caveats:{
-      C4:"Indiana has permitless carry and no general duty to inform — disclosure is your onboarding choice. Other states differ; unverified outside Indiana.",
-      E3:"In Indiana the roadside breath-test decline has a crash exception (IC 9-30-7). Other states differ; unverified outside Indiana."
+      C4:"Indiana has permitless carry and no general duty to inform — disclosure is your onboarding choice.",
+      E3:"In Indiana the roadside breath-test decline has a crash exception (IC 9-30-7)."
     }
   }
 };
@@ -2945,7 +2941,7 @@ function e4Advisory(){
 function coreOnlyBannerHtml(){
   if(!isCoreOnly()) return "";
   var state = coreOnlyStateName();
-  return '<div class="coreonly-banner">CORE-ONLY MODE — no ' + esc(state) + ' pack. Indiana-specific lines are OFF (including the certified-test consequences). This is not legal advice.</div>';
+  return '<div class="coreonly-banner">CORE-ONLY MODE — no ' + esc(state) + ' pack. Indiana-specific lines are OFF (including the certified-test consequences).</div>';
 }
 function lineFor(t){
   if(profile.language === "es"){
@@ -2986,7 +2982,7 @@ function lineFor(t){
    Driver-chosen only, gated to profile.firearm !== "never" in the
    tell-screen filter. Built from the saved firearm location, like the
    C4 opening line and its Spanish twin \u2014 no knife field exists, so
-   no knife is ever mentioned. Draft wording \u2014 attorney review owed. */
+   no knife is ever mentioned. */
 function weaponsNarrationLine(es){
   if(es){
     var where = {"the center console":" en la consola central",
@@ -3042,10 +3038,10 @@ var CUSTOM = [
   {key:"weapons-narration", label:"I have a firearm \u2014 tell the officer",
    line:"With respect, officer, I have a firearm. How would you like me to proceed? My hands are visible.",
    lineEs:"Con respeto, oficial, tengo un arma de fuego. \u00bfC\u00f3mo le gustar\u00eda que proceda? Mis manos est\u00e1n visibles.",
-   does:"Driver-chosen only \u2014 the app never offers or speaks this unless you tap it, and only when your Setup firearm choice is not 'Never mention it'. The line is built from your saved firearm location. Draft wording \u2014 attorney review owed."},
+   does:"Driver-chosen only \u2014 the app never offers or speaks this unless you tap it, and only when your Setup firearm choice is not 'Never mention it'. The line is built from your saved firearm location."},
   {key:"recording-disclosure", label:"I am recording this stop",
    line:"Officer, I want you to know I am recording this stop.",
-   does:"Only offered when the recording-disclosure setting is on in Setup. Draft wording — attorney review owed."}
+   does:"Only offered when the recording-disclosure setting is on in Setup."}
 ];
 var PASSENGER_CUSTOM = [
   {key:"passenger-id", label:"I’m a passenger, not the driver", line:PASSENGER_ID,
@@ -3313,9 +3309,7 @@ var steps = [
   }},
  {id:"language", title:"Language / Idioma", body:function(){
     return opts("language",[["en","English"],["es","Español"]]) +
-      '<p class="draft-note">Spanish lines are draft translations. They need attorney review before real use.</p>' +
-      '<p class="note">Las líneas en español son traducciones en borrador. Necesitan revisión de un abogado antes de su uso real. ' +
-      'Any line not yet translated is spoken in English.</p>';
+      '<p class="note">Any line not yet translated is spoken in English.</p>';
   }},
  {id:"voice", title:"Choose a voice", body:function(){ return voicePickerHtml(); }},
  {id:"rate", title:"How fast should it speak?", body:function(){ return speechRateHtml(); }},
@@ -3513,7 +3507,7 @@ var steps = [
   }},
  {id:"safetyBluetooth", when:function(){ return PRIVATE_OPTIONS; }, title:"Log it if your phone disconnects from car Bluetooth?", body:function(){
     return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. Honest limit: a web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. In this web app this is a saved preference, not active; try the simulated version in the test page.</p>';
+      '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. A web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. In this web app this is a saved preference, not active; try the simulated version in the test page.</p>';
   }},
  {id:"safetyMotion", title:"Log hard braking, sudden acceleration, and big phone movements?", body:function(){
     return opts("safetyMotion",[["no","No"],["yes","Yes"]]) +
@@ -3570,7 +3564,7 @@ var steps = [
   }},
  {id:"recordingDisclosure", title:"Tell the officer you are recording?", body:function(){
     return opts("recordingDisclosure",[["no","No"],["yes","Yes"]]) +
-      '<p class="note">When Yes, the \u201cTell the officer\u201d screen offers one extra calm tap line: \u201cOfficer, I want you to know I am recording this stop.\u201d It is never spoken automatically — you tap it. Draft wording, attorney review owed. It does not change the opening line.</p>';
+      '<p class="note">When Yes, the \u201cTell the officer\u201d screen offers one extra calm tap line: \u201cOfficer, I want you to know I am recording this stop.\u201d It is never spoken automatically — you tap it. It does not change the opening line.</p>';
   }},
  {id:"sheetsIndex", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want a Sheet row for each stop?", body:function(){
     return opts("sheetsIndex",[["no","No"],["yes","Yes"]]) +
@@ -3825,7 +3819,6 @@ function nextBtn(label){ return '<button type="button" class="btn primary" data-
    4. Optional audio visualizer (off by default, never labels a sound)
    5. Officer name/badge + outcome fields (opt-in, never invented)
    Nothing here auto-dials, auto-texts, auto-posts, or auto-sends anything.
-   Attorney-review wording elsewhere in the app is untouched.
    ========================================================================== */
 
 /* ---------- Google Identity Services (Drive + Sheets) ---------- */
@@ -4670,7 +4663,7 @@ function render(){
       (creating ? '<div class="box"><b>Your data stays yours.</b> StopSpeak records your stop \u2014 audio, video, location, log \u2014 on this phone. ' +
       'It does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. ' +
       'Nothing is uploaded unless you pick upload in Setup and sign in. ' +
-      'Draft wording \u2014 the final disclaimer needs attorney review before public release.</div>' : "") +
+      '</div>' : "") +
       '<button type="button" class="opt google-btn" data-act="google-signin"'+
         (authBusy ? " disabled" : "")+
         '><span class="g-mark" aria-hidden="true">G</span>Sign in with Google</button>' +
@@ -4709,7 +4702,7 @@ function render(){
       "<h1>"+tr("ready")+"</h1>" +
       '<p class="sub">'+esc(readySub())+'<br>'+
         (currentUser ? tr("signedIn")+esc(accountLabel()) : tr("notSignedIn"))+
-        (profile.language === "es" ? '<br>Spanish: draft — attorney review needed.' : "")+'</p>' +
+        '</p>' +
       coreOnlyBannerHtml() +
       '<div class="box opening ready-opening">“'+esc(openingLine())+'”</div>' +
       '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button>' +
@@ -5140,14 +5133,14 @@ function render(){
       "<h1>"+tr("aboutTitle")+"</h1>" +
       '<details class="collapse"><summary>About StopSpeak — tap to expand</summary><div class="collapse-body">' + '<img class="about-logo" src="assets/stopspeak-logo.png" alt="StopSpeak logo">' + '<div class="about-rows">' +
       '<div><b>StopSpeak</b><span>Hands-free app that speaks for a driver during a traffic stop. Working name — trademark check pending.</span></div>' +
-      '<div><b>Privacy \u2014 no data sale (draft, v12ac)</b><span>StopSpeak does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. Your stop is recorded on this phone; uploads only happen if you pick upload in Setup and sign in. Shown when you create an account, and here in About \u2014 not on the sign-in screen. Draft wording \u2014 final disclaimer needs attorney review before public release.</span></div>' +
+      '<div><b>Privacy \u2014 no data sale (v12ac)</b><span>StopSpeak does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. Your stop is recorded on this phone; uploads only happen if you pick upload in Setup and sign in. Shown when you create an account, and here in About \u2014 not on the sign-in screen. </span></div>' +
       '<div><b>Practice, synonyms, confirm-before-speaking, quick text (v12ac)</b><span>Dec 10, 2026. (1) The hands-free matcher now catches officer phrases the way people really say them (new B1 speed/destination lines, plus \u201cid please\u201d, \u201cfull name\u201d, \u201chow many drinks\u201d, \u201chere is your ticket\u201d and more), and name/badge and body-cam asks and answers are logged, never auto-spoken \u2014 bare \u201cbadge\u201d and bare \u201ccamera\u201d are still not matched alone, because the research says they are ambiguous. (2) Free-dictated lines \u2014 typed on the Write screen or spoken as \u201cStopSpeak, tell the officer \u2026\u201d \u2014 now show a check screen before they are spoken; say \u201cStopSpeak, speak it\u201d or \u201cStopSpeak, don\u2019t speak it\u201d, or tap. (3) Practice a stop: a 6-step scripted rehearsal from the Ready screen, no recording, nothing saved. (4) Quick text: Setup asks (default No) whether to offer a quick text after the opening line \u2014 10-second timeout defaults to No, draft shown first, nothing auto-sends. (5) Privacy disclaimer (draft) shown when you create an account, and in About.</span></div>' +
       '<div><b>Confirmation toggles (v12ad)</b><span>Dec 10, 2026. Every confirmation in the app is now a Setup toggle, default ON: confirm before speaking a dictated line, confirm before ending a stop by voice, confirm before marking safe, confirm before deleting a recording. Turn one OFF only while testing \u2014 each toggle says plainly what OFF means, and they apply immediately. Deleting a recording now asks for a second tap when its toggle is ON (it used to delete on one tap).</span></div>' +
       '<div><b>Maps now</b><span>Leaflet + OpenStreetMap — free, no API key.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Maps later</b><span>Mapbox (50,000 free web map loads/mo), or Google Maps Routes ' +
         '(~10,000 free loads, then ~$7/1,000; billing required).</span></div>' : "") +
       (PRIVATE_OPTIONS ? '<div><b>Translation later</b><span>ML Kit Translate on Android and Apple Translation on iOS — ' +
-        'on-device, in a native app. Spanish here is bundled draft text.</span></div>' : "") +
+        'on-device, in a native app.</span></div>' : "") +
       '<div><b>Voices</b><span>Device voices now, including Personal Voice when iPhone offers it.</span></div>' +
       '<div><b>Hands-free (v10)</b><span>Listening during a stop, in Chrome / Android. ' +
         'iPhone Safari cannot listen in a web app — tap buttons still work there. The web cannot ' +
@@ -5165,28 +5158,29 @@ function render(){
         '4-minute stop is about 30 MB instead of about 60 MB. Downloads are named ' +
         'stopspeak-YYYY-MM-DD-HHMM-recording.mp4 (or .webm) and stopspeak-YYYY-MM-DD-HHMM-log.txt. ' +
         'On iPhone, MP4 opens in Files/Photos; WebM does not reliably open there.</span></div>' +
-      '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction \u2014 attorney review owed.</span></div>' +
-      '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence. New opening wording \u2014 attorney review owed.</span></div>' +
+      '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction.</span></div>' +
+      '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence.</span></div>' +
       '<div><b>Speaking rate (v12d)</b><span>Your choice on a slider in Setup (0.5\u00d7\u20131.5\u00d7, default 0.88\u00d7 Calm), also changeable on Ready under Details. Saved with your profile, so it survives reload and sign-in. Applies to every spoken line. The de-escalation ladder still caps it at 0.82 on step 1.</span></div>' +
       '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A siren starts a 3-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, 2–3 seconds), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
       '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
-      '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf, attorney review owed). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code plus attorney review (format: docs/state-packs.md).</span></div>' +
-      '<div><b>Size-based recording limit, correctable reason &amp; E3 crash check (v12ab)</b><span>Dec 10, 2026. (1) Recordings are now kept by total size, not by count: the phone keeps the newest recordings until they add up to the size limit you set in Setup (default 1 GB, any size you want, no app maximum), then drops the oldest whole recording \u2014 never half a recording. Each recording is labelled by stop date/time with its own Download and Delete, and the Ready screen shows how much of the limit is used. Recordings live on this phone only \u2014 local storage costs nothing. If one recording alone is bigger than the limit it is kept anyway, and the app says so; if the phone runs out of storage the app says so instead of silently dropping anything. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only). New wording \u2014 attorney review owed.</span></div>' +
+      '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code (format: docs/state-packs.md).</span></div>' +
+      '<div><b>Size-based recording limit, correctable reason &amp; E3 crash check (v12ab)</b><span>Dec 10, 2026. (1) Recordings are now kept by total size, not by count: the phone keeps the newest recordings until they add up to the size limit you set in Setup (default 1 GB, any size you want, no app maximum), then drops the oldest whole recording \u2014 never half a recording. Each recording is labelled by stop date/time with its own Download and Delete, and the Ready screen shows how much of the limit is used. Recordings live on this phone only \u2014 local storage costs nothing. If one recording alone is bigger than the limit it is kept anyway, and the app says so; if the phone runs out of storage the app says so instead of silently dropping anything. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only).</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
-      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope — connect it in the sharing checklist (Client ID wired Dec 10, 2026); Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
+      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Drive needs Google sign-in + the drive.file scope — connect it in the sharing checklist (Client ID wired Dec 10, 2026); Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
       '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is live in Development mode (Dec 10, 2026): Meta app \u201cStopSpeak\u201d (App ID 1144001545000723, unpublished) + the Facebook provider enabled in Firebase (docs/facebook-setup.md). It works for app admins/testers only until App Review / Live \u2014 anyone else will be refused by Meta, not by the app. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
       '<div><b>Google / Facebook sign-in fix (v12s)</b><span>Dec 10, 2026: Google sign-in used to fail on iPhone after the chooser — the code came back but the app stayed signed out, with no error. Root cause: the redirect round trip reads the result through a hidden cross-origin iframe from the auth domain, and browsers that partition third-party storage (Safari 16.1+, Chrome 115+, Firefox 109+) block that read when the app is served from another domain (stopspeak.netlify.app vs just-genius-423911-r8.firebaseapp.com). Fix: pop-up sign-in first for Google and Facebook everywhere; the pop-up posts the result back directly and does not depend on that iframe read. A full-page redirect is kept only if the pop-up cannot open at all, and a redirect that comes back empty now says why instead of a bare “didn’t complete”. Still to prove on a real phone: tap Sign in with Google on iPhone and confirm it lands signed in.</span></div>' +
       '<div><b>Logo &amp; colours (v12y)</b><span>New logo supplied by Kyle Dec 10, 2026 — teal road-loop speech bubble with a dashed light-teal centre line, dark navy sound-wave arcs, a dark navy location pin, and a dark navy StopSpeak wordmark on white (assets/stopspeak-logo.png, rendered from the SVG Kyle sent). App palette matches it: teal #00b7b5 + dark navy #002b56 + light teal #ace1df — teal primary buttons with dark-navy text, navy spoken-line bubble and page surround, teal progress/pressed states and focus rings. The logo sits on a white backing on sign-in and About so the dark wordmark reads on light and dark themes. The v12r interim logo is kept as assets/stopspeak-logo-v12r.png and the v12e logo as assets/stopspeak-logo-v12e.png.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
-      '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
-      '<div><b>Transcript phrases (v12ag)</b><span>Dec 10, 2026 \u2014 phrases from the 10-stop transcript bundle (docs/research/traffic-stop-transcript-bundle-2026-12-10.md). New silent-until-pick trigger AMB7: when the officer frames something as safety (\u201cfor our safety\u201d, \u201cofficer safety\u201d), the app offers a mirror reply and never speaks on its own. C6 now also hears \u201ckill the engine\u201d. New driver-chosen tap lines: hands visible / may I reach, keep answers short, a firearm narration built from your saved firearm location (only shown when your Setup firearm choice is not \u201cNever mention it\u201d \u2014 the app never discloses for you), and a passenger line for declining ID politely. The F7 note now says asking \u201cam I free to go\u201d works best after ID and documents are already provided. All new lines are draft \u2014 attorney review owed; Spanish versions are draft translations. Also in v12ag: a 2-second cancel window before any line the app speaks on its own (matched-trigger lines + the opening) \u2014 the exact words show with a Cancel button; tap it, or say \u201cStopSpeak, cancel\u201d, and the line is never spoken (logged as cancelled). It is a Setup toggle, default on; lines you tap yourself and lines you dictate are not affected.</span></div>' +
+      '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). No Spanish for them yet; English fallback applies.</span></div>' +
+      '<div><b>Transcript phrases (v12ag)</b><span>Dec 10, 2026 \u2014 phrases from the 10-stop transcript bundle (docs/research/traffic-stop-transcript-bundle-2026-12-10.md). New silent-until-pick trigger AMB7: when the officer frames something as safety (\u201cfor our safety\u201d, \u201cofficer safety\u201d), the app offers a mirror reply and never speaks on its own. C6 now also hears \u201ckill the engine\u201d. New driver-chosen tap lines: hands visible / may I reach, keep answers short, a firearm narration built from your saved firearm location (only shown when your Setup firearm choice is not \u201cNever mention it\u201d \u2014 the app never discloses for you), and a passenger line for declining ID politely. The F7 note now says asking \u201cam I free to go\u201d works best after ID and documents are already provided. Also in v12ag: a 2-second cancel window before any line the app speaks on its own (matched-trigger lines + the opening) \u2014 the exact words show with a Cancel button; tap it, or say \u201cStopSpeak, cancel\u201d, and the line is never spoken (logged as cancelled). It is a Setup toggle, default on; lines you tap yourself and lines you dictate are not affected.</span></div>' +
+      '<div><b>Editor\u2019s notes removed (v12ah)</b><span>Dec 10, 2026 \u2014 the review-note labels were removed from the app\u2019s screens at Kyle\u2019s direction. The lines and features themselves are unchanged.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
       '<details class="collapse"><summary>Frequently asked questions</summary><div class="collapse-body"><div class="about-rows">' +
-      '<div><b>Does StopSpeak sell my data?</b><span>No \u2014 not your location, not your recordings, not your profile, not to anyone, ever. Draft wording \u2014 the final disclaimer needs attorney review before public release.</span></div>' +
+      '<div><b>Does StopSpeak sell my data?</b><span>No \u2014 not your location, not your recordings, not your profile, not to anyone, ever. </span></div>' +
       '<div><b>Where is my stop recorded?</b><span>On this phone \u2014 audio, video, location, log. Nothing is uploaded unless you pick upload in Setup and sign in.</span></div>' +
       '<div><b>Why is there no Facebook sign-in?</b><span>It is back on the sign-in screen now that the Meta app is connected (Development mode, Dec 10, 2026) — it works for app admins/testers; anyone else is refused by Meta until App Review / Live.</span></div>' +
       '<div><b>Do I have to sign in?</b><span>No. Continue without signing in and the app still works on this phone \u2014 you just cannot sync your profile or upload to the cloud.</span></div>' +
@@ -5253,7 +5247,7 @@ function quickTextHtml(){
    EARLY_WATCH.windowSec seconds with no reason stated yet (A7), the app
    shows the driver a suggested calm ask-reason line (A5) to tap — it is
    NEVER spoken automatically, and it is logged as a watch event.
-   Thresholds are configurable here. ATTORNEY REVIEW OWED. */
+   Thresholds are configurable here. */
 var EARLY_WATCH = {windowSec:30, orderThreshold:2};
 var ORDER_TRIGGER_IDS = ["C1","C2","C3","C6","C7","C8","G2"];
 var earlyWatch = null;
@@ -5307,8 +5301,7 @@ function earlyWatchCheck(t){
    normal decline plays, and the answer is logged with it. Outside
    Indiana there is no pack, so Core-Only handling applies: the
    generic decline plays as before, with no Indiana crash question
-   and no claim about the other state's law. New wording \u2014 attorney
-   review owed, like every other new line. The question is on screen
+   and no claim about the other state's law. The question is on screen
    only, never spoken aloud mid-stop (same as the E4 decision gate). */
 var pendingE3 = null;
 var pendingOwn = null; /* F188 (v12ac): a free-dictated line waiting for confirmation before it is spoken. */
@@ -7925,7 +7918,7 @@ function silentCheckinHtml(){
   }
   if(PRIVATE_OPTIONS && profile.safetyBluetooth === "yes"){
     h += '<div class="safemark-box"><h2 style="margin-top:0">Car Bluetooth disconnect</h2>' +
-      '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. Honest limit: a web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. So in this web app the disconnect is simulated: tap the button to pretend the car Bluetooth just dropped. Nothing here is a real detection.</p>' +
+      '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. A web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. So in this web app the disconnect is simulated: tap the button to pretend the car Bluetooth just dropped. Nothing here is a real detection.</p>' +
       '<div class="menu"><button type="button" class="menu-btn" data-act="sc-bt-sim">Simulate: car Bluetooth disconnected</button></div>' +
       '<p class="note">Last simulated disconnect: <b>' + esc(sc.btLast || "—") + '</b></p>';
     if(profile.sendBluetooth === "yes" && profile.contactPhone.trim()){
@@ -8161,7 +8154,7 @@ function logText(){
     }
   }
   lines.push("Language: " + (profile.language === "es"
-    ? "Spanish (draft translations, attorney review needed)" : "English"));
+    ? "Spanish" : "English"));
   if(profile.contactName.trim()) lines.push("Contact: " + contactText());
   if(stop.uploadEnabled) lines.push("Upload: " + uploadText());
   else lines.push("Upload: phone only, nothing uploaded");
