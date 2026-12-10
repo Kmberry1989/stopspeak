@@ -16,6 +16,8 @@
 
 > **Correction, Dec 10, 2026 (evening — code-checked).** Eleven more entries marked QUEUED are LIVE in the code: F149–F152 (map layers, v12n), F155–F156 (mark-safe / possible-danger local timer, v12l/v12n), F161 (share screen + CSV download, v12l/v12n/v12p — no in-app PDF download was found in the code), F162–F163 (Drive export + Sheets row: server functions deployed Dec 10 with Google secrets set; live test from a real stop still owed), F164 (Facebook Share Dialog + channel intents, v12p), F180 (audio visualizer, v12n). Counts move to **159 LIVE, 16 TEST-only, 19 QUEUED, 6 RESEARCH** (QUEUED includes F167, which is explicitly never to build).
 
+> **v12ag (Dec 10, 2026).** AMB7 "for our safety" mirror (silent-until-pick), C6 "kill the engine", four new tap lines (hands-visible, short-answers, weapons-narration gated, passenger-refuse-id), F7 note, and the 2-second speak-cancel window with Setup toggle — F201–F205, §24. Counts move to **164 LIVE, 16 TEST-only, 19 QUEUED, 6 RESEARCH (205 numbered items)**.
+
 ## Links — the definitive list
 
 All links below were checked live on Dec 10, 2026 and returned HTTP 200.
@@ -390,6 +392,16 @@ Research report: `stopspeak-officer-phrases-20261210/report.md` (919 lines, in t
 - **F193 — Privacy / no-data-sale disclaimer.** What: a written disclaimer that StopSpeak will not sell any data it collects, shown at sign-up, in the same pattern as similar apps' sign-up disclosures (location, recordings, no sale). Where: Sign-in / Setup. Default: —. Status: LIVE (v12ac, Dec 10, 2026). Code: disclaimer box shown only when creating an account (v12ae, Dec 10, 2026 — removed from the sign-in screen, which now shows basics only), a Privacy row in About, and a short FAQ in About in `index.html` (+ `local-prototype/index.html`). Facebook sign-in button hidden from the sign-in screen until the Meta app is connected (v12ae); Meta app created + Firebase provider enabled Dec 10, 2026 (App ID 1144001545000723, Development mode, admins/testers only) and the button restored in v12af. Draft wording — final disclaimer needs attorney review before public release.
 - **F194 — Background behaviour (researched).** What: playing sound does NOT keep the phone unlocked or the screen on, and does not keep recording/listening going once the app is in the background or the screen locks. Only the Screen Wake Lock keeps the screen on while the app is visible; everything else pauses. Where: whole app. Default: —. Status: QUEUED (research; Wake Lock is F181).
 
+## 24. v12ag — transcript phrases + cancel window (LIVE, Dec 10, 2026)
+
+From the 10-stop transcript bundle (`docs/research/traffic-stop-transcript-bundle-2026-12-10.md`) and Kyle's 2-second cancel request the same day.
+
+- **F201 — AMB7 "for our safety" mirror (silent-until-pick).** What: when the officer says "for our safety" / "for my safety" / "officer safety" (verbatim in transcripts 4 and 7), the app logs it and offers the mirror line as a tap choice — never auto-speaks, because the officer usually says it mid-order and the app speaking over them would be bad. Options: (1) "For our safety, my hands are visible." (2) "Understood, Officer. I will keep my hands visible." Both EN + ES. Collision guard: pat-down / step-out wording still fires C3 / the step-out trigger, not AMB7. Where: matcher (AMB, silent). Default: —. Status: LIVE (v12ag, Dec 10, 2026). Attorney review owed before public release (new wording + Spanish draft).
+- **F202 — Transcript tap lines (driver-chosen).** What: three new tap lines on the "Tell the officer…" screen, EN + ES, never automatic. (a) Hands-visible / may-I-reach: "With respect, my hands are visible. May I reach for my license?" (b) Soft refusal: "In good faith, I would like to keep my answers short. I am happy to provide ID and documents." (c) Passenger refusal (passenger mode only): "In good faith, I am a passenger. I would prefer not to provide ID. I will follow your lawful instructions." Where: Live (tap). Default: —. Status: LIVE (v12ag, Dec 10, 2026). Attorney review owed (new wording; passenger line's source transcript is California — confirm the Indiana position).
+- **F203 — Weapons-narration tap line (gated).** What: a driver-chosen tap line narrating a firearm calmly, built from the driver's own profile location: "With respect, officer, I have a firearm [at location]. How would you like me to proceed? My hands are visible." Shown only when the firearm setting is not "never" (same gate style as recording-disclosure). No knife mention — the app has no knife field. Where: Live (tap). Default: hidden unless opted in. Status: LIVE (v12ag, Dec 10, 2026). Attorney review owed.
+- **F204 — C6 "kill the engine" + F7 sequencing note.** What: "kill the engine" / "kill your engine" added to the C6 matcher ("turn off the engine" family). The F7 help now notes "am I free to go" works best after ID and documents are already provided, not as the first thing said (bundle finding 5). Where: matcher / help. Default: —. Status: LIVE (v12ag, Dec 10, 2026).
+- **F205 — Two-second cancel window before speaking.** What: before any line the app speaks on its own (matched-trigger lines + opening), it shows the exact line with a 2-second countdown and a large Cancel button; tap Cancel or say "StopSpeak, don't speak it" / "cancel" and the line never speaks, logged as CANCELLED with trigger id + time. After 2s with no cancel it speaks as normal. Scope: NOT driver-tapped lines (already deliberate) and NOT dictated lines (F188 confirm screen already asks). Setup toggle "Pause 2 seconds before speaking", default ON, profile-saved, labelled with what OFF means. Countdown UI bilingual (EN/ES, draft). Where: Live / Setup. Default: ON. Status: LIVE (v12ag, Dec 10, 2026). Headless: 140/140 checks pass both files (harness `~/workspace/smoke-v12ag.js`). Phone test still owed (tap Cancel, voice cancel, toggle OFF feel).
+
 ## 23. Research reports (no build, for reference)
 
 - **F195 — Hands-free / competitor research (Dec 9).** What: 12 apps + 9 others compared (StopGuide, Rights Advisor, Invoked, Pullover Prep, TurnSignl, Attorney Shield, SafeStops, Virtual Traffic Stop, Make It Home Safe, Traffic Stop Assistant, CalmStop, CopStopReady, ACLU Mobile Justice, etc.); headline: no existing traffic-stop app listens for the officer's words and speaks a pre-verified response aloud, hands-free, with no generative AI during the stop. Report: `traffic-stop-apps-hands-free-voice-20261209-1350/report.md` (in the zip). Status: RESEARCH.
@@ -403,11 +415,11 @@ Research report: `stopspeak-officer-phrases-20261210/report.md` (919 lines, in t
 
 ## Feature count
 
-- **LIVE:** **159 features** (F001–F132, plus the Dec 10 corrections: F154, F174–F189, F193, F149–F152, F155–F156, F161–F164, F180).
+- **LIVE:** **164 features** (F001–F132, plus the Dec 10 corrections: F154, F174–F189, F193, F149–F152, F155–F156, F161–F164, F180, F201–F205).
 - **TEST only:** F133–F148 = **16 features**.
 - **QUEUED:** **19 features** (F153, F157–F160, F165–F166, F168–F173, F179, F190–F192, F194 — including F167, explicitly never to build).
 - **RESEARCH:** F195–F200 = **6 reports**.
-- **Total numbered items: 200.**
+- **Total numbered items: 205.**
 
 Counts by area: Sign-in 7 · Setup/Profile 26 · Ready 11 · Live stop 13 · Siren 4 · Hands-free 9 · Map/Drive 6 · Trigger matrix 13 · Ambiguous/Custom 8 · Early watch 3 · Recording/Dashcam 13 · Log/Report card/Score 9 · Safety/sharing (live) 5 · Accessibility/layout/branding 5 · Silent check-in test 15 · PDF system 1 · Map layers 4 · Contacts/mark-safe 8 · Sharing/export 7 · Accessibility/invocation 6 · Officer name/badge 7 · P0 + other queued 14 · Research 6.
 

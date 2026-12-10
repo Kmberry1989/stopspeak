@@ -261,3 +261,45 @@ Other gaps folded in the same pass: softened pat-down → C3 matcher; "verbal te
 **Still gap, no line guessed:** "Who takes the little girl?" (child custody during an arrest) — needs attorney review and Kyle's decision; no spoken line invented. Officer *stating* a citation ("I'm going to write you a citation") — no log-only row yet.
 
 **Attorney review owed:** A7/A8/C8/F7 lines, AMB6 option set, and the new keyword mapping. No Spanish for any of these yet (English fallback). Tap triggers 41 → 45; ambiguous groups 5 → 6.
+
+## 8. Transcript-bundle phrases folded in (v12ag, Dec 10, 2026)
+
+Source: `docs/research/traffic-stop-transcript-bundle-2026-12-10.md`
+(10 YouTube traffic stops with transcripts, coded for StopSpeak
+vocabulary — officer openings, calm driver lines, boundary/rights lines
+in a cooperative frame, lines to avoid copying, and StopSpeak
+translations in the With respect / For our safety / In good faith
+system). Kyle said "fold the new phrases into the app now".
+
+| Gap | What was added | Spoken line / behaviour |
+|---|---|---|
+| GAP 1 — "kill the engine" | **C6** matcher +2 variants | "I am complying." (existing C6 line, unchanged). "apaga el motor" was already there. |
+| GAP 2 — officer says "for our/my safety" | **AMB7**, 2 options, app silent until driver picks — NEVER auto-speaks | 1 "For our safety, my hands are visible." · 2 "Understood, Officer. I will keep my hands visible." Both EN+ES. Guard: if the line is a pat-down or step-out order ("pat you down for my safety", "step out"), AMB7 does not fire — C3 / the step-out trigger fires instead, so the safety phrase never shadows a real order. |
+| GAP 3 — hands visible / may I reach | **CUSTOM `hands-visible`** tap line, driver-chosen | "With respect, my hands are visible. May I reach for my license?" EN+ES. |
+| GAP 4 — keep answers short, cooperative | **CUSTOM `short-answers`** tap line, driver-chosen | "In good faith, I would like to keep my answers short. I am happy to provide ID and documents." EN+ES. |
+| GAP 5 — tell the officer about a firearm | **CUSTOM `weapons-narration`** tap line, driver-chosen, GATED: only shows when `profile.firearm !== "never"` | Built from the profile like the C4 line: "With respect, officer, I have a firearm" + " at " + saved location when set + ". How would you like me to proceed? My hands are visible." EN+ES. No knife mention — the app has no knife field. |
+| GAP 6 — passenger declines ID | **PASSENGER_CUSTOM `passenger-refuse-id`** tap line (passenger mode only) | "In good faith, I am a passenger. I would prefer not to provide ID. I will follow your lawful instructions." EN+ES. |
+| GAP 7 — "am I free to go" asked too early | **F7** help note, one sentence | The free-to-go ask works best after ID and documents are already provided, not as the first thing said (bundle finding 5). |
+| GAP 8 — no chance to stop a line before it speaks | **2-second cancel window** before any line the app speaks on its own | Matched-trigger lines and the opening line show the exact line text with a 2-second countdown and a large Cancel button; tap Cancel — or say "StopSpeak, don't speak it" / "cancel" — and the line does not speak, logged as `CANCELLED` with trigger id and time. After 2s with no cancel, the line speaks as normal. Setup toggle "Pause 2 seconds before speaking", profile field `speakCancelWindow`, default ON; OFF = lines speak at once. Countdown UI is bilingual (EN/ES, same draft status as other Spanish). Driver-tapped CUSTOM lines and free-dictated lines are NOT windowed (tapped lines are deliberate; dictated lines already have the F188 confirm screen). The 2s applies per line as it comes up to speak, not stacked before the queue — the v12c queuing (opening waits behind a line already speaking) is unchanged, and the opening's onDone still runs if the opening is cancelled, so the stop machinery is never stranded. `stopSpeech()` clears any pending window and logs each dropped line as CANCELLED ("speech stopped"). |
+
+Counts after v12ag: ambiguous groups 6 → 7; CUSTOM tap lines 9 → 12;
+PASSENGER_CUSTOM tap lines 4 → 5. Version bumped to v12ag in both
+`index.html` and `local-prototype/index.html` (About changelog row).
+
+**Attorney review owed:** AMB7 option set, the four new tap lines
+(including the gated weapons-narration line), the F7 sequencing note,
+the new C6 keyword mapping, and the Spanish for all of them (draft,
+same as existing Spanish). The cancel window itself is a behaviour
+change, not a spoken line — but the countdown wording (EN/ES) is new
+copy and should be reviewed with the rest.
+
+**Still gap, no line guessed:** the officer order "put your phone here
+(for my safety)" has no dedicated trigger — AMB7 catches the "for my
+safety" part and offers the mirror line, but the app has no line that
+addresses the phone-placement order itself. "Don't answer questions"
+(0 hits) has no matcher — the officer telling the driver *not* to
+answer needs no reply, and the driver's soft-refusal tap line
+(`short-answers`) covers the driver wanting to stay short. "K9" and
+"drugs in" are thin (1 hit each) — check them against the D-series
+triggers before adding more keywords. "Turn it off" (2 hits) still
+carries the D6 collision noted earlier.

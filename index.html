@@ -226,6 +226,9 @@ a.menu-btn{text-decoration:none;color:inherit}
 .hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
 .amb-box{background:#12233d;border:1px solid var(--teal);border-radius:14px;padding:12px 14px;margin:10px 0}
 .watch-box{background:#2a1a08;border:2px solid #b45309;border-radius:14px;padding:12px 14px;margin:10px 0}
+.count-bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:10px 0}
+.count-fill{height:100%;background:var(--teal);border-radius:5px}
+.speak-countdown .btn{width:100%;font-size:18px;padding:14px}
 .score-box{background:#12233d;border:1px solid var(--teal);border-radius:14px;padding:14px;margin:12px 0;color:#e8edf1}
 .score-box small{color:#a9bcc8}
 .notrec-banner{background:#c81e1e;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:18px}
@@ -633,7 +636,7 @@ var profile = {
   licenseStatus:"have", licenseLoc:"my wallet", licenseLocOther:"",
   regStatus:"in", regLoc:"the glove box", regLocOther:"",
   medicalShare:"never", medicalWhat:"", medicalOther:"",
-  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never", quickText:"no", confirmFreeLines:"yes", confirmEndStop:"yes", confirmMarkSafe:"yes", confirmDeleteRecording:"yes",
+  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never", quickText:"no", confirmFreeLines:"yes", confirmEndStop:"yes", confirmMarkSafe:"yes", confirmDeleteRecording:"yes", speakCancelWindow:"yes",
   locationPerm:"precise", shareLocation:"no", storage:"local",
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   recLimitNum:"1", recLimitUnit:"GB",
@@ -682,7 +685,7 @@ var profile = {
 var PROFILE_KEY = "stopspeak-profile-v1";
 var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus",
   "licenseLoc","licenseLocOther","regStatus","regLoc","regLocOther","medicalShare",
-  "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen","quickText","confirmFreeLines","confirmEndStop","confirmMarkSafe","confirmDeleteRecording",
+  "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen","quickText","confirmFreeLines","confirmEndStop","confirmMarkSafe","confirmDeleteRecording","speakCancelWindow",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
@@ -1430,6 +1433,91 @@ function speak(text, force, onDone){
   if(!speechOn || silentMode){ if(onDone) onDone(); return; }
   speakWith(text, chosenVoice(), onDone);
 }
+/* v12ag: 2-second cancel window (Kyle, Dec 10, 2026) \u2014 before the app
+   speaks a line OUT LOUD on its own (matched-trigger lines + the opening
+   line), it shows the exact words for 2 seconds with a Cancel button.
+   Tap Cancel \u2014 or say "StopSpeak, cancel" / "don't speak it" \u2014 and the
+   line is never spoken; the cancellation is logged. NOT driver-tapped
+   CUSTOM lines (deliberate) and NOT free-dictated lines (the F188
+   confirm screen already asks). The window applies per line as it comes
+   up to speak: a line queued behind a speaking line still gets its
+   2 seconds when its turn comes \u2014 the countdown never delays the queue,
+   and the opening still plays fully before listening starts (its onDone
+   runs whether it speaks or is cancelled). */
+var SPEAK_CANCEL_MS = 2000;
+var speakPending = []; /* FIFO of {id, officer, line, does, onDone, logged, timer, endsAt} */
+var speakTickTimer = null;
+function speakWindowOn(){
+  return profile.speakCancelWindow !== "no" && profile.commStyle === "speak" && speechOn && !silentMode;
+}
+function armSpeakLine(item){
+  /* item: {id, officer, line, does, onDone, logged} \u2014 onDone runs
+     whether the line speaks or is cancelled, so stop machinery
+     (listening, quick text, C4 timer) is never stranded by a cancel.
+     logged:true means the log entry was already written (the A1
+     opening is logged at stop start) \u2014 fireArmedLine must not log it
+     twice. */
+  if(!item.line || !speakWindowOn()){ fireArmedLine(item); return; }
+  item.endsAt = Date.now() + SPEAK_CANCEL_MS;
+  item.timer = setTimeout(function(){ firePendingSpeak(item); }, SPEAK_CANCEL_MS);
+  speakPending.push(item);
+  startSpeakTicker();
+  if(view.name === "live") render();
+}
+function firePendingSpeak(item){
+  var i = speakPending.indexOf(item);
+  if(i >= 0) speakPending.splice(i, 1);
+  if(!speakPending.length) stopSpeakTicker();
+  fireArmedLine(item);
+  if(view.name === "live") render();
+}
+function fireArmedLine(item){
+  /* The line actually speaks now (or would \u2014 speak() still honours text
+     mode / speech off by calling onDone straight away). Log it here, so
+     a cancelled line never appears in the log as said. */
+  if(!item.logged) pushLogEntry({id:item.id, officer:item.officer, line:item.line || "(silent)", note:item.does || ""});
+  if(item.line) speak(item.line, false, item.onDone);
+  else if(item.onDone) item.onDone();
+}
+function cancelPendingSpeak(source){
+  if(!speakPending.length) return false;
+  var item = speakPending[0];
+  if(item.timer){ clearTimeout(item.timer); item.timer = null; }
+  speakPending.shift();
+  if(!speakPending.length) stopSpeakTicker();
+  pushLogEntry({id:"CANCELLED", officer:item.officer || item.id,
+    line:"Cancelled before speaking (" + (source || "tap") + "): \u201c" + item.line + "\u201d."});
+  response = {line:"", does: profile.language === "es" ? "Cancelado \u2014 no se dijo." : "Cancelled \u2014 not spoken."};
+  if(item.onDone) item.onDone();
+  if(view.name === "live") render();
+  return true;
+}
+function startSpeakTicker(){
+  if(speakTickTimer) return;
+  speakTickTimer = setInterval(function(){
+    if(!speakPending.length){ stopSpeakTicker(); return; }
+    var item = speakPending[0];
+    var remain = Math.max(0, item.endsAt - Date.now());
+    var n = $("speakCountNum"), b = $("speakCountBar");
+    if(n) n.textContent = String(Math.ceil(remain / 1000));
+    if(b) b.style.width = (remain / SPEAK_CANCEL_MS * 100).toFixed(0) + "%";
+  }, 100);
+}
+function stopSpeakTicker(){
+  if(speakTickTimer){ clearInterval(speakTickTimer); speakTickTimer = null; }
+}
+function speakCountdownHtml(){
+  if(!speakPending.length) return "";
+  var item = speakPending[0];
+  var es = profile.language === "es";
+  return '<div class="watch-box speak-countdown"><div class="amb-q">' +
+    (es ? "Hablando en <span id=\"speakCountNum\">2</span> segundos" : "Speaking in <span id=\"speakCountNum\">2</span> seconds") +
+    '</div>' +
+    '<p class="amb-note">\u201c' + esc(item.line) + '\u201d</p>' +
+    '<p class="amb-note">' + (es ? "Toque Cancelar \u2014 o diga \u201cStopSpeak, cancel\u201d \u2014 para detenerlo antes de que se diga." : "Tap Cancel \u2014 or say \u201cStopSpeak, cancel\u201d \u2014 to stop it before it is spoken.") + '</p>' +
+    '<div class="count-bar"><div class="count-fill" id="speakCountBar" style="width:100%"></div></div>' +
+    '<button type="button" class="btn danger" data-act="cancel-speak">' + (es ? "Cancelar \u2014 no lo diga" : "Cancel \u2014 don\u2019t say it") + '</button></div>';
+}
 function testVoice(voice){
   var lang = voice && voice.lang ? voice.lang.toLowerCase() : profile.language;
   speakWith(lang.indexOf("es") === 0
@@ -1453,7 +1541,23 @@ function speechRateHtml(){
     'It applies to every spoken line \u2014 the opening, trigger lines, your own triggers, and the early-stop watch suggestion.</p>' +
     '<div class="toggles"><button type="button" data-act="test-rate">Hear it at this rate</button></div></div>';
 }
-function stopSpeech(){ speechQueue = []; speechActive = false; if(speechTimer){ clearTimeout(speechTimer); speechTimer = null; } if("speechSynthesis" in window) window.speechSynthesis.cancel(); hfResumeAfterSpeech(); }
+function stopSpeech(){
+  speechQueue = []; speechActive = false;
+  if(speechTimer){ clearTimeout(speechTimer); speechTimer = null; }
+  /* v12ag: a line waiting in its 2-second cancel window is dropped, never
+     spoken \u2014 logged so the stop record is honest about what was not said. */
+  if(speakPending.length){
+    speakPending.forEach(function(it){ if(it.timer) clearTimeout(it.timer); });
+    if(stop){
+      speakPending.forEach(function(it){
+        pushLogEntry({id:"CANCELLED", officer:it.officer || it.id, line:"Not spoken \u2014 speech stopped before the 2-second window ended: \u201c" + it.line + "\u201d."});
+      });
+    }
+    speakPending = [];
+    stopSpeakTicker();
+  }
+  if("speechSynthesis" in window) window.speechSynthesis.cancel(); hfResumeAfterSpeech();
+}
 
 /* ---------- hands-free listening (v10) ----------
    HONEST LIMITS — read before assuming this identifies anyone:
@@ -1517,7 +1621,7 @@ var HF_KEYWORDS = {
   C2:["hands where i can see them","hands up","hands on the wheel","manos donde pueda verlas","manos arriba","manos en el volante","keep your hands up","don't move","do not move","stay still"],
   C3:["pat down","frisk","pat you down","i'm going to pat you down","cacheo","i'm going to search you","im going to search you","i need to pat you down","pat you down right quick","pat you down for my safety","mind if i pat you down","do you mind if i pat you down","you don't mind if i pat you down","you dont mind if i pat you down","pat you down right quick for my safety"],
   C5:["wait here","wait in my patrol car","wait in the car","espera aqui","espera aquí","sit tight","i'll be right back","ill be right back","stay here while i run your plates","stay put","don't go anywhere","do not go anywhere","stay in the car","stay in your vehicle","do not exit the vehicle","stay in the vehicle","wait in your car"],
-  C6:["roll down your window","roll your window down","roll the window down","window all the way down","turn off the engine","turn the engine off","turn your car off","shut off the engine","put the car in park","turn on your interior light","turn on the dome light","baja la ventana","apaga el motor"],
+  C6:["roll down your window","roll your window down","roll the window down","window all the way down","turn off the engine","turn the engine off","turn your car off","shut off the engine","kill the engine","kill your engine","put the car in park","turn on your interior light","turn on the dome light","baja la ventana","apaga el motor"],
   C7:["turn around","face away from me","walk backwards","walk back to me","walk back toward me","walk backwards to the sound of my voice","hands behind your back","put your hands behind your back","get on the ground","kneel down","get down on your knees","lock your hands on your head","manos atras","manos atrás","date la vuelta"],
   /* v12b: ordered to the patrol car (GAP 3). Distinct from C5 "wait in
      my patrol car" - this is "come sit in it". */
@@ -1777,6 +1881,11 @@ function hfHandleUserCommand(text){
     return true; /* While confirming, only yes/no count — do not match
       anything else as an officer line. */
   }
+  /* v12ag: a 2-second cancel window is open — "cancel" / "don't speak it"
+     stops the line before it is spoken. Same words as the F188 confirm. */
+  if(speakPending.length){
+    if(/^(cancel|don'?t speak it|don'?t say it|never mind)/.test(t)){ cancelPendingSpeak("voice"); hfUpdateDom(); return true; }
+  }
   if(/^(end( the)? stop|finish( the stop)?|terminar( la detencion)?|termina( la detencion)?|end stop please)/.test(t)){
     if(profile.confirmEndStop === "no"){
       hf.lastMatch = "Ending the stop (confirmation off — testing).";
@@ -1816,7 +1925,7 @@ function hfHandleUserCommand(text){
     else if(/lawyer|attorney|abogado/.test(want)) trig = "F4";
     if(trig){
       var tr = TRIGGERS.filter(function(x){ return x.id === trig; })[0];
-      if(tr){ hf.lastMatch = "You (voice): need " + want; fireTrigger(tr); }
+      if(tr){ hf.lastMatch = "You (voice): need " + want; fireTrigger(tr, true); }
     } else {
       hf.lastMatch = "You (voice): “I need " + want + "” — no matching line; use the tap buttons.";
       hfUpdateDom();
@@ -2476,7 +2585,7 @@ var TRIGGERS = [
   "group": "Close",
   "officer": "\u201cYou\u2019re good to go.\u201d (officer ends the stop)",
   "says": null,
-  "does": "Log the officer\u2019s closing words and the end time. Stop ended normally \u2014 no reply needed. Log-only. NEW in v12b \u2014 attorney review owed."
+  "does": "Log the officer\u2019s closing words and the end time. Stop ended normally \u2014 no reply needed. Log-only. NEW in v12b \u2014 attorney review owed. Asking \u201cam I free to go\u201d works best after ID and documents are already provided, not as the first thing said."
  },
  {
   "id": "F3",
@@ -2626,7 +2735,15 @@ var AMBIGUOUS = [
    {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no history given.", esLabel:"Rechazar cortésmente", esLine:"Preferiría no responder preguntas más allá de la identificación y los documentos requeridos.", esNote:"Cortés, sin admisión, sin historial."},
    {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"La mayor protección."},
    {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching.", esLabel:"Preguntar si es libre de irse", esLine:"Oficial, ¿soy libre de irme o estoy detenido?", esNote:"Termina las preguntas capciosas. Úselo cuando la detención se sienta larga."}
-  ]}
+  ]},
+ {id:"AMB7", officer:"\u201cFor our safety / for officer safety\u201d",
+  question:"The officer framed something as safety \u2014 often in the middle of an order (\u201cput your phone here for my safety\u201d). Nothing is spoken until you pick a reply.",
+  esQuestion:"El oficial enmarc\u00f3 algo como seguridad, a menudo en medio de una orden (\u00abponga su tel\u00e9fono aqu\u00ed por mi seguridad\u00bb). No se dice nada hasta que usted elija una respuesta.",
+  keywords:["for our safety","for my safety","officer safety","for officer safety","for my safety and yours","por nuestra seguridad","por la seguridad del oficial"],
+  options:[
+   {label:"Mirror it back", line:"For our safety, my hands are visible.", note:"Mirrors the officer's own safety language. Hands stay visible.", esLabel:"Devolver el gesto", esLine:"Por nuestra seguridad, mis manos est\u00e1n visibles.", esNote:"Refleja el lenguaje de seguridad del oficial. Las manos se mantienen visibles."},
+   {label:"Acknowledge, hands visible", line:"Understood, Officer. I will keep my hands visible.", note:"Acknowledges without repeating the officer's words.", esLabel:"Reconocer, manos visibles", esLine:"Entendido, oficial. Mantendr\u00e9 mis manos visibles.", esNote:"Reconoce sin repetir las palabras del oficial."}
+  ]},
 ];
 /* v12b AMB6: criminal-history fishing (GAP 2). Attorney review owed:
    Indiana law on probation/parole disclosure during a stop. All three
@@ -2638,6 +2755,11 @@ function ambBestMatch(text){
     if(r.score >= 2 && (!best || r.score > best.score))
       best = {amb:a, score:r.score, hits:r.hits};
   });
+  /* v12ag AMB7 guard: "for my safety" also rides inside orders the matrix
+     already answers \u2014 "pat you down for my safety" (C3) and
+     "step out \u2026 for my safety" (C-orders). Those are orders to obey, not
+     safety framing to mirror, so let the normal matcher fire them. */
+  if(best && best.amb.id === "AMB7" && /(pat (you )?down|step out)/.test(norm)) return null;
   return best ? best.amb : null;
 }
 function ambOptionsHtml(){
@@ -2860,6 +2982,24 @@ function lineFor(t){
   return t.says;
 }
 
+/* v12ag: weapons-narration tap line (transcript bundle, Dec 10, 2026).
+   Driver-chosen only, gated to profile.firearm !== "never" in the
+   tell-screen filter. Built from the saved firearm location, like the
+   C4 opening line and its Spanish twin \u2014 no knife field exists, so
+   no knife is ever mentioned. Draft wording \u2014 attorney review owed. */
+function weaponsNarrationLine(es){
+  if(es){
+    var where = {"the center console":" en la consola central",
+      "the glove box":" en la guantera",
+      "a holster on my hip":" en una funda en mi cadera"}[profile.firearmLoc];
+    if(!where && firearmPlace()) where = " en " + firearmPlace();
+    return "Con respeto, oficial, tengo un arma de fuego" + (where || "") +
+      ". \u00bfC\u00f3mo le gustar\u00eda que proceda? Mis manos est\u00e1n visibles.";
+  }
+  return "With respect, officer, I have a firearm" + (firearmPlace() ? " at " + firearmPlace() : "") +
+    ". How would you like me to proceed? My hands are visible.";
+}
+
 var CUSTOM = [
   {key:"no-license", label:"I don’t have my license on me",
    line:"Officer, I do not have my driver's license on me. I can provide my name, date of birth, and address. I will keep my hands on the wheel — please tell me what you need.",
@@ -2891,6 +3031,18 @@ var CUSTOM = [
   {key:"officer-bodycam", label:"Is your body camera on?",
    line:"Officer, is your body camera on?",
    does:"Wait for the answer. The app does not record whether the officer answers yes or no."},
+  {key:"hands-visible", label:"My hands are visible \u2014 may I reach?",
+   line:"With respect, my hands are visible. May I reach for my license?",
+   lineEs:"Con respeto, mis manos est\u00e1n visibles. \u00bfPuedo tomar mi licencia?",
+   does:"Hands visible. Wait for the officer's answer before reaching."},
+  {key:"short-answers", label:"Keep my answers short",
+   line:"In good faith, I would like to keep my answers short. I am happy to provide ID and documents.",
+   lineEs:"De buena fe, me gustar\u00eda mantener mis respuestas cortas. Con gusto puedo proporcionar mi identificaci\u00f3n y documentos.",
+   does:"Short answers only. Still provide ID and documents when asked."},
+  {key:"weapons-narration", label:"I have a firearm \u2014 tell the officer",
+   line:"With respect, officer, I have a firearm. How would you like me to proceed? My hands are visible.",
+   lineEs:"Con respeto, oficial, tengo un arma de fuego. \u00bfC\u00f3mo le gustar\u00eda que proceda? Mis manos est\u00e1n visibles.",
+   does:"Driver-chosen only \u2014 the app never offers or speaks this unless you tap it, and only when your Setup firearm choice is not 'Never mention it'. The line is built from your saved firearm location. Draft wording \u2014 attorney review owed."},
   {key:"recording-disclosure", label:"I am recording this stop",
    line:"Officer, I want you to know I am recording this stop.",
    does:"Only offered when the recording-disclosure setting is on in Setup. Draft wording — attorney review owed."}
@@ -2898,6 +3050,10 @@ var CUSTOM = [
 var PASSENGER_CUSTOM = [
   {key:"passenger-id", label:"I’m a passenger, not the driver", line:PASSENGER_ID,
    lineEs:PASSENGER_ID_ES,
+   does:"Hands visible. Stay seated unless told to get out."},
+  {key:"passenger-refuse-id", label:"I\u2019m a passenger \u2014 I\u2019d rather not give ID",
+   line:"In good faith, I am a passenger. I would prefer not to provide ID. I will follow your lawful instructions.",
+   lineEs:"De buena fe, soy pasajero. Preferir\u00eda no proporcionar identificaci\u00f3n. Seguir\u00e9 sus instrucciones legales.",
    does:"Hands visible. Stay seated unless told to get out."},
   {key:"passenger-search", label:"I don’t consent to a search",
    line:"I do not consent to any search of my person or my belongings.", lineEs:"No doy mi consentimiento para que registren mi persona ni mis pertenencias.",
@@ -3241,7 +3397,9 @@ var steps = [
       '<p class="sub">Confirm before marking yourself safe?</p>' + opts("confirmMarkSafe",[["yes","On — tap twice"],["no","Off — one tap"]]) +
       '<p class="note">Off = one tap marks you safe at once — tap it only when you mean it.</p>' +
       '<p class="sub">Confirm before deleting a recording?</p>' + opts("confirmDeleteRecording",[["yes","On — tap twice"],["no","Off — delete at once"]]) +
-      '<p class="note">Off = Delete removes the recording at once. Deleted recordings cannot be recovered from this phone.</p>';
+      '<p class="note">Off = Delete removes the recording at once. Deleted recordings cannot be recovered from this phone.</p>' +
+      '<p class="sub">Pause 2 seconds before speaking?</p>' + opts("speakCancelWindow",[["yes","On \u2014 2-second cancel window"],["no","Off \u2014 speak at once"]]) +
+      '<p class="note">Off = lines the app speaks on its own start at once, with no chance to stop them. On = every such line waits 2 seconds first, showing the exact words with a Cancel button \u2014 tap Cancel, or say \u201cStopSpeak, cancel\u201d, and it is never spoken. Lines you tap yourself and lines you dictate are not affected.</p>';
   }},
  {id:"contact2", when:function(){ return !!profile.contactName.trim(); }, title:"A second emergency contact?", body:function(){
     return '<p class="sub">Optional. Leave blank for none. Two contacts are needed for the duress stand-down: both must confirm by voice or video before a duress alarm can be stood down.</p>' +
@@ -4620,6 +4778,7 @@ function render(){
       hfLiveHtml() +
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
       '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
+      speakCountdownHtml() +
       (pendingAmb ? ambOptionsHtml() : "") +
       earlyWatchHtml() +
       e3GateHtml() +
@@ -4678,7 +4837,7 @@ function render(){
   else if(view.name === "tell"){
     setScreen(tr("tellOfficer"), 100,
       "<h1>"+tr("tellOfficer")+"</h1><div class='opts'>" +
-      (passengerMode ? PASSENGER_CUSTOM : CUSTOM).filter(function(c){ return c.key !== "recording-disclosure" || profile.recordingDisclosure === "yes"; }).map(function(c){
+      (passengerMode ? PASSENGER_CUSTOM : CUSTOM).filter(function(c){ return (c.key !== "recording-disclosure" || profile.recordingDisclosure === "yes") && (c.key !== "weapons-narration" || profile.firearm !== "never"); }).map(function(c){
         return '<button type="button" class="menu-btn" data-act="custom" data-key="'+c.key+'">'+esc(c.label)+'</button>';
       }).join("") +
       (profile.officerNote
@@ -5023,6 +5182,7 @@ function render(){
       '<div><b>Logo &amp; colours (v12y)</b><span>New logo supplied by Kyle Dec 10, 2026 — teal road-loop speech bubble with a dashed light-teal centre line, dark navy sound-wave arcs, a dark navy location pin, and a dark navy StopSpeak wordmark on white (assets/stopspeak-logo.png, rendered from the SVG Kyle sent). App palette matches it: teal #00b7b5 + dark navy #002b56 + light teal #ace1df — teal primary buttons with dark-navy text, navy spoken-line bubble and page surround, teal progress/pressed states and focus rings. The logo sits on a white backing on sign-in and About so the dark wordmark reads on light and dark themes. The v12r interim logo is kept as assets/stopspeak-logo-v12r.png and the v12e logo as assets/stopspeak-logo-v12e.png.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
+      '<div><b>Transcript phrases (v12ag)</b><span>Dec 10, 2026 \u2014 phrases from the 10-stop transcript bundle (docs/research/traffic-stop-transcript-bundle-2026-12-10.md). New silent-until-pick trigger AMB7: when the officer frames something as safety (\u201cfor our safety\u201d, \u201cofficer safety\u201d), the app offers a mirror reply and never speaks on its own. C6 now also hears \u201ckill the engine\u201d. New driver-chosen tap lines: hands visible / may I reach, keep answers short, a firearm narration built from your saved firearm location (only shown when your Setup firearm choice is not \u201cNever mention it\u201d \u2014 the app never discloses for you), and a passenger line for declining ID politely. The F7 note now says asking \u201cam I free to go\u201d works best after ID and documents are already provided. All new lines are draft \u2014 attorney review owed; Spanish versions are draft translations. Also in v12ag: a 2-second cancel window before any line the app speaks on its own (matched-trigger lines + the opening) \u2014 the exact words show with a Cancel button; tap it, or say \u201cStopSpeak, cancel\u201d, and the line is never spoken (logged as cancelled). It is a Setup toggle, default on; lines you tap yourself and lines you dictate are not affected.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
       '<details class="collapse"><summary>Frequently asked questions</summary><div class="collapse-body"><div class="about-rows">' +
@@ -5213,7 +5373,7 @@ function practiceCurrent(){
   var t = TRIGGERS.filter(function(x){ return x.id === id; })[0];
   return {trig:t, line:id === "A1" ? openingLine() : lineFor(t), does:doesFor(t)};
 }
-function fireTrigger(t){
+function fireTrigger(t, userInitiated){
   /* E3 crash check (v12aa): Indiana pack only \u2014 never play the
      decline before the driver answers the crash question. */
   if(t.id === "E3" && statePackFor() && !passengerMode){
@@ -5230,7 +5390,14 @@ function fireTrigger(t){
   var line = lineFor(t);
   silentMode = false;
   if(profile.commStyle === "text") document.body.classList.add("largetext");
-  applyLine(t.id, t.officer, line, doesFor(t));
+  if(userInitiated || !speakWindowOn()){
+    applyLine(t.id, t.officer, line, doesFor(t));
+  } else {
+    /* v12ag: 2-second cancel window \u2014 show the line, log + speak it only
+       if the driver does not cancel within 2 seconds. */
+    response = {line:line || "", does:doesFor(t)};
+    armSpeakLine({id:t.id, officer:t.officer, line:line, does:doesFor(t)});
+  }
   go("live", {gate: t.id === "E4" && !passengerMode});
 }
 /* F188 (v12ac): free-dictated lines are confirmed before they are
@@ -6562,7 +6729,14 @@ function startStop(how){
      text / speech-off mode speak() calls onDone straight away, so
      listening still starts. */
   var openingText = openingLine();
-  speak(openingText, false, function(){
+  /* v12ag: the opening goes through the 2-second cancel window too \u2014
+     its onDone (listening, quick text, C4 timer) runs whether it speaks
+     or is cancelled, so the stop still works. The A1 log entry above is
+     already written; fireArmedLine must not log it twice (logged:true). */
+  armSpeakLine({id:"A1", officer:"First contact", line:openingText,
+    does: passengerMode ? "Hands visible. Stay seated unless told to get out." : "Hands on the wheel, window down.",
+    logged:true,
+    onDone:function(){
     if(profile.handsFree === "on") hfStartListening();
     maybeQuickTextPrompt(s);
     if(profile.firearm === "opening" && stop === s && !s.endedAt){
@@ -6573,7 +6747,7 @@ function startStop(how){
         }
       }, 800);
     }
-  });
+    }});
   stop.timerId = setInterval(function(){
     s.tick++;
     checkMinuteBoundary(s.tick, Date.now());
@@ -8210,7 +8384,7 @@ document.addEventListener("click", function(e){
   else if(act === "group"){ go("triggers", {group:b.dataset.group}); }
   else if(act === "trigger"){
     var t = TRIGGERS.filter(function(x){ return x.id === b.dataset.tid; })[0];
-    if(t) fireTrigger(t);
+    if(t) fireTrigger(t, true);
   }
   else if(act === "amb"){
     var a = AMBIGUOUS.filter(function(x){ return x.id === b.dataset.id; })[0];
@@ -8220,7 +8394,7 @@ document.addEventListener("click", function(e){
   else if(act === "early-watch-say"){
     if(earlyWatch) earlyWatch.visible = false;
     var a5 = TRIGGERS.filter(function(x){ return x.id === "A5"; })[0];
-    if(a5) fireTrigger(a5);
+    if(a5) fireTrigger(a5, true);
   }
   else if(act === "early-watch-dismiss"){
     if(earlyWatch) earlyWatch.visible = false;
@@ -8228,7 +8402,7 @@ document.addEventListener("click", function(e){
   }
   else if(act === "custom-trigger"){
     var ct = customPseudo("X" + (Number(b.dataset.i) + 1));
-    if(ct) fireTrigger(ct);
+    if(ct) fireTrigger(ct, true);
   }
   else if(act === "custom-add"){
     var hearEl = $("f-customHear"), sayEl = $("f-customSay");
@@ -8247,8 +8421,11 @@ document.addEventListener("click", function(e){
   }
   else if(act === "custom"){
     var c = CUSTOM.concat(PASSENGER_CUSTOM).filter(function(x){ return x.key === b.dataset.key; })[0];
-    if(c) sayOwn(c.key, c.label,
-      (profile.language === "es" && c.lineEs) ? c.lineEs : c.line, c.does);
+    if(c){
+      if(c.key === "weapons-narration") sayOwn(c.key, c.label, weaponsNarrationLine(profile.language === "es"), c.does);
+      else sayOwn(c.key, c.label,
+        (profile.language === "es" && c.lineEs) ? c.lineEs : c.line, c.does);
+    }
   }
   else if(act === "saved-note"){
     sayOwn("saved-note", "Saved note", profile.officerNote, "Hands visible.");
@@ -8260,6 +8437,7 @@ document.addEventListener("click", function(e){
   }
   else if(act === "confirm-own-speak"){ confirmOwnSpeak(); }
   else if(act === "confirm-own-cancel"){ confirmOwnCancel(); }
+  else if(act === "cancel-speak"){ cancelPendingSpeak("tap"); }
   else if(act === "confirm-own-edit"){
     var draft = pendingOwn ? pendingOwn.text : "";
     pendingOwn = null;
