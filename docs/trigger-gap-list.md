@@ -261,3 +261,25 @@ Other gaps folded in the same pass: softened pat-down → C3 matcher; "verbal te
 **Still gap, no line guessed:** "Who takes the little girl?" (child custody during an arrest) — needs attorney review and Kyle's decision; no spoken line invented. Officer *stating* a citation ("I'm going to write you a citation") — no log-only row yet.
 
 **Attorney review owed:** A7/A8/C8/F7 lines, AMB6 option set, and the new keyword mapping. No Spanish for any of these yet (English fallback). Tap triggers 41 → 45; ambiguous groups 5 → 6.
+
+## 8. Round 2 transcript bundle coverage (Dec 10, 2026) — PROPOSAL ONLY, not folded in
+
+Source: `docs/research/traffic-stop-transcript-bundle-round2-2026-12-10.md` (+ 16pp PDF twin). 3 full verbatim transcripts (A1 Lake County FL, A2 Ocean Ridge FL, A3 Cleveland OH) + 9 "fullest available" stops (B1–B9). Full fold-in proposal: `docs/research/round2-fold-in-proposal-2026-12-10.md`. Kyle has not tapped fold-in.
+
+Spot-check (live, Dec 10): A1, A2, A3 dialogue lines MATCH their YouTubeToTranscript pages; B7 Glasp excerpt + Q&A MATCH the live Glasp page. Two discrepancies recorded in the proposal: the live transcript pages interleave narrator commentary the bundle stripped (bundle is dialogue-only, not the whole page), and A1's "Pennsylvania versus [Mimms]" is a bracketed editorial guess — the live page reads "Pennsylvania versus out of the car."
+
+| Round 2 item | Coverage in v12ah | Proposed (not built) |
+|---|---|---|
+| ID first, questions second (A1/A2/A3) | Partly: `hands-visible` + `short-answers` exist; no standalone "I will provide my license" line | New CUSTOM tap line `id-first` + practice step "Provide ID first" |
+| One clear consent line (A3) | Partly: D1 exists ("I do not consent to any search of my person or my belongings."); no short form | New CUSTOM tap line `search-refusal` (shared with B4/B6 item); confirm EN D1 omits "vehicle" while ES D1 includes it |
+| "Am I being detained?" model (B3) | Covered: AMB6 option 3 + F7 "free to go after ID" note | Practice step only — B3 as the model exchange |
+| Clean refusal on record (B4/B6) | Partly: D1 exists; D5 K9 trigger exists but thin | `search-refusal` tap line (see above); D5 keyword variants incl. paraphrase-derived "dog sniff", "waiting for the dog", "how long", "prolonged" |
+| Accessibility — cannot safely exit (B5) | NOT covered: 0 hits for wheelchair / "cannot safely exit"; "disability" only in onboarding `medicalWhat` options | New CUSTOM tap line `cannot-exit-safely` + C1 branch wiring when profile has a mobility disability + practice step. Attorney review HIGHEST priority |
+| DUI Field Test Mode (B7/B8) | Covered as a trigger: E2 exists with full keyword set + spoken refusal line | New CUSTOM tap line `field-test-attorney` + "DUI Field Test Mode" practice steps + E2 keyword variants ("alphabet", "one-leg stand", "eye test"). E2/E4 separation untouched |
+| Driver vs passenger ID (B9, A1–A3) | Covered: driver A2 + `hands-visible`; passenger `passenger-refuse-id` exists | Practice step only (two roles). B9's Washington misdemeanor note must NOT be imported into the Indiana pack |
+
+**Still gap, no line guessed:** "Who takes the little girl?" (child custody during an arrest) — carried over from §7, still needs attorney review and Kyle's decision. Officer *stating* a citation — no log-only row yet (§7 carry-over).
+
+**Paraphrase rule (Kyle, Dec 10):** paraphrase teaches lessons, design, practice content, and keyword variants — it never supplies a verbatim quote and never becomes a spoken line. Keywords yes, quotes no. Per-item entries in the proposal list verbatim-grounded keywords and paraphrase-derived keyword variants separately.
+
+**Attorney review owed:** `cannot-exit-safely` + C1 branch (highest), `field-test-attorney` + E2 variants (high), `id-first` and `search-refusal` wording + D1 EN/ES question (medium), D5 keyword variants (medium), B9 Washington note (do-not-import). All new Spanish is draft. CUSTOM count would go 17 → 21 if all four tap lines are approved.
