@@ -4,21 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#102a3d">
+<meta name="theme-color" content="#002b56">
 <link rel="icon" href="../assets/stopspeak-logo.png">
 <title>StopSpeak — LOCAL PROTOTYPE</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
+/* Palette (v12y, Dec 10, 2026 — Kyle's new logo): teal #00b7b5 + dark
+   navy #002b56 + light teal #ace1df. Buttons and pressed states are
+   teal with dark-navy text (5.70:1); navy panels carry white text
+   (14.19:1); --teal-deep is the darker teal for focus rings and small
+   accents on light backgrounds (5.18:1 on white), light teal on dark.
+   White text is NEVER put on teal (2.49:1). Amber stays only for the
+   draft-warning note; red stays for REC; map/chart/Facebook/Google
+   colours are untouched. */
 :root{
   --bg:#e8edf1; --panel:#fff; --panel2:#eef3f6; --ink:#14232f; --muted:#526674;
-  --navy:#102a3d; --navy2:#173d57; --amber:#e8a90c; --amber-ink:#3a2a00;
-  --line:#c7d2da; --rec:#c81e1e; --focus:#0b6bcb;
+  --navy:#002b56; --navy2:#002b56; --amber:#e8a90c; --amber-ink:#3a2a00;
+  --teal:#00b7b5; --teal-deep:#007a78; --teal-soft:#ace1df;
+  --line:#c7d2da; --rec:#c81e1e; --focus:#007a78;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#0b1620;--panel:#122433;--panel2:#0f1f2d;--ink:#edf4f8;--muted:#a9bcc8;
-    --navy:#0a1c2b;--navy2:#1b4766;--line:#2b4558}
+    --navy:#002b56;--navy2:#007a78;--line:#2b4558;
+    --teal:#00b7b5;--teal-deep:#ace1df;--teal-soft:#ace1df;--focus:#ace1df}
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -44,7 +54,7 @@ button{cursor:pointer}
 @keyframes pulse{50%{opacity:.3}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .progress{flex:none;height:6px;background:var(--line)}
-.progress i{display:block;height:100%;background:var(--amber);width:0;transition:width .25s}
+.progress i{display:block;height:100%;background:var(--teal);width:0;transition:width .25s}
 main{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px 18px 14px;
   padding-top:max(18px,env(safe-area-inset-top,0px));
   padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px));
@@ -56,8 +66,8 @@ h1:focus{outline:none}
 .opts.two{grid-template-columns:1fr 1fr}
 .opt,.menu-btn{text-align:left;border:2px solid var(--line);background:var(--panel);
   border-radius:14px;padding:12px 16px;min-height:58px;font-weight:700;font-size:18px;width:100%}
-.opt[aria-pressed="true"]{background:var(--navy2);border-color:var(--navy2);color:#fff;
-  box-shadow:inset 0 0 0 2px var(--amber)}
+.opt[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#002b56;
+  box-shadow:inset 0 0 0 2px var(--teal-deep)}
 .menu-btn{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .menu-btn::after{content:"›";font-size:26px;color:var(--muted)}
 .field{margin-top:12px}
@@ -74,8 +84,8 @@ footer{flex:none;display:flex;gap:10px;padding:10px max(18px,env(safe-area-inset
   background:var(--bg);border-top:1px solid var(--line)}
 .btn{min-height:58px;border-radius:14px;border:2px solid var(--navy2);padding:10px 18px;
   font-weight:700;font-size:18px;background:var(--panel)}
-.btn.primary{background:var(--navy2);color:#fff;flex:1}
-.btn.amber{background:var(--amber);border-color:var(--amber);color:var(--amber-ink);flex:1}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#002b56;flex:1}
+.btn.teal{background:var(--teal);border-color:var(--teal);color:#002b56;flex:1}
 .btn.danger{border-color:var(--rec);color:var(--rec);flex:1}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
@@ -99,7 +109,7 @@ body.largetext .says.long,body.largetext .says.xlong{font-size:clamp(25px,6vw,32
 .toggles{display:flex;gap:8px;margin:12px 0}
 .toggles button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
   background:var(--panel);font-weight:700;font-size:16px;padding:4px 6px}
-.toggles button[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.toggles button[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#002b56}
 .menu{display:grid;gap:9px;margin-top:auto;padding-top:10px}
 .menu.compact{gap:7px}
 .menu.compact .menu-btn{min-height:46px;padding:6px 14px}
@@ -124,7 +134,7 @@ a.menu-btn{text-decoration:none;color:inherit}
 .google-btn:disabled,.btn:disabled{opacity:.55}
 .g-mark{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#14232f;
   border:2px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-weight:700}
-.fb-btn{background:#1877f2;color:#fff}
+.fb-btn{display:flex;align-items:center;justify-content:center;gap:12px;text-align:center;background:#1877f2;color:#fff}
 .fb-btn:disabled{opacity:.55}
 .f-mark{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#1877f2;
   display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
@@ -144,14 +154,14 @@ a.menu-btn{text-decoration:none;color:inherit}
 .voice-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:8px}
 .voice-pick{text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:12px;
   padding:8px 12px;min-height:54px;width:100%}
-.voice-pick[aria-pressed="true"]{background:var(--navy2);border-color:var(--navy2);color:#fff;
-  box-shadow:inset 0 0 0 2px var(--amber)}
+.voice-pick[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#002b56;
+  box-shadow:inset 0 0 0 2px var(--teal-deep)}
 .voice-pick .vname{font-weight:700;font-size:16.5px;overflow-wrap:anywhere}
 .voice-pick .vmeta{font-size:13.5px;color:var(--muted);overflow-wrap:anywhere}
 .voice-pick[aria-pressed="true"] .vmeta{color:#cfe0ec}
 .voice-test{border:2px solid var(--line);background:var(--panel);border-radius:12px;
   padding:8px 14px;font-weight:700;min-height:54px}
-.badge{display:inline-block;background:var(--amber);color:var(--amber-ink);border-radius:999px;
+.badge{display:inline-block;background:var(--teal);color:#002b56;border-radius:999px;
   padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
 /* v12k: voice-picker filters — two columns, search full width. */
 .voice-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 2px 10px}
@@ -183,9 +193,9 @@ a.menu-btn{text-decoration:none;color:inherit}
 .viz-canvas{width:100%;height:80px;border-radius:8px;background:#0f2a3d;display:block;margin-top:8px}
 .layer-box{border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0}
 .tl-bar{position:relative;height:14px;background:var(--surface-muted,#e5e7eb);border-radius:7px;margin:6px 0}
-.tl-mark{position:absolute;top:1px;width:4px;height:12px;border-radius:2px;background:#0b6bcb;transform:translateX(-2px)}
+.tl-mark{position:absolute;top:1px;width:4px;height:12px;border-radius:2px;background:var(--teal-deep);transform:translateX(-2px)}
 .tl-watch{background:#b45309}.tl-silence{background:#6b7280}
-.tl-key{display:inline-block;width:10px;height:10px;border-radius:2px;background:#0b6bcb;vertical-align:middle}
+.tl-key{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--teal-deep);vertical-align:middle}
 .tl-key.tl-watch{background:#b45309}.tl-key.tl-silence{background:#6b7280}
 .drive-status{font-size:15px;color:var(--muted);margin:10px 2px 0;min-height:22px}
 .drive-status b{color:var(--ink)}
@@ -193,7 +203,7 @@ a.menu-btn{text-decoration:none;color:inherit}
 .about-rows div{padding:8px 2px;border-bottom:1px solid var(--line)}
 .about-rows b{display:block}
 .about-rows span{color:var(--muted)}
-.menu-btn[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:var(--amber-ink)}
+.menu-btn[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#002b56}
 .dash-preview{width:100%;height:min(30dvh,210px);object-fit:cover;background:#000;
   border-radius:16px;border:1px solid var(--line);display:block}
 .preview-empty{height:min(30dvh,210px);display:flex;align-items:center;justify-content:center;
@@ -211,20 +221,20 @@ a.menu-btn{text-decoration:none;color:inherit}
 .hf-match{font-size:14.5px;color:#b9e6c3;margin-top:3px;overflow-wrap:anywhere}
 .hf-note{font-size:13.5px;color:#9db8a8;margin-top:5px;line-height:1.4}
 .hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
-.amb-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:12px 14px;margin:10px 0}
+.amb-box{background:#12233d;border:1px solid var(--teal);border-radius:14px;padding:12px 14px;margin:10px 0}
 .watch-box{background:#2a1a08;border:2px solid #b45309;border-radius:14px;padding:12px 14px;margin:10px 0}
-.score-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0;color:#e8edf1}
+.score-box{background:#12233d;border:1px solid var(--teal);border-radius:14px;padding:14px;margin:12px 0;color:#e8edf1}
 .score-box small{color:#a9bcc8}
 .notrec-banner{background:#c81e1e;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:18px}
 .coreonly-banner{background:#b45309;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:16px;line-height:1.4}
-.safemark-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0}
+.safemark-box{background:#12233d;border:1px solid var(--teal);border-radius:14px;padding:14px;margin:12px 0}
 .sc-dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#7fa8bd;vertical-align:middle;cursor:pointer}
 .sc-grid3{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:10px 0}
 .sc-grid3 button{width:64px;height:64px;border-radius:50%;font-size:20px;padding:0}
-.sc-grid3 button.on{background:var(--amber);color:var(--amber-ink)}
+.sc-grid3 button.on{background:var(--teal);color:#002b56}
 .sc-thumb{font-size:40px;background:none;border:2px solid var(--line);border-radius:12px;width:84px;height:84px}
 .sc-thumb.sel{border-color:#1a7f37;background:#0f3d22}
-.sc-hold{border:2px dashed var(--amber);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;margin:10px 0;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;font-size:19px}
+.sc-hold{border:2px dashed var(--teal);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;margin:10px 0;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;font-size:19px}
 .sc-hold.holding{background:#0f3d22}
 .sc-corner{position:fixed;right:0;bottom:0;width:64px;height:64px;z-index:5;opacity:.02}
 .sc-simmsg{background:#0b1620;border:1px dashed var(--muted);border-radius:8px;padding:8px;font-size:14px;margin:6px 0;white-space:pre-wrap}
@@ -2613,7 +2623,7 @@ function customStepHtml(){
     '<input id="f-customHear" type="text" autocomplete="off" maxlength="120" placeholder="e.g. Can I see your fishing license?"></div>' +
     '<div class="field"><label for="f-customSay">The app says…</label>' +
     '<textarea id="f-customSay" maxlength="400" placeholder="e.g. Officer, I do not have a fishing license with me."></textarea></div>' +
-    '<button type="button" class="btn amber" data-act="custom-add">Add this trigger</button>');
+    '<button type="button" class="btn teal" data-act="custom-add">Add this trigger</button>');
 }
 
 var PASSENGER_ID = "Officer, I am a passenger, not the driver. I am not providing identification. " +
@@ -4436,7 +4446,7 @@ function render(){
         '<button type="button" data-act="start" data-how="Lock screen">'+tr("byLock")+'</button>' +
       '</div>',
       '<button type="button" class="btn" data-act="edit-setup">'+tr("editSetup")+'</button>' +
-      '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
+      '<button type="button" class="btn teal" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
   }
   else if(view.name === "live"){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
@@ -4528,7 +4538,7 @@ function render(){
       '<div class="field"><label for="customText">Say exactly this</label>' +
       '<textarea id="customText" maxlength="400" placeholder="Officer, …"></textarea></div>' +
       '<p class="msg" id="msg"></p>',
-      backBtn() + '<button type="button" class="btn amber" data-act="say-custom">Say this</button>');
+      backBtn() + '<button type="button" class="btn teal" data-act="say-custom">Say this</button>');
     $("customText").focus({preventScroll:true});
   }
   else if(view.name === "breakdown"){
@@ -4543,7 +4553,7 @@ function render(){
         (ladderStep>0 ? '<button type="button" class="menu-btn" data-act="ladder-reset">Start over</button>' : "") +
       '</div>',
       backBtn("Back to stop") +
-      '<button type="button" class="btn amber" data-act="ladder-next"'+(done?" disabled":"")+'>'+
+      '<button type="button" class="btn teal" data-act="ladder-next"'+(done?" disabled":"")+'>'+
       (ladderStep===0 ? "Start" : done ? "Done" : "Next step")+'</button>');
   }
   else if(view.name === "end"){
@@ -4654,7 +4664,7 @@ function render(){
     setScreen("Report card", 100,
       "<h1>Report card</h1>" + reportCardHtml(),
       '<button type="button" class="btn primary" data-act="go" data-view="log">Back to log</button>' +
-      '<button type="button" class="btn amber" data-act="download">Download log</button>');
+      '<button type="button" class="btn teal" data-act="download">Download log</button>');
   }
   else if(view.name === "permissions"){
     var wantVideo = pendingVideo || profile.recordVideo === "on";
@@ -4676,7 +4686,7 @@ function render(){
       '<p class="note">Only while this app is open. The loop overwrites itself and stays ' +
       'on this phone. Nothing is uploaded — local storage only in this prototype.</p>',
       '<button type="button" class="btn" data-act="perm-cancel">Not now</button>' +
-      '<button type="button" class="btn amber" data-act="perm-allow">Allow &amp; start dashcam</button>');
+      '<button type="button" class="btn teal" data-act="perm-allow">Allow &amp; start dashcam</button>');
   }
   else if(view.name === "dashcam"){
     var dcOn = profile.dashcamMode === "on";
@@ -4712,8 +4722,8 @@ function render(){
       'or changing video, clears and restarts the loop.</p>',
       '<button type="button" class="btn" data-act="dashcam-back">'+trLabel("Back")+'</button>' +
       (dcOn
-        ? '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>'
-        : '<button type="button" class="btn amber" data-act="dashcam-toggle">Turn dashcam on</button>') +
+        ? '<button type="button" class="btn teal" data-act="start" data-how="Start button">'+tr("startStop")+'</button>'
+        : '<button type="button" class="btn teal" data-act="dashcam-toggle">Turn dashcam on</button>') +
       (dcOn ? '<button type="button" class="btn danger" data-act="dashcam-toggle">Turn off</button>' : ""));
   }
   else if(view.name === "prestop"){
@@ -4759,7 +4769,7 @@ function render(){
         '<button type="button" data-act="about-open" data-from="drive">'+tr("aboutTitle")+'</button>' +
       '</div>',
       '<button type="button" class="btn" data-act="drive-back">'+trLabel("Back")+'</button>' +
-      '<button type="button" class="btn amber" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
+      '<button type="button" class="btn teal" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
     initMap(route.points, route.current);
     applyMapLayers();
   }
@@ -4810,7 +4820,7 @@ function render(){
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
       '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is on the sign-in screen, next to Google and email — same redirect-on-iPhone rule as Google. It needs a Meta app + the Facebook provider enabled in Firebase (docs/facebook-setup.md); until then it honestly says the method isn’t turned on. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
-      '<div><b>Logo (v12r)</b><span>Interim logo supplied by Kyle Dec 10, 2026 — teal speech bubble with white sound waves and dark navy StopSpeak wordmark on white. Shown on a white backing so the dark wordmark reads on light and dark themes. A different design may come later. The previous v12e logo is kept in the repo as assets/stopspeak-logo-v12e.png.</span></div>' +
+      '<div><b>Logo &amp; colours (v12y)</b><span>New logo supplied by Kyle Dec 10, 2026 — teal road-loop speech bubble with a dashed light-teal centre line, dark navy sound-wave arcs, a dark navy location pin, and a dark navy StopSpeak wordmark on white (assets/stopspeak-logo.png, rendered from the SVG Kyle sent). App palette matches it: teal #00b7b5 + dark navy #002b56 + light teal #ace1df — teal primary buttons with dark-navy text, navy spoken-line bubble and page surround, teal progress/pressed states and focus rings. The logo sits on a white backing on sign-in and About so the dark wordmark reads on light and dark themes. The v12r interim logo is kept as assets/stopspeak-logo-v12r.png and the v12e logo as assets/stopspeak-logo-v12e.png.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
@@ -5836,14 +5846,14 @@ function drawRouteOnMap(points, current){
   if(routeLine){ leafletMap.removeLayer(routeLine); routeLine = null; }
   if(posMarker){ leafletMap.removeLayer(posMarker); posMarker = null; }
   if(points.length > 1)
-    routeLine = L.polyline(points, {color:"#173d57", weight:5, opacity:.9}).addTo(leafletMap);
+    routeLine = L.polyline(points, {color:"#002b56", weight:5, opacity:.9}).addTo(leafletMap);
   if(points.length)
     L.circleMarker(points[0], {radius:7, color:"#fff", weight:2,
       fillColor:"#1a7f37", fillOpacity:1}).addTo(leafletMap).bindTooltip("Start");
   var end = current || (points.length ? points[points.length-1] : null);
   if(end)
     posMarker = L.circleMarker(end, {radius:8, color:"#fff", weight:2,
-      fillColor:"#0b6bcb", fillOpacity:1}).addTo(leafletMap);
+      fillColor:"#00b7b5", fillOpacity:1}).addTo(leafletMap);
   scDrawMapExtras(points, end);
 }
 function initMap(points, current){
