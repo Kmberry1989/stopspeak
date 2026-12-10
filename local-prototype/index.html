@@ -216,6 +216,7 @@ a.menu-btn{text-decoration:none;color:inherit}
 .score-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0;color:#e8edf1}
 .score-box small{color:#a9bcc8}
 .notrec-banner{background:#c81e1e;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:18px}
+.coreonly-banner{background:#b45309;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:16px;line-height:1.4}
 .safemark-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:14px;margin:12px 0}
 .sc-dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#7fa8bd;vertical-align:middle;cursor:pointer}
 .sc-grid3{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:10px 0}
@@ -1062,9 +1063,7 @@ function spanishLineFor(t){
     }
     return null;
   }
-  if(t.id === "E4") return "Esta es la prueba certificada. Rechazarla suspende su licencia por un año, " +
-    "o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea " +
-    "un sí claro puede contar como rechazo. Usted debe responder personalmente.";
+  if(t.id === "E4") return e4Advisory(); /* Indiana numbers only inside the Indiana pack — see state packs. */
   if(t.id === "F6"){
     var c = profile.contactName ? (" Mi contacto de emergencia es " + profile.contactName +
       (profile.contactPhone ? ", " + profile.contactPhone : "") + ".") : "";
@@ -2637,6 +2636,96 @@ function doesFor(t){
   if(passengerMode && PASSENGER[t.id]) return PASSENGER[t.id].does;
   return t.does;
 }
+/* ---------- state packs (Phase 0, Dec 10, 2026) ----------
+   One pack per state. A pack holds ONLY what is verified for that
+   state: the state-specific spoken lines, the statutes they rely on
+   (cite + paraphrase, copied from the matrix appendix — paraphrase
+   is not the statute, counsel verifies against the official code
+   before any build), and the caveats. NOTHING is invented: a state
+   with no pack gets Core-Only mode (below), never a guessed pack.
+   Pack format + authoring rules: docs/state-packs.md.
+   Only Indiana has a pack. Every other state is Core-Only until
+   its pack is written from that state's own code + attorney review. */
+var STATE_PACKS = {
+  IN:{
+    code:"IN", name:"Indiana", version:1,
+    source:"docs/legal/indiana-trigger-response-matrix.pdf (Dec 8, 2026) — 30 trigger rows A1–F6 + G1–G7",
+    status:"pack",
+    attorneyReview:"owed — draft for attorney review at public release; paraphrases checked Dec 8, 2026 against the Indiana Code text then published, counsel verifies against the official code at iga.in.gov before any build",
+    /* Triggers whose spoken line states this state's law. They must
+       NOT play outside this pack — Core-Only replaces them (see
+       e4Advisory) instead of guessing another state's numbers. */
+    stateSpecificTriggers:["E4"],
+    statutes:[
+      {cite:"IC 9-30-6-1, -2, -7, -9", provides:"Operating in Indiana implies consent to chemical testing. On probable cause the officer shall offer a chemical test (within 3 hours); on refusal the officer shall advise that refusal suspends privileges. Suspension length is in -9: one year, or two with a prior OWI conviction.", rows:["E4"]},
+      {cite:"IC 9-30-7-2, -3, -5", provides:"Serious-bodily-injury / fatal crashes: implied consent to a portable breath or chemical test; refusal is a Class C infraction (Class A with a prior OWI conviction) plus one- / two-year suspension.", rows:["E3"], note:"App must ask about a crash before playing E3 — NOT yet built (queued gap, see docs/state-packs.md)."},
+      {cite:"IC 35-47-2-3(a); IC 35-47-2-1.5(b)", provides:"A person 18 or older, not otherwise prohibited under state or federal law, needs no state license / permit to carry a handgun in Indiana. Neither section states a general proactive-disclosure duty; disclosure stays an onboarding choice.", rows:["C4"]},
+      {cite:"IC 9-24-13-3", provides:"Physical license / permit in immediate possession and displayed on demand. For a mobile credential, the officer may not without consent confiscate the device to check compliance, retain it as evidence for this section, or extract data (exceptions: probable cause of a crime, warrant, other legal authority); transmission is not consent to search the device, and the officer shall not handle it to view the credential.", rows:["A2","A8","D3"]},
+      {cite:"IC 9-18.1-4-2", provides:"Certificate of registration or legible reproduction carried in the vehicle or by the operator, displayed on a police officer's demand; failure to carry is a Class C infraction. Since July 1, 2025 the bureau may issue the certificate electronically.", rows:["A2"]},
+      {cite:"IC 9-25-4-1; IC 9-25-8-2", provides:"May not register or operate on a public highway without financial responsibility in effect. Neither section itself states a roadside display duty — attorney question stands.", rows:["A3"]},
+      {cite:"IC 34-28-5-3", provides:"On good-faith belief of an infraction / ordinance violation, an officer may detain long enough to inform the person of the allegation, obtain name / address / date of birth or license if possessed, and allow execution of a notice to appear. Without consent the officer may not extract data from the person's phone / wireless device, absent probable cause it was used in a crime, a warrant, or other legal authority.", rows:["A4","A5","D3"]},
+      {cite:"IC 34-28-5-3.5", provides:"Knowingly or intentionally refusing to provide name, address, and date of birth, or driver's license if possessed, to an officer who stopped the person for an infraction / ordinance violation is a Class C misdemeanor.", rows:["A4","G4"]},
+      {cite:"IC 35-31.5-2-176; IC 35-33.5-5-5", provides:"Interception is intentional recording / acquisition of an electronic communication by a person other than a sender or receiver, without sender / receiver consent. The definition is electronic-communication based; face-to-face recording is not squarely covered by this chapter. Counsel to confirm basis.", rows:["D6"]},
+      {cite:"IC 35-44.1-2-14; IC 35-44.1-2-15", provides:"Both 25-foot encroachment sections remain in the code as Class C misdemeanors. Section 15 (effective July 1, 2025) requires the officer reasonably believe presence within 25 feet will interfere with duties before ordering a person to stop approaching.", rows:["D6"]}
+    ],
+    /* The state-specific spoken content, by trigger id (English +
+       bundled draft Spanish, same attorney-review flag as ES_LINES). */
+    lines:{
+      E4:{en:"This is the certified test. Refusing suspends your license for one year, or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.",
+          es:"Esta es la prueba certificada. Rechazarla suspende su licencia por un año, o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea un sí claro puede contar como rechazo. Usted debe responder personalmente."}
+    },
+    /* Indiana caveats on otherwise-generic lines. These are warnings
+       about where Indiana differs — not claims about other states. */
+    caveats:{
+      C4:"Indiana has permitless carry and no general duty to inform — disclosure is your onboarding choice. Other states differ; unverified outside Indiana.",
+      E3:"In Indiana the roadside breath-test decline has a crash exception (IC 9-30-7). Other states differ; unverified outside Indiana."
+    }
+  }
+};
+/* The pack for this driver's jurisdiction, or null for Core-Only.
+   "Indiana" is the only pack. "Another state" matches a pack only
+   by exact state name or code — a near miss is Core-Only, never a
+   guessed pack. */
+function statePackFor(){
+  var j = profile.jurisdiction || "Indiana";
+  if(j === "Indiana") return STATE_PACKS.IN;
+  var other = (profile.jurisdictionOther || "").trim();
+  if(!other) return null;
+  var keys = Object.keys(STATE_PACKS);
+  for(var i = 0; i < keys.length; i++){
+    var p = STATE_PACKS[keys[i]];
+    if(other.toLowerCase() === p.name.toLowerCase() || other.toUpperCase() === p.code) return p;
+  }
+  return null;
+}
+function isCoreOnly(){ return !statePackFor(); }
+function coreOnlyStateName(){
+  if(profile.jurisdiction === "Another state" && (profile.jurisdictionOther || "").trim())
+    return profile.jurisdictionOther.trim();
+  return "another state";
+}
+/* E4 advisory: the Indiana numbers only inside the Indiana pack.
+   Outside it, a clearly-labelled Core-Only notice with NO Indiana
+   numbers and NO claim about the other state's law — the driver is
+   told the app does not know, and to ask the officer to state the
+   consequences. Spoken to the driver, as the Indiana advisory is;
+   the app still never answers the test itself (decision gate). */
+function e4Advisory(){
+  var pack = statePackFor();
+  var es = profile.language === "es";
+  if(pack && pack.lines && pack.lines.E4)
+    return es ? pack.lines.E4.es : pack.lines.E4.en;
+  var state = coreOnlyStateName();
+  if(es) return "Sin paquete para " + state + " — modo solo básico. Esta es la prueba certificada. StopSpeak no conoce las consecuencias de rechazarla en " + state + ", y los números de Indiana no se aplican aquí. Pídale al oficial que le diga las consecuencias y decida usted mismo. La aplicación nunca responde por usted.";
+  return "No " + state + " pack — Core-Only mode. This is the certified test. StopSpeak does not know " + state + "'s refusal consequences, and the Indiana numbers do not apply here. Ask the officer to state the consequences, then decide yourself. The app never answers this one.";
+}
+/* Loud Core-Only banner for the Ready and Live screens. Empty string
+   inside the Indiana pack — nothing to warn about there. */
+function coreOnlyBannerHtml(){
+  if(!isCoreOnly()) return "";
+  var state = coreOnlyStateName();
+  return '<div class="coreonly-banner">CORE-ONLY MODE — no ' + esc(state) + ' pack. Indiana-specific lines are OFF (including the certified-test consequences). This is not legal advice.</div>';
+}
 function lineFor(t){
   if(profile.language === "es"){
     var es = spanishLineFor(t);
@@ -2663,8 +2752,7 @@ function lineFor(t){
     }
     return null;
   }
-  if(t.id === "E4") return "This is the certified test. Refusing suspends your license for one year, " +
-    "or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.";
+  if(t.id === "E4") return e4Advisory(); /* Indiana numbers only inside the Indiana pack — see state packs. */
   if(t.id === "F6"){
     var c = profile.contactName ? (" My emergency contact is " + profile.contactName +
       (profile.contactPhone ? ", " + profile.contactPhone : "") + ".") : "";
@@ -2954,7 +3042,8 @@ function textField(key, label, placeholder, type){
 var steps = [
  {id:"state", title:"Where do you drive?", body:function(){
     return opts("jurisdiction",[["Indiana","Indiana"],["Another state","Another state"]]) +
-      (profile.jurisdiction==="Another state" ? textField("jurisdictionOther","Which state?","e.g. Ohio") : "");
+      (profile.jurisdiction==="Another state" ? textField("jurisdictionOther","Which state?","e.g. Ohio") : "") +
+      '<p class="note">StopSpeak is Indiana-first: only Indiana has a state pack (certified-test consequences, firearm disclosure, and the statutes behind them — see About). Any other state runs in Core-Only mode: the generic lines still work, but Indiana-specific lines are switched off and the app says so on the Ready screen. Nothing about another state\'s law is guessed.</p>';
   }},
  {id:"language", title:"Language / Idioma", body:function(){
     return opts("language",[["en","English"],["es","Español"]]) +
@@ -4304,6 +4393,7 @@ function render(){
       '<p class="sub">'+esc(readySub())+'<br>'+
         (currentUser ? tr("signedIn")+esc(accountLabel()) : tr("notSignedIn"))+
         (profile.language === "es" ? '<br>Spanish: draft — attorney review needed.' : "")+'</p>' +
+      coreOnlyBannerHtml() +
       '<div class="box opening ready-opening">“'+esc(openingLine())+'”</div>' +
       '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button>' +
       '<button type="button" data-act="toggle-passenger" aria-pressed="'+passengerMode+'">'+tr("passenger")+'</button>' +
@@ -4352,6 +4442,7 @@ function render(){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
     setScreen(tr("liveStop"), 100,
       (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing is being recorded.</div>' : "") +
+      coreOnlyBannerHtml() +
       '<div class="timer-row"><span class="timer-wrap"><span class="timer-label">Stopwatch</span><span class="timer" id="timer" aria-label="Stopwatch">'+fmtElapsed(elapsed())+'</span></span>' +
       (stop.hasVideo && stop.stream
         ? '<video class="live-preview" id="preview" muted playsinline autoplay ' +
@@ -4714,6 +4805,7 @@ function render(){
       '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
+      '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf, attorney review owed). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code plus attorney review (format: docs/state-packs.md).</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Honest limits: Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
       '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +

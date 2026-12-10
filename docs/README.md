@@ -19,6 +19,7 @@ Attorney review is set aside until public release (Kyle, Dec 10, 2026) — it is
 ## Legal / design source documents
 
 - `legal/indiana-trigger-response-matrix.pdf` (19 pp, Dec 8) — Indiana trigger-response matrix, A1–F6 + G1–G7 de-escalation/statutes. Draft for attorney review at public release; the PDF is not yet updated for v12/v12b/v12c+ expansions.
+- `state-packs.md` — **LIVE (v12w, Phase 0, Dec 10).** The state-pack format, the Indiana pack (converted from the matrix: E4 IC 9-30-6, C4, E3, A2/A8/D3, A4/A5, D6 statutes), the Core-Only fallback rules, and the queue (second state pack, E3 crash check). Only Indiana has a pack; nothing about another state's law is guessed.
 - `legal/traffic-stop-onboarding-interview.pdf` (7 pp, Dec 8) — onboarding interview, 35 questions.
 - `legal/traffic-stop-mvp-architecture.pdf` (10 pp, Dec 8) — MVP architecture. Architecture only.
 
