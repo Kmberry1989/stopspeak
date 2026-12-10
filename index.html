@@ -988,6 +988,13 @@ var ES_LINES = {
   B3:"Invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro.",
   B4:"Oficial, ¿soy libre de irme o estoy detenido?",
   B5:"Entiendo, oficial. Invoco mi derecho a guardar silencio y no doy mi consentimiento para ningún registro.",
+  /* v12/v12b additions, Dec 10, 2026 — draft Spanish, same attorney-review
+     flag as the rest of this file. A7 and F7 have no `says` line (log-only),
+     so there is nothing to translate for them. */
+  A8:"Mostraré mi seguro en mi teléfono. No doy mi consentimiento para que registren mi teléfono.",
+  C6:"Estoy cumpliendo.",
+  C7:"Estoy cumpliendo. No me resistiré.",
+  C8:"Vendré como se me indicó. ¿Estoy detenido?",
   C1:"Estoy saliendo como se me indicó. No doy mi consentimiento para ningún registro.",
   C2:"Estoy cumpliendo.",
   C3:"No doy mi consentimiento para ningún registro, pero no me resistiré.",
@@ -2472,51 +2479,57 @@ var pendingAmb = null;
 var AMBIGUOUS = [
  {id:"AMB1", officer:"\u201cWhere are you headed / coming from?\u201d",
   question:"Small talk or fishing — there is no single safe answer. Pick the reply you would give if you were calm and collected.",
+  esQuestion:"Conversación informal o preguntas capciosas: no hay una sola respuesta segura. Elija la respuesta que daría si estuviera tranquilo y sereno.",
   keywords:["where are you headed","where are you going","where are you coming from","where you headed tonight","where are you headed tonight","where you coming from tonight","where are you going tonight","de donde vienes","de dónde vienes","a donde vas","a dónde vas","where do you work","what do you do for a living","do you live around here","how long have you lived here","is this your car","whose car is this","who owns this car","what brings you out here"],
   options:[
-   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no confrontation."},
-   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection. Can read as uncooperative."},
-   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching."}
+   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no confrontation.", esLabel:"Rechazar cortésmente", esLine:"Preferiría no responder preguntas más allá de la identificación y los documentos requeridos.", esNote:"Cortés, sin admisión, sin confrontación."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection. Can read as uncooperative.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"La mayor protección. Puede parecer poco cooperativo."},
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching.", esLabel:"Preguntar si es libre de irse", esLine:"Oficial, ¿soy libre de irme o estoy detenido?", esNote:"Termina las preguntas capciosas. Úselo cuando la detención se sienta larga."}
   ]},
  {id:"AMB2", officer:"\u201cYou seem nervous / why are you shaking?\u201d",
   question:"The officer is commenting on how you look or sound. Pick how you want to answer.",
+  esQuestion:"El oficial está comentando cómo se ve o cómo suena usted. Elija cómo quiere responder.",
   keywords:["you seem nervous","you look nervous","why are you shaking","you're shaking","you are shaking","you seem anxious","are you nervous","calm down","relax","why are you so nervous"],
   options:[
-   {label:"Name it, calmly", line:"I am nervous, Officer. I am using a communication aid so I can keep my hands on the wheel.", note:"Explains the nerves without apologising for them."},
-   {label:"Ask for one instruction at a time", line:"Please give me one instruction at a time. That helps me comply safely.", note:"Turns the moment into a practical request."},
-   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Says nothing about how you feel."}
+   {label:"Name it, calmly", line:"I am nervous, Officer. I am using a communication aid so I can keep my hands on the wheel.", note:"Explains the nerves without apologising for them.", esLabel:"Decirlo con calma", esLine:"Estoy nervioso, oficial. Estoy usando una ayuda de comunicación para poder mantener las manos en el volante.", esNote:"Explica los nervios sin disculparse por ellos."},
+   {label:"Ask for one instruction at a time", line:"Please give me one instruction at a time. That helps me comply safely.", note:"Turns the moment into a practical request.", esLabel:"Pedir una instrucción a la vez", esLine:"Por favor, déme una instrucción a la vez. Eso me ayuda a cumplir de forma segura.", esNote:"Convierte el momento en una petición práctica."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Says nothing about how you feel.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"No dice nada sobre cómo se siente."}
   ]},
  {id:"AMB3", officer:"\u201cJust a couple questions / mind if I ask…\u201d",
   question:"The stop is stretching past its purpose. Pick how you want to answer.",
+  esQuestion:"La detención se está alargando más allá de su propósito. Elija cómo quiere responder.",
   keywords:["just a couple questions","just a few questions","mind if i ask","can i ask you a question","can i ask you something","just one more question","one more question","before you go","while i'm here","while im here","can i ask you something else"],
   options:[
-   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"The direct question. Use it once, calmly."},
-   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Keeps the door open without giving anything away."},
-   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."}
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"The direct question. Use it once, calmly.", esLabel:"Preguntar si es libre de irse", esLine:"Oficial, ¿soy libre de irme o estoy detenido?", esNote:"La pregunta directa. Úsela una vez, con calma."},
+   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Keeps the door open without giving anything away.", esLabel:"Rechazar cortésmente", esLine:"Preferiría no responder preguntas más allá de la identificación y los documentos requeridos.", esNote:"Mantiene la puerta abierta sin revelar nada."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"La mayor protección."}
   ]},
  {id:"AMB4", officer:"\u201cIs there a reason…?\u201d",
   question:"\u201cIs there a reason\u201d is fishing for an explanation. Do not guess at one.",
+  esQuestion:"«¿Hay alguna razón?» es una pregunta capciosa en busca de una explicación. No adivine una.",
   keywords:["is there a reason","is there any reason","any reason you were","any particular reason","is there a reason you're in a hurry","is there a reason you were speeding"],
   options:[
-   {label:"Do not guess", line:"I do not know, Officer. Please tell me.", note:"Puts the reason back on the officer to state."},
-   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
-   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing."}
+   {label:"Do not guess", line:"I do not know, Officer. Please tell me.", note:"Puts the reason back on the officer to state.", esLabel:"No adivinar", esLine:"No lo sé, oficial. Por favor, dígamelo.", esNote:"Devuelve la razón al oficial para que la diga."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"La mayor protección."},
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing.", esLabel:"Preguntar si es libre de irse", esLine:"Oficial, ¿soy libre de irme o estoy detenido?", esNote:"Termina las preguntas capciosas."}
   ]},
  {id:"AMB5", officer:"\u201cHow fast were you going?\u201d",
   question:"Never guess at a speed — a number in your voice is an admission. Pick how you want to answer.",
+  esQuestion:"Nunca adivine una velocidad: un número en su voz es una admisión. Elija cómo quiere responder.",
   keywords:["how fast were you going","do you know how fast","how fast do you think you were going","what speed were you doing","do you know what the speed limit is","what's the speed limit","whats the speed limit","what is the speed limit","a que velocidad ibas","a qué velocidad ibas","sabes a que velocidad ibas"],
   options:[
-   {label:"I do not know", line:"I do not know, Officer.", note:"True, brief, and not a number."},
-   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
-   {label:"I was not watching closely", line:"I was not watching my speed closely.", note:"Only pick this if it is true for you. It is not an admission of a number."}
+   {label:"I do not know", line:"I do not know, Officer.", note:"True, brief, and not a number.", esLabel:"No lo sé", esLine:"No lo sé, oficial.", esNote:"Verdadero, breve y no es un número."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"La mayor protección."},
+   {label:"I was not watching closely", line:"I was not watching my speed closely.", note:"Only pick this if it is true for you. It is not an admission of a number.", esLabel:"No estaba mirando de cerca", esLine:"No estaba mirando mi velocidad de cerca.", esNote:"Elija esto solo si es verdad para usted. No es una admisión de un número."}
   ]},
  {id:"AMB6", officer:"\u201cHave you ever been arrested? / Are you on probation or parole? / Do you have any warrants?\u201d",
   question:"Criminal-history fishing - there is no safe answer that helps you. Pick the reply you would give if you were calm and collected. Never answer with your history.",
+  esQuestion:"Preguntas capciosas sobre antecedentes penales: no hay una respuesta segura que lo ayude. Elija la respuesta que daría si estuviera tranquilo y sereno. Nunca responda con su historial.",
   keywords:["have you ever been arrested","ever been arrested","been arrested before","are you on probation","are you on parole","on probation or parole","do you have any warrants","any outstanding warrants","any warrants out","have you ever been in jail","ever been to jail","ever been to prison","have you been to jail before","are you wanted","do you have warrants"],
   options:[
-   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no history given."},
-   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection."},
-   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching."}
+   {label:"Decline politely", line:"I would rather not answer questions beyond identification and required documents.", note:"Polite, no admission, no history given.", esLabel:"Rechazar cortésmente", esLine:"Preferiría no responder preguntas más allá de la identificación y los documentos requeridos.", esNote:"Cortés, sin admisión, sin historial."},
+   {label:"Invoke silence", line:"I am invoking my right to remain silent on questions beyond identification and required documents.", note:"Strongest protection.", esLabel:"Invocar el silencio", esLine:"Invoco mi derecho a guardar silencio sobre preguntas más allá de la identificación y los documentos requeridos.", esNote:"La mayor protección."},
+   {label:"Ask if you are free to go", line:"Officer, am I free to leave, or am I being detained?", note:"Ends the fishing. Use when the stop feels like it is stretching.", esLabel:"Preguntar si es libre de irse", esLine:"Oficial, ¿soy libre de irme o estoy detenido?", esNote:"Termina las preguntas capciosas. Úselo cuando la detención se sienta larga."}
   ]}
 ];
 /* v12b AMB6: criminal-history fishing (GAP 2). Attorney review owed:
@@ -2533,18 +2546,26 @@ function ambBestMatch(text){
 }
 function ambOptionsHtml(){
   if(!pendingAmb) return "";
-  return '<div class="amb-box"><div class="amb-q">'+esc(pendingAmb.question)+'</div>' +
+  var es = profile.language === "es";
+  var q = (es && pendingAmb.esQuestion) ? pendingAmb.esQuestion : pendingAmb.question;
+  return '<div class="amb-box"><div class="amb-q">'+esc(q)+'</div>' +
     pendingAmb.options.map(function(o, i){
+      var label = (es && o.esLabel) ? o.esLabel : o.label;
+      var note = (es && o.esNote) ? o.esNote : o.note;
       return '<button type="button" class="menu-btn amb-opt" data-act="amb-opt" data-i="'+i+'">' +
-        '<b>Option '+(i+1)+': '+esc(o.label)+'</b><br><span class="amb-note">'+esc(o.note)+'</span></button>';
+        '<b>' + (es ? "Opción " : "Option ") + (i+1) + ': ' + esc(label) + '</b><br><span class="amb-note">' + esc(note) + '</span></button>';
     }).join("") +
-    '<p class="hf-note">Your choice, not the app\u2019s — these are the calm, collected replies you would give yourself. Say \u201cStopSpeak, option 1\u201d, \u201coption 2\u201d or \u201coption 3\u201d.</p></div>';
+    (es
+      ? '<p class="hf-note">Su elección, no la de la aplicación: estas son las respuestas tranquilas y serenas que usted mismo daría. Diga \u201cStopSpeak, opción 1\u201d, \u201copción 2\u201d u \u201copción 3\u201d.</p></div>'
+      : '<p class="hf-note">Your choice, not the app\u2019s — these are the calm, collected replies you would give yourself. Say \u201cStopSpeak, option 1\u201d, \u201coption 2\u201d or \u201coption 3\u201d.</p></div>');
 }
 function showAmbOptions(a){
   pendingAmb = a;
   /* The app has NOT spoken yet — it is waiting for the driver's pick,
      so the says-box must stay "(Silent.)", not quote the question. */
-  response = {line:"", does:"Choose one — tap it, or say \u201cStopSpeak, option 1, 2 or 3\u201d."};
+  response = {line:"", does: profile.language === "es"
+    ? "Elija una: tóquela o diga \u201cStopSpeak, opción 1, 2 o 3\u201d."
+    : "Choose one — tap it, or say \u201cStopSpeak, option 1, 2 or 3\u201d."};
   if(view.name === "live") render();
   else if(stop && !stop.endedAt) go("live");
 }
@@ -2552,8 +2573,14 @@ function chooseAmbOption(i){
   if(!pendingAmb || !pendingAmb.options[i]) return;
   var amb = pendingAmb, o = amb.options[i];
   pendingAmb = null;
-  sayOwn(amb.id + "-opt" + (i + 1), amb.officer, o.line,
-    "Your choice: " + o.label + ". " + o.note);
+  /* Spanish driver: speak the bundled Spanish option line, with
+     English fallback when an option has none (same rule as lineFor). */
+  var es = profile.language === "es";
+  var line = (es && o.esLine) ? o.esLine : o.line;
+  var label = (es && o.esLabel) ? o.esLabel : o.label;
+  var note = (es && o.esNote) ? o.esNote : o.note;
+  sayOwn(amb.id + "-opt" + (i + 1), amb.officer, line,
+    (es ? "Su elección: " : "Your choice: ") + label + ". " + note);
 }
 
 /* ---------- user custom triggers (v12) ----------
