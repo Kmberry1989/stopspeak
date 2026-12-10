@@ -1433,19 +1433,24 @@ function videoTick(){
     var idle = Math.floor((Date.now() - b2.video.lastMotionAt) / 1000);
     $("noMotionFor").textContent = idle + " s" + (dark ? " (frame dark)" : "");
     if(idle >= 10 && !b2.video.fired){
-      b2.video.fired = true;
-      logEvent("Video presence", "POSSIBLY IN DANGER (LOG ONLY)",
-        "Off-screen OR no motion for 10 seconds (TEST limit). Front camera saw no motion" +
-        (dark ? " and the frame is dark" : "") + ". This is logged as “possibly in danger” ONLY — " +
-        "never confirmed danger, never auto-dispatch. The driver may be still, asleep, reading, or out of frame. " +
-        "Last known location: " + locText() + ".");
-      if($("ckVideoSend").checked){
-        b2SimMsg("StopSpeak: [Name] went off-screen, or motion stopped, at " + fmtTime(now()) +
-          ". Last known location: " + locText() +
-          ". This is only “possibly in danger” — never confirmed danger. Please try to reach them. " +
-          "If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone.");
-      }
+      videoFireNoMotion(false, dark);
     }
+  }
+}
+function videoFireNoMotion(simulated, dark){
+  if(b2.video.fired) return;
+  b2.video.fired = true;
+  logEvent("Video presence", "POSSIBLY IN DANGER (LOG ONLY)" + (simulated ? " (SIMULATED)" : ""),
+    (simulated ? "Simulated 10 seconds of no motion (TEST button). " : "") +
+    "Off-screen OR no motion for 10 seconds (TEST limit). Front camera saw no motion" +
+    (dark ? " and the frame is dark" : "") + ". This is logged as “possibly in danger” ONLY — " +
+    "never confirmed danger, never auto-dispatch. The driver may be still, asleep, reading, or out of frame. " +
+    "Last known location: " + locText() + ".");
+  if($("ckVideoSend").checked){
+    b2SimMsg("StopSpeak: [Name] went off-screen, or motion stopped, at " + fmtTime(now()) +
+      ". Last known location: " + locText() +
+      ". This is only “possibly in danger” — never confirmed danger. Please try to reach them. " +
+      "If worried and you cannot reach them, call 911, or 1-888-373-7888. Do not confront anyone.");
   }
 }
 function videoStop(){
@@ -1494,7 +1499,7 @@ $("btnSimNoMotion").onclick = function(){
   b2.video.fired = false;
   logEvent("Video presence", "SIMULATED NO-MOTION",
     "Simulated 10 seconds of no motion (TEST button — the camera was not actually frozen). The same handler fires as for real no-motion.");
-  videoTick();
+  videoFireNoMotion(true, b2.video.dark);
 };
 $("ckVideoSend").addEventListener("change", function(){
   if(this.checked) b2Preview("videoPreview", "StopSpeak: [Name] went off-screen, or motion stopped, at [time]. Last known location: [coords + map link]. This is only “possibly in danger” — never confirmed danger. Please try to reach them.");
@@ -1664,18 +1669,18 @@ function motionPush(series, v){
   if(series.length > 600) series.shift();
 }
 function motionEvent(type, detail, color, sim){
-  var now = Date.now();
-  if(b2.motion.lastEventAt[type] && now - b2.motion.lastEventAt[type] < 3000) return;
-  b2.motion.lastEventAt[type] = now;
+  var nowMs = Date.now();
+  if(b2.motion.lastEventAt[type] && nowMs - b2.motion.lastEventAt[type] < 3000) return;
+  b2.motion.lastEventAt[type] = nowMs;
   var ev = {t: motionNow(), type: type, detail: detail, color: color, sim: !!sim};
   b2.motion.events.push(ev);
   $("motionCount").textContent = b2.motion.events.length;
-  $("motionLast").textContent = type + " — " + fmtTime(now()) + (sim ? " (SIMULATED)" : "");
+  $("motionLast").textContent = type + " — " + fmtTime(new Date(nowMs)) + (sim ? " (SIMULATED)" : "");
   logEvent("Motion signal", type + (sim ? " (SIMULATED)" : ""),
     detail + " Last known location: " + locText() + ". " +
     "Measured event only — never a label like “reckless”, and never proof of an altercation or a fall.");
   if($("ckMotionSend").checked){
-    b2SimMsg("StopSpeak: [Name]'s phone recorded a sudden movement at " + fmtTime(now()) +
+    b2SimMsg("StopSpeak: [Name]'s phone recorded a sudden movement at " + fmtTime(new Date(nowMs)) +
       " (" + detail + "). Last known location: " + locText() +
       ". This is a measured event only — it does not prove anything happened.");
   }
@@ -1722,14 +1727,24 @@ function drawMotionGraph(canvas, series, title){
     });
     ctx.stroke();
   });
-  /* event markers */
+  /* event markers — short labels, placed on the first of two rows where
+     they do not collide with the previous label, clamped inside the canvas */
+  var labelRows = [-1e9, -1e9];
+  var shortLabel = {"Sudden braking":"Brake","Sudden acceleration":"Accel",
+    "Gyroscope spike":"Gyro","Fall-like impact":"Impact","Sudden movement":"Move"};
   b2.motion.events.forEach(function(ev){
     if(ev.t < tMin) return;
     ctx.strokeStyle = ev.color; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.moveTo(x(ev.t), 8); ctx.lineTo(x(ev.t), H - 16); ctx.stroke();
     ctx.setLineDash([]);
     ctx.fillStyle = ev.color;
-    ctx.fillText((ev.sim ? "SIM " : "") + ev.type, Math.min(x(ev.t) + 3, W - 110), 18);
+    var label = (ev.sim ? "SIM " : "") + (shortLabel[ev.type] || ev.type);
+    var lw = label.length * 7 + 4;
+    var lx = Math.min(Math.max(x(ev.t) + 3, 34), W - lw - 4);
+    var row = (lx > labelRows[0] + 4) ? 0 : 1;
+    if(row === 1 && lx <= labelRows[1] + 4) row = 0; /* last resort: overlap rather than drop */
+    labelRows[row] = lx + lw;
+    ctx.fillText(label, lx, 18 + row * 14);
   });
   ctx.fillStyle = "#a9bcc8";
   ctx.fillText(title, 30, H - 3);
@@ -1840,6 +1855,7 @@ function motionSimSpeed(from, to, secs, label, detail, color, type){
     motionPush(b2.motion.speed, v);
     b2.motion.lastSpeed = v;
     motionPush(b2.motion.accel, Math.abs(to - startSpeed) / secs / 22);
+    $("motionNow").textContent = Math.round(v) + " mph · " + (Math.abs(to - startSpeed) / secs / 22).toFixed(2) + " g (SIMULATED)";
     drawMotionGraphs();
     if(i >= steps){
       clearInterval(iv);
@@ -1859,6 +1875,7 @@ $("btnSimGyro").onclick = function(){
   var iv = setInterval(function(){
     i++;
     motionPush(b2.motion.gyro, 380 + Math.random()*60);
+    $("motionNow").textContent = "— · ~400 deg/s (SIMULATED)";
     drawMotionGraphs();
     if(i >= 5){
       clearInterval(iv);
@@ -1870,6 +1887,7 @@ $("btnSimFall").onclick = function(){
   if(!motionEnsureStarted()) return;
   motionPush(b2.motion.accel, 3.2);
   motionPush(b2.motion.gyro, 420);
+  $("motionNow").textContent = "3.20 g · 420 deg/s (SIMULATED)";
   drawMotionGraphs();
   motionEvent("Fall-like impact", "Fall-like impact spike (SIMULATED): 3.2 g linear acceleration with a 420 deg/s rotation spike. A spike never proves a fall — a dropped phone reads the same.", "#c81e1e", true);
 };
