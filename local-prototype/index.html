@@ -163,6 +163,10 @@ a.menu-btn{text-decoration:none;color:inherit}
 .draft-note{font-size:14.5px;font-weight:700;color:var(--amber-ink);background:var(--amber);
   border-radius:10px;padding:8px 12px;margin:12px 0 0}
 @media (prefers-color-scheme:dark){.draft-note{color:#1c1400}}
+.loss-warn{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:700;color:var(--amber-ink);background:var(--amber);
+  border-radius:10px;padding:9px 12px;margin:12px 0 0}
+.loss-warn svg{flex:none;width:22px;height:22px;margin-top:1px}
+@media (prefers-color-scheme:dark){.loss-warn{color:#1c1400}}
 .voice-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 2px 8px}
 .voice-head .chosen{font-weight:700;overflow-wrap:anywhere}
 .voice-head .page{color:var(--muted);font-size:14px;white-space:nowrap}
@@ -652,40 +656,40 @@ var profile = {
   jurisdiction:"Indiana", jurisdictionOther:"", audio:"Car speakers",
   licenseStatus:"have", licenseLoc:"my wallet", licenseLocOther:"",
   regStatus:"in", regLoc:"the glove box", regLocOther:"",
-  medicalShare:"never", medicalWhat:"", medicalOther:"",
-  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"never", quickText:"no", confirmFreeLines:"yes", confirmEndStop:"yes", confirmMarkSafe:"yes", confirmDeleteRecording:"yes", speakCancelWindow:"yes",
-  locationPerm:"precise", shareLocation:"no", storage:"local",
-  dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
+  medicalShare:"opening", medicalWhat:"", medicalOther:"",
+  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"start", quickText:"yes", confirmFreeLines:"no", confirmEndStop:"no", confirmMarkSafe:"no", confirmDeleteRecording:"no", speakCancelWindow:"no",
+  locationPerm:"precise", shareLocation:"yes", storage:"upload",
+  dashcamMode:"on", dashcamLoop:"10", recordVideo:"on",
   recLimitNum:"1", recLimitUnit:"GB",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", sirenAutoStart:"off", customTriggers:[],
-  /* v12l safety & quiet sharing — every one defaults to No (off). */
-  safetyLowBattery:"no", safetyLocationHold:"no", safetyDrafts:"no", safetyMarkSafe:"no",
-  notSafeGrace:"15", safetyAudioCheck:"no", safetyScreenCheck:"no", checkinFreq:"5",
-  safeWord:"", duressWord:"", safetyVideoPresence:"no", safetyHoldSafe:"no",
-  safetyBluetooth:"no", safetyMotion:"no", safetyDriveExport:"no",
-  sendLowBattery:"no", sendNotSafe:"no", sendAudioCheck:"no", sendScreenCheck:"no",
-  sendVideoPresence:"no", sendHoldSafe:"no", sendBluetooth:"no", sendMotion:"no",
-  /* v12m comprehensive sharing — every one defaults to No (off). */
-  driveUpload:"no", sheetsIndex:"no", driveShareAdvance:"no",
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"on", sirenAutoStart:"on", customTriggers:[],
+  /* v12l safety & quiet sharing — every one defaults to Yes (on) since v12am (was No). */
+  safetyLowBattery:"yes", safetyLocationHold:"yes", safetyDrafts:"yes", safetyMarkSafe:"yes",
+  notSafeGrace:"5", safetyAudioCheck:"yes", safetyScreenCheck:"yes", checkinFreq:"1",
+  safeWord:"", duressWord:"", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
+  safetyBluetooth:"yes", safetyMotion:"yes", safetyDriveExport:"yes",
+  sendLowBattery:"yes", sendNotSafe:"yes", sendAudioCheck:"yes", sendScreenCheck:"yes",
+  sendVideoPresence:"yes", sendHoldSafe:"yes", sendBluetooth:"yes", sendMotion:"yes",
+  /* v12m comprehensive sharing — every one defaults to Yes (on) since v12am (was No). */
+  driveUpload:"yes", sheetsIndex:"yes", driveShareAdvance:"yes",
   sheetsWebhookUrl:"", sheetsId:"", googleEmail:"",
   driveFolderId:"", driveFolderLink:"", driveSharedAt:"", driveSharedWith:"",
   driveTestOpened:"no", driveTestOpenedAt:"", sheetCreated:"no", driveLinkSentAt:"",
-  /* v12n silent check-in fold-in + recording quality — all defaults OFF / Standard. */
-  recordQuality:"standard", recordingDisclosure:"no",
+  /* v12n silent check-in fold-in + recording quality — silent check-in defaults ON since v12am (was OFF) / Standard. */
+  recordQuality:"standard", recordingDisclosure:"yes",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
-  safetySilentDot:"no", safetyTripleTap:"no", safetyPhoto:"no",
+  safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
   contactName2:"", contactPhone2:"",
   contactChannel:"", contactChannel2:"", contactEmail:"", contactEmail2:"",
   contactMessenger:"", contactMessenger2:"",
   socialFacebook:"", socialInstagram:"", socialThreads:"", socialX:"",
   socialWhatsApp:"", socialTelegram:"",
-  tripHome:"", tripGrace:"15",
-  batteryThreshold:"10", batterySim:"no", batterySimLevel:"45",
-  shareSel:{score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false},
-  shareC1:{score:true,location:true,reason:false,duration:false},
-  shareC2:{score:false,location:false,reason:false,duration:false}
+  tripHome:"", tripGrace:"5",
+  batteryThreshold:"20", batterySim:"no", batterySimLevel:"45",
+  shareSel:{score:true,reason:true,duration:true,datetime:true,location:true,route:true,speed:true,recording:true,silence:true,watch:true,officer:true,outcome:true,battery:true},
+  shareC1:{score:true,location:true,reason:true,duration:true},
+  shareC2:{score:true,location:true,reason:true,duration:true}
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -866,11 +870,12 @@ var ICO = {
   person:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>',
   mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></svg>',
   beacon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a4.5 4.5 0 0 1 4.5 4.5v3h-9V8A4.5 4.5 0 0 1 12 3.5z"/><path d="M4.5 14h15"/><path d="M12 17v3.5"/></svg>',
-  logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>'
+  logout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
+  warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 20h18.4L12 3.5z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.4" r="0.4" fill="currentColor" stroke="none"/></svg>'
 };
 function licensePlace(){ return profile.licenseLoc==="other" ? profile.licenseLocOther : profile.licenseLoc; }
 function regPlace(){ return profile.regLoc==="other" ? profile.regLocOther : profile.regLoc; }
-function medicalWording(){ return profile.medicalOther || profile.medicalWhat; }
+function medicalWording(){ return profile.medicalOther || (profile.medicalWhat === "none" ? "" : profile.medicalWhat); }
 function firearmPlace(){ return profile.firearmLoc==="other" ? profile.firearmLocOther : profile.firearmLoc; }
 function readySub(){
   var parts = [profile.jurisdictionOther || profile.jurisdiction];
@@ -3361,6 +3366,145 @@ function reportCardText(){
 }
 
 
+
+/* ---------- v12am: loss warnings ----------
+   Every setting has a most-permissive default (see the profile
+   literal). When the driver picks a less-permissive choice, the
+   screen says plainly, with a ! icon, what is lost. The warning is
+   part of the screen and stays visible while the less-permissive
+   choice is active. Spanish is a bundled translation. */
+function lossText(field){
+  var p = profile, es = p.language === "es";
+  function t(en, s){ return es ? s : en; }
+  switch(field){
+    case "medicalShare":
+      if(p.medicalShare === "opening") return null;
+      if(p.medicalShare === "never") return t("The officer will not be told about your condition. If it affects how you speak or move, they may misread it.", "No se le informará al oficial sobre su condición. Si afecta cómo habla o se mueve, podría malinterpretarlo.");
+      if(p.medicalShare === "tap") return t("The officer will only be told if you remember to tap it during the stop.", "Solo se le informará al oficial si recuerda tocarlo durante la detención.");
+      return t("Your condition will only show on screen, not be spoken to the officer.", "Su condición solo se mostrará en pantalla, no se le dirá al oficial.");
+    case "commStyle":
+      if(p.commStyle === "speak") return null;
+      if(p.commStyle === "tap") return t("The app will not speak for you — you must tap every line.", "La aplicación no hablará por usted: deberá tocar cada línea.");
+      return t("The app will not speak — the officer will only see text on screen.", "La aplicación no hablará: el oficial solo verá texto en pantalla.");
+    case "handsFree":
+      return p.handsFree === "on" ? null : t("The app will not listen during a stop. You must tap every line.", "La aplicación no escuchará durante la detención. Deberá tocar cada línea.");
+    case "sirenAutoStart":
+      return p.sirenAutoStart === "on" ? null : t("A siren will not start the app. You must open it and tap Start stop yourself.", "Una sirena no iniciará la aplicación. Deberá abrirla y tocar Iniciar detención.");
+    case "alertWhen":
+      if(p.alertWhen === "start") return null;
+      if(p.alertWhen === "never") return t("Your contact will not be told about the stop.", "No se le informará a su contacto sobre la detención.");
+      if(p.alertWhen === "stopped") return t("Your contact will only be told when recording stops — not when the stop starts.", "Solo se le informará a su contacto cuando termine la grabación, no cuando comience la detención.");
+      return t("Your contact will only be told if the stop lasts over 15 minutes.", "Solo se le informará a su contacto si la detención dura más de 15 minutos.");
+    case "quickText":
+      return p.quickText === "yes" ? null : t("After the opening line, the app will not offer to text your contact.", "Después de la línea de apertura, la aplicación no le ofrecerá enviar un mensaje a su contacto.");
+    case "confirmFreeLines":
+      return p.confirmFreeLines === "no" ? null : t("Lines you type or dictate will wait for your confirmation first — slower, but a mishearing never reaches the officer.", "Las líneas que escriba o dicte esperarán su confirmación primero: más lento, pero un error nunca llegará al oficial.");
+    case "confirmEndStop":
+      return p.confirmEndStop === "no" ? null : t("Ending a stop by voice will ask for a 15-second confirmation first.", "Terminar una detención por voz pedirá primero una confirmación de 15 segundos.");
+    case "confirmMarkSafe":
+      return p.confirmMarkSafe === "no" ? null : t("Marking yourself safe will need two taps instead of one.", "Marcarse a salvo necesitará dos toques en lugar de uno.");
+    case "confirmDeleteRecording":
+      return p.confirmDeleteRecording === "no" ? null : t("Deleting a recording will need a second tap to confirm.", "Eliminar una grabación necesitará un segundo toque para confirmar.");
+    case "speakCancelWindow":
+      return p.speakCancelWindow === "no" ? null : t("Lines the app speaks on its own will wait 2 seconds first, with a Cancel button.", "Las líneas que la aplicación diga por sí sola esperarán 2 segundos primero, con un botón de Cancelar.");
+    case "locationPerm":
+      if(p.locationPerm === "precise") return null;
+      if(p.locationPerm === "approx") return t("Your location will be approximate — maps and last-known location will be less precise.", "Su ubicación será aproximada: los mapas y la última ubicación conocida serán menos precisos.");
+      return t("The app will not know where you are. No route, no map pin, and no last-known location for your contact.", "La aplicación no sabrá dónde está. No habrá ruta, ni pin en el mapa, ni última ubicación conocida para su contacto.");
+    case "shareLocation":
+      return p.shareLocation === "yes" ? null : t("Your contact will not see your live location during a stop.", "Su contacto no verá su ubicación en vivo durante la detención.");
+    case "safetyLowBattery":
+      return p.safetyLowBattery === "yes" ? null : t("If your battery dies, the app will not log your last location.", "Si se agota su batería, la aplicación no registrará su última ubicación.");
+    case "batteryThreshold":
+      return p.batteryThreshold === "20" ? null : t("The low-battery alert will wait until the battery is lower.", "La alerta de batería baja esperará hasta que la batería esté más baja.");
+    case "safetyLocationHold":
+      return p.safetyLocationHold === "yes" ? null : t("After a stop, your last known location will not be kept.", "Después de una detención, no se conservará su última ubicación conocida.");
+    case "safetyDrafts":
+      return p.safetyDrafts === "yes" ? null : t("No draft messages will be prepared for your contact after a stop.", "No se prepararán mensajes de borrador para su contacto después de una detención.");
+    case "safetyMarkSafe":
+      return p.safetyMarkSafe === "yes" ? null : t("There will be no way to mark yourself safe after a stop, and no not-confirmed-safe heads-up for your contact.", "No habrá forma de marcarse a salvo después de una detención, ni aviso para su contacto.");
+    case "notSafeGrace":
+      return p.notSafeGrace === "5" ? null : t("Your contact will be told later if you do not mark safe.", "Se le informará a su contacto más tarde si no se marca a salvo.");
+    case "safetyAudioCheck":
+      return p.safetyAudioCheck === "yes" ? null : t("The app will not ask “Are you okay?” during a stop.", "La aplicación no preguntará «¿Está bien?» durante la detención.");
+    case "checkinFreq":
+      return p.checkinFreq === "1" ? null : t("Check-ins will come less often.", "Las verificaciones serán menos frecuentes.");
+    case "safetyScreenCheck":
+      return p.safetyScreenCheck === "yes" ? null : t("No on-screen check-ins will appear.", "No aparecerán verificaciones en pantalla.");
+    case "safetyVideoPresence":
+      return p.safetyVideoPresence === "yes" ? null : t("The camera will not watch for presence or motion.", "La cámara no vigilará presencia ni movimiento.");
+    case "safetyHoldSafe":
+      return p.safetyHoldSafe === "yes" ? null : t("There will be no hold-to-show-safe button.", "No habrá botón de mantener para mostrarse a salvo.");
+    case "safetyBluetooth":
+      return p.safetyBluetooth === "yes" ? null : t("A car Bluetooth disconnect will not be logged.", "No se registrará una desconexión del Bluetooth del auto.");
+    case "safetyMotion":
+      return p.safetyMotion === "yes" ? null : t("Hard braking and sudden movements will not be logged.", "No se registrarán frenazos ni movimientos bruscos.");
+    case "safetyDriveExport":
+      return p.safetyDriveExport === "yes" ? null : t("No copy will be saved to Google Drive after a stop.", "No se guardará una copia en Google Drive después de una detención.");
+    case "safetySilentDot":
+      return p.safetySilentDot === "yes" ? null : t("No hidden silent button to mark safe.", "No habrá botón silencioso oculto para marcarse a salvo.");
+    case "safetyTripleTap":
+      return p.safetyTripleTap === "yes" ? null : t("No triple-tap corner to mark safe.", "No habrá triple toque en la esquina para marcarse a salvo.");
+    case "safetyPhoto":
+      return p.safetyPhoto === "yes" ? null : t("No photo or thumbs-up check-in.", "No habrá verificación con foto ni pulgar arriba.");
+    case "storage":
+      return p.storage === "upload" ? null : t("Recordings will stay on this phone only. If the phone is lost or broken, the recording is gone.", "Las grabaciones quedarán solo en este teléfono. Si se pierde o se rompe el teléfono, la grabación se pierde.");
+    case "dashcamMode":
+      return p.dashcamMode === "on" ? null : t("No dashcam loop. Nothing from before the stop will be preserved.", "No habrá dashcam. Nada de antes de la detención se conservará.");
+    case "dashcamLoop":
+      return p.dashcamLoop === "10" ? null : t("The loop will only keep the last " + p.dashcamLoop + " minutes.", "El bucle solo conservará los últimos " + p.dashcamLoop + " minutos.");
+    case "driveUpload":
+      return p.driveUpload === "yes" ? null : t("Your stop will not be backed up to Drive. If this phone is lost or broken, the recording is gone.", "Su detención no se respaldará en Drive. Si se pierde o se rompe el teléfono, la grabación se pierde.");
+    case "recordingDisclosure":
+      return p.recordingDisclosure === "yes" ? null : t("The “Tell the officer” screen will not offer the recording line.", "La pantalla «Decirle al oficial» no ofrecerá la línea de grabación.");
+    case "sheetsIndex":
+      return p.sheetsIndex === "yes" ? null : t("No Sheet row will be created for each stop — no index of your stops.", "No se creará una fila en la hoja por cada detención: no habrá índice de sus detenciones.");
+    case "driveShareAdvance":
+      return p.driveShareAdvance === "yes" ? null : t("Your Drive folder will not be shared with your contact in advance — the link will not work until you share it.", "Su carpeta de Drive no se compartirá con su contacto por adelantado: el enlace no funcionará hasta que la comparta.");
+    case "recordVideo":
+      return p.recordVideo === "on" ? null : t("Video will not be recorded — audio only. There will be no video of the stop.", "No se grabará video, solo audio. No habrá video de la detención.");
+    case "recordQuality":
+      if(p.recordQuality === "standard") return null;
+      if(p.recordQuality === "compact") return t("Recordings will be smaller and lower quality.", "Las grabaciones serán más pequeñas y de menor calidad.");
+      return t("No video will be recorded at all — audio only.", "No se grabará video: solo audio.");
+    case "firearm":
+      if(p.firearm !== "ask") return null;
+      return t("The app will ask each stop instead of mentioning it in the opening.", "La aplicación preguntará en cada detención en lugar de mencionarlo en la apertura.");
+    case "noteWhen":
+      if(p.officerNoteTiming === "opening") return null;
+      if(p.officerNoteTiming === "tap") return t("Your note will only be said when you tap it.", "Su nota solo se dirá cuando la toque.");
+      return t("Your note will never be said.", "Su nota nunca se dirá.");
+    case "tripGrace":
+      return p.tripGrace === "5" ? null : t("Your contact will be told later if you do not check in as arrived.", "Se le informará a su contacto más tarde si no confirma su llegada.");
+    default: return null;
+  }
+}
+function lossWarnHtml(field){
+  var t = lossText(field);
+  if(!t) return "";
+  return '<p class="loss-warn">' + ICO.warn + '<span>' + esc(t) + '</span></p>';
+}
+function sendLossWarnHtml(label){
+  var es = profile.language === "es";
+  return '<p class="loss-warn">' + ICO.warn + '<span>' + esc(es
+    ? "No se le enviará a su contacto un mensaje sobre “" + label + "”; solo quedará registrado."
+    : "Your contact will not be sent a message about “" + label + "” — it will only be logged.") + '</span></p>';
+}
+function shareLossHtml(){
+  var es = profile.language === "es";
+  var off = SC_SHARE_KEYS.filter(function(k){ return !(profile.shareSel || {})[k]; });
+  var offC = false;
+  [1,2].forEach(function(n){
+    var cc = n === 1 ? profile.shareC1 : profile.shareC2;
+    if(cc && SC_PER_CONTACT.some(function(k){ return !cc[k]; })) offC = true;
+  });
+  if(!off.length && !offC) return "";
+  var bits = [];
+  if(off.length) bits.push((es ? "No se compartirá: " : "Not shared: ") + off.map(function(k){ return SC_SHARE_LABELS[k]; }).join(", "));
+  if(offC) bits.push(es ? "Algunos elementos también están desactivados para un contacto." : "Some items are also switched off for one contact.");
+  return '<p class="loss-warn" id="shareLossWarn">' + ICO.warn + '<span>' + esc(bits.join(" ")) + '</span></p>';
+}
+
 /* ---------- setup steps: one question per screen ---------- */
 function opts(field, list, two){
   return '<div class="opts'+(two?" two":"")+'">' + list.map(function(o){
@@ -3409,20 +3553,20 @@ var steps = [
   }},
  {id:"medical", title:"Anything medical the officer should know?", body:function(){
     return opts("medicalShare",[["never","Nothing to share"],["opening","Say it in the opening"],
-      ["tap","Only when I tap"],["screen","Show on screen only"]]);
+      ["tap","Only when I tap"],["screen","Show on screen only"]]) + lossWarnHtml("medicalShare");
   }},
  {id:"medicalWhat", title:"What should it say?", when:function(){ return profile.medicalShare!=="never"; },
   body:function(){
-    return opts("medicalWhat",[["autism","Autism"],["a speech disability","Speech disability"],
+    return opts("medicalWhat",[["none","Nothing to share"],["autism","Autism"],["a speech disability","Speech disability"],
       ["a tremor","Tremor"],["hearing loss","Hearing loss"],["anxiety","Anxiety"],
       ["a mobility disability","Mobility disability"]], true) +
       textField("medicalOther","Or your own words","e.g. a condition that makes my hands shake");
   }},
  {id:"comm", title:"How should the app speak?", body:function(){
-    return opts("commStyle",[["speak","Speak for me"],["tap","Only when I tap"],["text","Text on screen only"]]);
+    return opts("commStyle",[["speak","Speak for me"],["tap","Only when I tap"],["text","Text on screen only"]]) + lossWarnHtml("commStyle");
   }},
  {id:"handsfree", title:"Hands-free listening?", body:function(){
-    return opts("handsFree",[["off","Off — tap buttons only"],["on","On — listen during a stop"]]) +
+    return opts("handsFree",[["off","Off — tap buttons only"],["on","On — listen during a stop"]]) + lossWarnHtml("handsFree") +
       '<p class="note">Listening only runs during a stop, only while this app is open. ' +
       'It never starts before a stop and never runs when the app is closed.</p>' +
       '<p class="note">It works in Chrome / Android. iPhone Safari cannot listen in a web app — ' +
@@ -3431,7 +3575,7 @@ var steps = [
       'everything else is matched against the officer lines. Say “StopSpeak, end stop” to end a stop by voice.</p>';
   }},
  {id:"siren", title:"Siren auto-start?", body:function(){
-    return opts("sirenAutoStart",[["off","Off"],["on","On — listen for sirens"]]) +
+    return opts("sirenAutoStart",[["off","Off"],["on","On — listen for sirens"]]) + lossWarnHtml("sirenAutoStart") +
       '<p class="note">Only while this app is open and listening, on the Ready screen. ' +
       'When a siren is heard, a 3-second countdown starts — cancel it if it is not your stop. ' +
       'If you do not cancel, recording starts as if you tapped Start stop.</p>' +
@@ -3446,25 +3590,25 @@ var steps = [
   }},
  {id:"alert", when:function(){ return !!profile.contactName.trim(); }, title:"Alert them when?", body:function(){
     return opts("alertWhen",[["never","Never"],["start","A stop starts"],
-      ["stopped","Recording stops"],["long","Stop lasts over 15 minutes"]]);
+      ["stopped","Recording stops"],["long","Stop lasts over 15 minutes"]]) + lossWarnHtml("alertWhen");
   }},
  {id:"quickText", when:function(){ return !!profile.contactName.trim(); }, title:"Send a quick text to your contact after the opening line?", body:function(){
-    return opts("quickText",[["no","No"],["yes","Yes — ask me after the opening line"]]) +
+    return opts("quickText",[["no","No"],["yes","Yes — ask me after the opening line"]]) + lossWarnHtml("quickText") +
       '<p class="note">After the opening line has played, the app shows the pre-written text and asks \u201cSend a quick text to ' + esc(profile.contactName.trim()) + '?\u201d ' +
       'You have 10 seconds to answer; no answer means No. Nothing is ever sent on its own \u2014 tapping \u201cText ' + esc(profile.contactName.trim()) + ' now\u201d ' +
       'only opens your messages with the draft filled in; you tap Send there.</p>';
   }},
  {id:"confirmations", title:"Confirmation checks — keep them on?", body:function(){
-    return '<p class="sub">Safety checks that ask you to confirm before something happens. All default ON. Turn one off only while testing — the app says plainly what OFF means, and you can turn it back on here any time.</p>' +
-      '<p class="sub">Confirm before speaking a dictated line?</p>' + opts("confirmFreeLines",[["yes","On — ask first"],["no","Off — speak it straight away"]]) +
+    return '<p class="sub">Safety checks that ask you to confirm before something happens. All default OFF — the app does not ask first. Turn one ON to add a check before that thing happens; the app says plainly what turning it ON costs, and you can turn it back off here any time.</p>' +
+      '<p class="sub">Confirm before speaking a dictated line?</p>' + opts("confirmFreeLines",[["yes","On — ask first"],["no","Off — speak it straight away"]]) + lossWarnHtml("confirmFreeLines") +
       '<p class="note">Off = the app speaks a line you type or dictate without asking first. A mishearing goes straight to the officer.</p>' +
-      '<p class="sub">Confirm before ending a stop by voice?</p>' + opts("confirmEndStop",[["yes","On — ask first"],["no","Off — end at once"]]) +
+      '<p class="sub">Confirm before ending a stop by voice?</p>' + opts("confirmEndStop",[["yes","On — ask first"],["no","Off — end at once"]]) + lossWarnHtml("confirmEndStop") +
       '<p class="note">Off = saying \u201cend stop\u201d ends the stop at once, with no 15-second confirm. A bare \u201cyes\u201d still cannot end a stop — only the full phrase can.</p>' +
-      '<p class="sub">Confirm before marking yourself safe?</p>' + opts("confirmMarkSafe",[["yes","On — tap twice"],["no","Off — one tap"]]) +
+      '<p class="sub">Confirm before marking yourself safe?</p>' + opts("confirmMarkSafe",[["yes","On — tap twice"],["no","Off — one tap"]]) + lossWarnHtml("confirmMarkSafe") +
       '<p class="note">Off = one tap marks you safe at once — tap it only when you mean it.</p>' +
-      '<p class="sub">Confirm before deleting a recording?</p>' + opts("confirmDeleteRecording",[["yes","On — tap twice"],["no","Off — delete at once"]]) +
+      '<p class="sub">Confirm before deleting a recording?</p>' + opts("confirmDeleteRecording",[["yes","On — tap twice"],["no","Off — delete at once"]]) + lossWarnHtml("confirmDeleteRecording") +
       '<p class="note">Off = Delete removes the recording at once. Deleted recordings cannot be recovered from this phone.</p>' +
-      '<p class="sub">Pause 2 seconds before speaking?</p>' + opts("speakCancelWindow",[["yes","On \u2014 2-second cancel window"],["no","Off \u2014 speak at once"]]) +
+      '<p class="sub">Pause 2 seconds before speaking?</p>' + opts("speakCancelWindow",[["yes","On \u2014 2-second cancel window"],["no","Off \u2014 speak at once"]]) + lossWarnHtml("speakCancelWindow") +
       '<p class="note">Off = lines the app speaks on its own start at once, with no chance to stop them. On = every such line waits 2 seconds first, showing the exact words with a Cancel button \u2014 tap Cancel, or say \u201cStopSpeak, cancel\u201d, and it is never spoken. Lines you tap yourself and lines you dictate are not affected.</p>';
   }},
  {id:"contact2", when:function(){ return !!profile.contactName.trim(); }, title:"A second emergency contact?", body:function(){
@@ -3494,14 +3638,14 @@ var steps = [
       textField("socialTelegram","Telegram — your @username","");
   }},
  {id:"location", title:"Use your location during a stop?", body:function(){
-    return opts("locationPerm",[["precise","Yes, precise"],["approx","Approximate only"],["off","No"]]);
+    return opts("locationPerm",[["precise","Yes, precise"],["approx","Approximate only"],["off","No"]]) + lossWarnHtml("locationPerm");
   }},
  {id:"share", when:function(){ return !!profile.contactName.trim(); }, title:"Share live location with your contact?", body:function(){
-    return opts("shareLocation",[["no","No"],["yes","Yes, during a stop"]]);
+    return opts("shareLocation",[["no","No"],["yes","Yes, during a stop"]]) + lossWarnHtml("shareLocation");
   }},
 /* ---------- v12l: safety & quiet sharing (Setup questions) ----------
    Kyle, Dec 10, 2026 voice call: group the safety / quiet-sharing
-   options together in Setup as ONE section, all default OFF, each an
+   options together in Setup as ONE section, all default ON since v12am (was OFF), each an
    explicit opt-in posed as a plain Yes/No question, one at a time.
    Nothing in this group auto-sends, auto-shares, or auto-posts.
    Items that need a server or native code stay as preferences with an
@@ -3510,40 +3654,40 @@ var steps = [
    (v12n). Car Bluetooth disconnect logging is simulated only and stays
    in the private / test area (?private=1), never in the public UI. */
  {id:"safetyLowBattery", title:"Quietly log your last location if your battery gets low?", body:function(){
-    return '<p class="note">Safety choices — each one defaults to No, and nothing here sends, shares, or posts anything on its own.</p>' +
-      opts("safetyLowBattery",[["no","No"],["yes","Yes"]]) +
+    return '<p class="note">Safety choices — each one defaults to Yes, and nothing here sends, shares, or posts anything on its own.</p>' +
+      opts("safetyLowBattery",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyLowBattery") +
       '<p class="note">Yes only writes a note in the log — the time and your last known location — so a dying phone is not read as danger. Nothing is sent unless you also choose to send it. On an iPhone, Safari does not expose the battery level, so this cannot fire from a real reading there.</p>';
   }},
  {id:"batteryThreshold", when:function(){ return profile.safetyLowBattery==="yes"; }, title:"At what battery level should the low-battery alert fire?", body:function(){
-    return opts("batteryThreshold",[["5","5%"],["10","10%"],["15","15%"],["20","20%"]]) +
+    return opts("batteryThreshold",[["5","5%"],["10","10%"],["15","15%"],["20","20%"]]) + lossWarnHtml("batteryThreshold") +
       '<p class="note">Only if you also choose to send it (last step in this group). The reading comes from the phone itself on Android Chrome. On an iPhone, Safari does not expose the battery level, so the automatic trigger cannot fire from a real reading there.</p>';
   }},
  {id:"safetyLocationHold", title:"Keep your last known location after a stop?", body:function(){
-    return opts("safetyLocationHold",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyLocationHold",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyLocationHold") +
       '<p class="note">Yes keeps the last location the app knew, with the time it was last fresh, so a contact can see where you were last — honestly labelled, never claimed as current. Nothing is sent unless you choose to send it.</p>';
   }},
  {id:"safetyDrafts", when:function(){ return !!profile.contactName.trim(); }, title:"Prepare draft messages for your contact after a stop?", body:function(){
-    return opts("safetyDrafts",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyDrafts",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyDrafts") +
       '<p class="note">Yes writes drafts for you to review — safe, not-confirmed-safe, and an awareness note. They are never sent on their own; you tap Send on each one.</p>';
   }},
  {id:"safetyMarkSafe", title:"Mark yourself safe after a stop?", body:function(){
-    return opts("safetyMarkSafe",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyMarkSafe",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyMarkSafe") +
       '<p class="note">Yes adds a big button on the log after the stop ends — only then, never during, never automatic. Tapping it records: “I am marking myself safe — I am not in custody and not incarcerated, as of [date and time], at [exact location].” If you do not mark safe, after a grace period your contact gets a “not confirmed safe” heads-up — never a claim of danger, never to the police, never public.</p>';
   }},
  {id:"notSafeGrace", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"How long before your contact is told you have not marked safe?", body:function(){
-    return opts("notSafeGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) +
+    return opts("notSafeGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) + lossWarnHtml("notSafeGrace") +
       '<p class="note">A quiet prompt comes first at 5 minutes — dismissing it counts as you responding, because you have the phone and are answering. The heads-up goes out at the time you pick here, counted from your last response. Only while the app is open — a web page cannot watch while it is closed or the screen is locked.</p>';
   }},
  {id:"safetyAudioCheck", title:"Audio check-ins — should the app ask “Are you okay?”", body:function(){
-    return opts("safetyAudioCheck",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyAudioCheck",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyAudioCheck") +
       '<p class="note">A calm voice, one question, only at the interval you choose. A spoken answer never proves safety on its own — a driver can be forced to answer.</p>';
   }},
  {id:"checkinFreq", when:function(){ return profile.safetyAudioCheck==="yes" || profile.safetyScreenCheck==="yes"; }, title:"How often should the app check in?", body:function(){
-    return opts("checkinFreq",[["1","Every 1 minute"],["2","Every 2 minutes"],["5","Every 5 minutes"],["10","Every 10 minutes"],["15","Every 15 minutes"],["30","Every 30 minutes"]]) +
+    return opts("checkinFreq",[["1","Every 1 minute"],["2","Every 2 minutes"],["5","Every 5 minutes"],["10","Every 10 minutes"],["15","Every 15 minutes"],["30","Every 30 minutes"]]) + lossWarnHtml("checkinFreq") +
       '<p class="note">The gap between check-ins. If you miss one, there is a short grace before the not-confirmed-safe timer starts. Only while the app is open and during a check-in window. Changeable later in Setup — and your contacts are told the interval, so they know what to expect.</p>';
   }},
  {id:"safetyScreenCheck", title:"On-screen check-ins too?", body:function(){
-    return opts("safetyScreenCheck",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyScreenCheck",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyScreenCheck") +
       '<p class="note">Same interval as audio check-ins. A small, quiet prompt you can dismiss — no flashing, no full-screen takeover, never blocking the Live screen. Audio check-ins stay at the interval you choose, calm voice, one question.</p>';
   }},
  {id:"safeWords", when:function(){ return profile.safetyMarkSafe==="yes" || profile.safetyAudioCheck==="yes"; }, title:"Set a safe word and a duress word?", body:function(){
@@ -3558,35 +3702,35 @@ var steps = [
       textField("secAnswer","Answer to the security question","e.g. Maple");
   }},
  {id:"silentDot", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"A hidden silent button to mark safe?", body:function(){
-    return opts("safetySilentDot",[["no","No"],["yes","Yes"]]) +
+    return opts("safetySilentDot",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetySilentDot") +
       '<p class="note">Yes adds a small, ordinary-looking dot on the log screen after a stop — tap it and you are marked safe, with no banner, no sound, no vibration. Like a bank-robbery button: it looks like nothing.</p>';
   }},
  {id:"silentTripleTap", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"Triple-tap the corner to mark safe?", body:function(){
-    return opts("safetyTripleTap",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyTripleTap",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyTripleTap") +
       '<p class="note">Yes turns the bottom-right corner of the log screen into a silent check-in: three quick taps there mark you safe. A stand-in for a double-blink check, which needs a native app and a front camera that watches your eyes.</p>';
   }},
  {id:"silentPhoto", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"Photo or thumbs-up check-in?", body:function(){
-    return opts("safetyPhoto",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyPhoto",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyPhoto") +
       '<p class="note">Yes lets you check in with a thumbs-up tap or a photo after a stop. Weak method, said plainly: a photo proves presence, not freedom — it can be forced. The photo stays on this phone; it is never sent.</p>';
   }},
  {id:"safetyVideoPresence", title:"Video presence check?", body:function(){
-    return opts("safetyVideoPresence",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyVideoPresence",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyVideoPresence") +
       '<p class="note">The front camera watches for presence and motion only — NO facial recognition, no face matching, no identity. If you go off-screen or motion stops for a while, it logs “possibly in danger” only — never confirmed danger, never auto-dispatch. Darkness, looking away, leaning out of frame, a covered camera, or the phone moving will all false-trigger.</p>';
   }},
  {id:"safetyHoldSafe", title:"Hold-to-show-safe button?", body:function(){
-    return opts("safetyHoldSafe",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyHoldSafe",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyHoldSafe") +
       '<p class="note">A large area you keep a finger on to show you are safe; releasing it starts the not-confirmed-safe timer after a short grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
   }},
  {id:"safetyBluetooth", when:function(){ return PRIVATE_OPTIONS; }, title:"Log it if your phone disconnects from car Bluetooth?", body:function(){
-    return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyBluetooth") +
       '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. A web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. In this web app this is a saved preference, not active; try the simulated version in the test page.</p>';
   }},
  {id:"safetyMotion", title:"Log hard braking, sudden acceleration, and big phone movements?", body:function(){
-    return opts("safetyMotion",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyMotion",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyMotion") +
       '<p class="note">Measured events only — e.g. “sudden braking, speed fell 35 mph in 2 seconds” — never a label like “reckless”. A pothole, a bumpy road, or a phone sliding off a seat will false-trigger.</p>';
   }},
  {id:"safetyDriveExport", when:function(){ return PRIVATE_OPTIONS; }, title:"Also save a copy to Google Drive after a stop?", body:function(){
-    return opts("safetyDriveExport",[["no","No"],["yes","Yes"]]) +
+    return opts("safetyDriveExport",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyDriveExport") +
       '<p class="note">Not active in the web prototype yet — it needs Google sign-in and a server step to upload reliably. Your choice is saved for when it is built. Only the narrow drive.file scope would ever be used — files this app creates, never your whole Drive. Sharing a Drive file is always your action in Drive, afterwards.</p>';
   }},
  {id:"safetySend", when:function(){ return !!profile.contactName.trim() && safetySendTriggersShown().some(function(t){ return profile[t.on]==="yes"; }); }, title:"Send status updates to your contact?", body:function(){ return safetySendStepHtml(); }},
@@ -3594,7 +3738,7 @@ var steps = [
  {id:"tripSetup", title:"Trip / arrival check-in — where is home?", body:function(){
     return '<p class="note">Optional. Set your home address once, and the trip check-in on the Ready screen is ready to go: pick a destination and an ETA, and if you do not check in as arrived by ETA plus the grace period, your contact gets a “not confirmed arrived” heads-up — never a danger claim, never to the police, never public. A late arrival clears it.</p>' +
       textField("tripHome","Home address","e.g. 123 Main St, Kokomo, IN") +
-      opts("tripGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) +
+      opts("tripGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) + lossWarnHtml("tripGrace") +
       '<p class="note">The grace period after your ETA before the heads-up.</p>';
   }},
  {id:"storage", title:"Where is the recording saved?", body:function(){
@@ -3610,7 +3754,7 @@ var steps = [
       '<p class="note">Now using ' + esc(fmtBytes(savedRecordingsBytes())) + ' of ' + esc(recLimitLabel()) + '.</p>';
   }},
  {id:"dashcam", title:"Dashcam while you drive?", body:function(){
-    return opts("dashcamMode",[["off","Off"],["on","On — record a loop"]]) +
+    return opts("dashcamMode",[["off","Off"],["on","On — record a loop"]]) + lossWarnHtml("dashcamMode") +
       '<p class="note">' + esc(dashcamStatusText()) + '</p>' +
       '<p class="note">Only while this app is open. It keeps the last few minutes and ' +
       'overwrites older parts by itself. The loop stays on this phone — nothing is uploaded. ' +
@@ -3618,7 +3762,7 @@ var steps = [
   }},
  {id:"dashcamLoop", title:"How long should the loop keep?", body:function(){
     return opts("dashcamLoop",[["2","Last 2 minutes"],["5","Last 5 minutes"],
-      ["10","Last 10 minutes"]]) +
+      ["10","Last 10 minutes"]]) + lossWarnHtml("dashcamLoop") +
       '<p class="note">Longer loops use more storage. Video loops are much larger than audio.</p>';
   }},
 /* ---------- v12m: comprehensive sharing setup (Setup questions) ----------
@@ -3626,20 +3770,20 @@ var steps = [
    ALL-INCLUSIVE setup. Do NOT pick a narrow option: upload to Drive
    AND Firebase, a Sheets row as the index, and the Drive folder
    shared viewer-only in advance with the emergency contact.
-   All opt-in, default off. Honest states throughout — nothing is
+   All opt-in, default on since v12am. Honest states throughout — nothing is
    faked as shared or uploaded. The web app cannot change Drive
    sharing silently; the driver confirms in Drive or taps Send. */
  {id:"driveUpload", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
-    return opts("driveUpload",[["no","No"],["yes","Yes"]]) +
+    return opts("driveUpload",[["no","No"],["yes","Yes"]]) + lossWarnHtml("driveUpload") +
       '<p class="note">After a stop, the recording, the log, and the report card go to BOTH Firebase Storage (existing — only if you picked “Phone and upload” and you are signed in) AND Google Drive (new). Same files, timestamped names. Drive upload needs Google sign-in, the narrow drive.file scope (files this app creates, never your whole Drive), and network. Drive is not connected yet — this saves your choice, and the upload starts working once Drive is connected.</p>' +
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so Drive upload is not available here — your choice is saved for the main app.</p>' : "");
   }},
  {id:"recordingDisclosure", title:"Tell the officer you are recording?", body:function(){
-    return opts("recordingDisclosure",[["no","No"],["yes","Yes"]]) +
+    return opts("recordingDisclosure",[["no","No"],["yes","Yes"]]) + lossWarnHtml("recordingDisclosure") +
       '<p class="note">When Yes, the \u201cTell the officer\u201d screen offers one extra calm tap line: \u201cOfficer, I want you to know I am recording this stop.\u201d It is never spoken automatically — you tap it. It does not change the opening line.</p>';
   }},
  {id:"sheetsIndex", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want a Sheet row for each stop?", body:function(){
-    return opts("sheetsIndex",[["no","No"],["yes","Yes"]]) +
+    return opts("sheetsIndex",[["no","No"],["yes","Yes"]]) + lossWarnHtml("sheetsIndex") +
       '<p class="note">One row per stop in your Google Sheet — date/time, duration, reason, Stop Score, location + Maps link, battery, status, officer name/badge, outcome, Drive link, Firebase path. The Sheet is the index pointing at the Drive folder. Rows queue offline and sync when you are back online.</p>' +
       textField("sheetsWebhookUrl", "Apps Script webhook URL (interim route — paste yours)", "https://script.google.com/macros/s/…/exec") +
       textField("sheetsId", "Google Sheet ID (Sheets API route — only if Google is connected)", "From your Sheet URL, between /d/ and /edit") +
@@ -3647,23 +3791,23 @@ var steps = [
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so the Sheet index is not available here — your choice is saved for the main app.</p>' : "");
   }},
  {id:"driveShareAdvance", when:function(){ return PRIVATE_OPTIONS && !!profile.contactName.trim(); }, title:"Do you want your Drive folder shared viewer-only with your contact in advance?", body:function(){
-    return opts("driveShareAdvance",[["no","No"],["yes","Yes"]]) +
+    return opts("driveShareAdvance",[["no","No"],["yes","Yes"]]) + lossWarnHtml("driveShareAdvance") +
       '<p class="note">Your StopSpeak Drive folder is shared viewer-only with ' + esc(profile.contactName.trim()) + ' ahead of time, so the link works the moment it is sent — never editor, never anyone-with-the-link, never public. It needs ' + esc(profile.contactName.trim()) + '’s Google account for viewer access. The web app cannot change Drive sharing silently — you confirm it in Drive, or the app opens the share flow for you.</p>';
   }},
  {id:"sharingChecklist", when:function(){ return PRIVATE_OPTIONS; }, title:"Sharing checklist", body:function(){ return sharingChecklistHtml(); }},
  {id:"sendSharedLink", when:function(){ return PRIVATE_OPTIONS && !!profile.contactName.trim(); }, title:"Send the shared Drive link to your contact?", body:function(){ return sendSharedLinkHtml(); }},
  {id:"video", title:"Record video too?", body:function(){
-    return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) +
-      '<p class="note">Audio only is the default. Video uses the camera, much more battery, ' +
+    return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) + lossWarnHtml("recordVideo") +
+      '<p class="note">Video + audio is the default. Video uses the camera, much more battery, ' +
       'and much more storage than audio.</p>';
   }},
  {id:"recordQuality", when:function(){ return profile.recordVideo==="on"; }, title:"Recording quality?", body:function(){
-    return opts("recordQuality",[["standard","Standard — about 8 MB a minute"],["compact","Compact — about 4 MB a minute"],["audio","Audio-only — about 0.5 MB a minute"]]) +
+    return opts("recordQuality",[["standard","Standard — about 8 MB a minute"],["compact","Compact — about 4 MB a minute"],["audio","Audio-only — about 0.5 MB a minute"]]) + lossWarnHtml("recordQuality") +
       '<p class="note">Standard is the default and stays the default: MP4 (H.264/AAC), 720p / 24 fps, about 1 Mbps video + 64 kbps audio — a 4-minute stop is about 30 MB. Compact drops to about 0.5 Mbps video at 540p, about 4 MB a minute. Audio-only records no video at all. Bitrates are hints — some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</p>';
   }},
  {id:"firearm", title:"Mention a firearm in your car?", body:function(){
     return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
-      ["opening","Mention it in the opening"]]) +
+      ["opening","Mention it in the opening"]]) + lossWarnHtml("firearm") +
       (profile.firearm==="opening"
         ? '<div class="opts" style="margin-top:10px"><button type="button" class="opt" data-act="confirm-firearm" aria-pressed="'+
           profile.firearmConfirmed+'">I understand this choice</button></div>' : "");
@@ -3689,7 +3833,7 @@ var steps = [
   }},
  {id:"noteWhen", when:function(){ return !!profile.officerNote.trim(); }, title:"When should the app say that?", body:function(){
     return opts("officerNoteTiming",[["opening","In the opening"],
-      ["tap","Only when I tap"],["never","Never"]]);
+      ["tap","Only when I tap"],["never","Never"]]) + lossWarnHtml("noteWhen");
   }},
  {id:"custom", title:"Your own triggers?", body:function(){ return customStepHtml(); }},
  {id:"opening", title:"Your opening line", body:function(){
@@ -3702,8 +3846,7 @@ var steps = [
    Kyle, Dec 10, 2026: do NOT pre-decide users don't want status sent.
    For every check-in / trigger, the driver can choose to SEND that
    status to their chosen contact — safe, not-confirmed-safe, or duress.
-   Each send option still defaults to No until the driver answers Yes
-   in Setup (abductor-takeover concern). In this web app, sending is
+   Each send option defaults to Yes since v12am (was No — abductor-takeover concern noted when this was written). In this web app, sending is
    always a draft the driver taps Send on — true automatic sending
    needs a server (Twilio / Firebase push) and is not built yet. */
 function safetySendTriggersShown(){
@@ -3738,11 +3881,11 @@ function safetySendPreviewText(send){
   return "";
 }
 function safetySendStepHtml(){
-  var h = '<p class="note">For each safety check you turned on, choose whether your contact (' + esc(profile.contactName.trim()) + ') should also get a status message about it. Each defaults to No. In this web app a message is a draft you tap Send on — nothing sends itself; true automatic sending needs a server and is not built yet.</p>';
+  var h = '<p class="note">For each safety check you turned on, choose whether your contact (' + esc(profile.contactName.trim()) + ') should also get a status message about it. Each defaults to Yes. In this web app a message is a draft you tap Send on — nothing sends itself; true automatic sending needs a server and is not built yet.</p>';
   safetySendTriggersShown().forEach(function(t){
     if(profile[t.on] !== "yes") return;
     h += '<p class="sub" style="margin:12px 0 4px"><b>' + esc(t.label) + '</b></p>' +
-      opts(t.send, [["no","No — log only"],["yes","Yes — send to " + profile.contactName.trim()]]) +
+      opts(t.send, [["no","No — log only"],["yes","Yes — send to " + profile.contactName.trim()]]) + (profile[t.send] === "no" ? sendLossWarnHtml(t.label) : "") +
       (profile[t.send] === "yes" ? '<p class="note">Exactly what ' + esc(profile.contactName.trim()) + ' would receive:</p><div class="box share-msg">' + esc(safetySendPreviewText(t.send)) + '</div>' : "");
   });
   return h;
@@ -4787,7 +4930,7 @@ function render(){
         (currentUser
           ? '<button type="button" class="menu-btn more-row" data-act="sign-out"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signOut"))+'</span></span></button>'
           : '<button type="button" class="menu-btn more-row" data-act="sign-in-open"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signin"))+'</span></span></button>') +
-        '</div>' : "") +
+        '</div>' : "") + (readyMoreOpen ? lossWarnHtml("handsFree") + lossWarnHtml("sirenAutoStart") : "") +
       '</div>' +
       '<div class="menu compact">' +
         (savedRecordings.length
@@ -5133,13 +5276,13 @@ function render(){
           return '<button type="button" data-act="opt" data-field="dashcamLoop" data-value="'+m+
             '" aria-pressed="'+(profile.dashcamLoop === m)+'">'+m+' min</button>';
         }).join("") +
-      '</div>' +
+      '</div>' + lossWarnHtml("dashcamLoop") +
       '<div class="toggles" role="group" aria-label="Video">' +
         '<button type="button" data-act="video-set" data-value="off" aria-pressed="'+
           (profile.recordVideo === "off")+'">Audio only</button>' +
         '<button type="button" data-act="video-set" data-value="on" aria-pressed="'+
           (profile.recordVideo === "on")+'">Video too</button>' +
-      '</div>' +
+      '</div>' + lossWarnHtml("dashcamMode") + lossWarnHtml("recordVideo") +
       '<p class="note">Only while this app is open. Older loop parts are deleted by themselves. ' +
       'Video loops are much larger than audio and use more battery. Turning dashcam off, ' +
       'or changing video, clears and restarts the loop.</p>',
@@ -5233,8 +5376,8 @@ function render(){
       '<div><b>Local storage only</b><span>No sign-in, no cloud upload. Recordings stay in IndexedDB on ' +
         'this device only. Your profile is saved on this phone (localStorage) and never uploaded.</span></div>' +
       '<div><b>Privacy \u2014 no data sale (v12ac)</b><span>StopSpeak does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. Your stop is recorded on this phone; uploads only happen if you pick upload in Setup and sign in. Shown when you create an account, and here in About \u2014 not on the sign-in screen. </span></div>' +
-      '<div><b>Practice, synonyms, confirm-before-speaking, quick text (v12ac)</b><span>Dec 10, 2026. (1) The hands-free matcher now catches officer phrases the way people really say them (new B1 speed/destination lines, plus \u201cid please\u201d, \u201cfull name\u201d, \u201chow many drinks\u201d, \u201chere is your ticket\u201d and more), and name/badge and body-cam asks and answers are logged, never auto-spoken \u2014 bare \u201cbadge\u201d and bare \u201ccamera\u201d are still not matched alone, because the research says they are ambiguous. (2) Free-dictated lines \u2014 typed on the Write screen or spoken as \u201cStopSpeak, tell the officer \u2026\u201d \u2014 now show a check screen before they are spoken; say \u201cStopSpeak, speak it\u201d or \u201cStopSpeak, don\u2019t speak it\u201d, or tap. (3) Practice a stop: a 6-step scripted rehearsal from the Ready screen, no recording, nothing saved. (4) Quick text: Setup asks (default No) whether to offer a quick text after the opening line \u2014 10-second timeout defaults to No, draft shown first, nothing auto-sends. (5) Privacy disclaimer (draft) shown when you create an account, and in About.</span></div>' +
-      '<div><b>Confirmation toggles (v12ad)</b><span>Dec 10, 2026. Every confirmation in the app is now a Setup toggle, default ON: confirm before speaking a dictated line, confirm before ending a stop by voice, confirm before marking safe, confirm before deleting a recording. Turn one OFF only while testing \u2014 each toggle says plainly what OFF means, and they apply immediately. Deleting a recording now asks for a second tap when its toggle is ON (it used to delete on one tap).</span></div>' +
+      '<div><b>Practice, synonyms, confirm-before-speaking, quick text (v12ac)</b><span>Dec 10, 2026. (1) The hands-free matcher now catches officer phrases the way people really say them (new B1 speed/destination lines, plus \u201cid please\u201d, \u201cfull name\u201d, \u201chow many drinks\u201d, \u201chere is your ticket\u201d and more), and name/badge and body-cam asks and answers are logged, never auto-spoken \u2014 bare \u201cbadge\u201d and bare \u201ccamera\u201d are still not matched alone, because the research says they are ambiguous. (2) Free-dictated lines \u2014 typed on the Write screen or spoken as \u201cStopSpeak, tell the officer \u2026\u201d \u2014 now show a check screen before they are spoken; say \u201cStopSpeak, speak it\u201d or \u201cStopSpeak, don\u2019t speak it\u201d, or tap. (3) Practice a stop: a 6-step scripted rehearsal from the Ready screen, no recording, nothing saved. (4) Quick text: Setup asks (default No then; Yes since v12am) whether to offer a quick text after the opening line \u2014 10-second timeout defaults to No, draft shown first, nothing auto-sends. (5) Privacy disclaimer (draft) shown when you create an account, and in About.</span></div>' +
+      '<div><b>Confirmation toggles (v12ad)</b><span>Dec 10, 2026. Every confirmation in the app is now a Setup toggle, default ON then; OFF since v12am: confirm before speaking a dictated line, confirm before ending a stop by voice, confirm before marking safe, confirm before deleting a recording. Turn one ON to add a check \u2014 each toggle says plainly what ON means, and they apply immediately. Deleting a recording now asks for a second tap when its toggle is ON (it used to delete on one tap).</span></div>' +
       '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction.</span></div>' +
       '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence.</span></div>' +
       '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A siren starts a 3-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, 2–3 seconds), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
@@ -5243,9 +5386,9 @@ function render(){
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
       '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code (format: docs/state-packs.md).</span></div>' +
       '<div><b>Size-based recording limit, correctable reason &amp; E3 crash check (v12ab)</b><span>Dec 10, 2026. (1) Recordings are now kept by total size, not by count: the phone keeps the newest recordings until they add up to the size limit you set in Setup (default 1 GB, any size you want, no app maximum), then drops the oldest whole recording \u2014 never half a recording. Each recording is labelled by stop date/time with its own Download and Delete, and the Ready screen shows how much of the limit is used. Recordings live on this phone only \u2014 local storage costs nothing. If one recording alone is bigger than the limit it is kept anyway, and the app says so; if the phone runs out of storage the app says so instead of silently dropping anything. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only).</span></div>' +
-      '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default No: quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 5), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
-      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default No: upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
-      '<div><b>Silent check-in (v12n)</b><span>All opt-in, default off, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
+      '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default Yes since v12am (No before): quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 1 since v12am), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
+      (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default Yes since v12am (No before): upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Drive needs Google sign-in + the drive.file scope and is not connected yet; Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
+      '<div><b>Silent check-in (v12n)</b><span>All opt-in, default on since v12am, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
       '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is live in Development mode (Dec 10, 2026): Meta app \u201cStopSpeak\u201d (App ID 1144001545000723, unpublished) + the Facebook provider enabled in Firebase (docs/facebook-setup.md). It works for app admins/testers only until App Review / Live \u2014 anyone else will be refused by Meta, not by the app. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
       '<div><b>Logo &amp; colours (v12y)</b><span>New logo supplied by Kyle Dec 10, 2026 — teal road-loop speech bubble with a dashed light-teal centre line, dark navy sound-wave arcs, a dark navy location pin, and a dark navy StopSpeak wordmark (assets/stopspeak-logo.svg, the transparent SVG Kyle sent). App palette matches it: teal #00b7b5 + dark navy #002b56 + light teal #ace1df — teal primary buttons with dark-navy text, navy spoken-line bubble and page surround, teal progress/pressed states and focus rings. The logo now sits on a soft teal glow with no white backing or frame (v12ak); in dark mode a light-wordmark variant is used so it still reads. The v12r interim logo is kept as assets/stopspeak-logo-v12r.png and the v12e logo as assets/stopspeak-logo-v12e.png.</span></div>' +
       '<div><b>Recording quality (v12n)</b><span>Setup now asks for recording quality: Standard (the v12 default — MP4/H.264, 720p / 24 fps, about 1 Mbps video + 64 kbps audio, about 8 MB a minute, a 4-minute stop about 30 MB), Compact (about 0.5 Mbps video at 540p, about 4 MB a minute), or Audio-only (about 0.5 MB a minute, no video). The v12 defaults are unchanged — Standard is still the default. Bitrates are hints and some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</span></div>' +
@@ -5255,6 +5398,7 @@ function render(){
       '<div><b>Ready buttons (v12ai)</b><span>Dec 10, 2026 \u2014 the five middle buttons on the Ready screen are now a small speaker button on the opening quote plus a More row. More opens passenger, hands-free, siren auto-start, and sign out as tidy rows, each with the icon Kyle picked. More starts closed each time you reach Ready.</span></div>' +
       '<div><b>Transcript phrases, Round 2 (v12aj)</b><span>Dec 10, 2026 \u2014 phrases from the second transcript bundle (docs/research/traffic-stop-transcript-bundle-round2-2026-12-10.md): four new driver-chosen tap lines \u2014 provide ID first, one short search refusal, cannot safely exit, and prefer not to do field tests (all EN + draft Spanish, never automatic). D5 and E2 now hear more variants (waiting for the dog / prolonged; alphabet / eye test / one-leg stand), A7 hears \u201clegal basis\u201d-style variants, and practice mode adds seven Round 2 steps. The exit line is offered first after a step-out order when the driver\u2019s profile has a mobility disability. D1 was checked and already matched the Spanish, so it was left unchanged.</span></div>' +
       '<div><b>Power-trip trigger (v12al)</b><span>Dec 10, 2026 \u2014 new silent-until-pick group AMB8: when the officer asserts unchecked authority (\u201cI can do whatever I want\u201d, \u201cbecause I said so\u201d, \u201cI am the law\u201d, \u201cshut up\u201d), the app offers three replies and never speaks on its own \u2014 acknowledge and keep recording, ask for a supervisor, or stay silent and log it. Every firing is logged as an escalation event. Arrest and jail threats stay with G7; an arrest order stays with F3. Also in v12al: \u201cprolonged\u201d removed from the D5 K9 keywords (it came from legal analysis, not officer speech) and \u201cABCs\u201d added as an E2 synonym for the alphabet. Spanish is draft.</span></div>' +
+      '<div><b>Required fields &amp; permissive defaults (v12am)</b><span>Dec 10, 2026 \u2014 Setup now blocks Next when a field is half-filled: a contact name needs its mobile number (and a mobile number needs its name), an email channel needs an email address, a messenger channel needs a Facebook profile, and the same pair rule applies to the security question and answer, the recording size, and any \u201cother\u201d place that needs words. Both blank stays allowed where a step is optional, and Edit profile validates the same way. Defaults are now the most permissive choice for a fresh profile: alerts at the start of a stop, quick text on, dashcam loop 10 minutes with video, hands-free listening on, siren auto-start on, upload to Drive and a Sheet index on, recording disclosure on, the shortest grace periods, and every safety, sending, and sharing choice on \u2014 with the two legal gates unchanged (the app never discloses a firearm for the driver, and the certified chemical test always waits for the driver). Turning any choice down now shows an amber warning with a \u201c!\u201d icon that says plainly what is lost, in Setup and wherever else that setting can be changed.</span></div>' +
       '<div><b>Logo (v12ak)</b><span>Dec 10, 2026 \u2014 the logo is now Kyle\u2019s transparent SVG (assets/stopspeak-logo.svg) with no white box, a light-wordmark variant in dark mode (assets/stopspeak-logo-dark.svg), and a soft teal glow behind it, no framing.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
@@ -7239,13 +7383,14 @@ function scUpdateSharePreview(){
   var d = $("scDraftPreviews"); if(d) d.innerHTML = scContactPreviewsHtml();
 }
 function shareListsStepHtml(){
-  var h = '<p class="note">Tick, <b>in advance</b>, which pieces of information gathered during a stop may be shared with your contacts. Nothing here is forced — anything unticked is never shared. Default: everything OFF except the basic “not confirmed safe” heads-up (time the stop ended + last known location), which is the minimum every auto-notify contact gets.</p>';
+  var h = '<p class="note">Tick, <b>in advance</b>, which pieces of information gathered during a stop may be shared with your contacts. Nothing here is forced — anything unticked is never shared. Default: everything ON. The basic “not confirmed safe” heads-up (time the stop ended + last known location) is still the minimum every auto-notify contact gets.</p>';
   h += '<div class="sc-sharegrid">';
   var sel = scShareSel();
   SC_SHARE_KEYS.forEach(function(k){
     h += '<label><input type="checkbox" data-share="' + k + '" style="width:auto"' + (sel[k] ? " checked" : "") + '> ' + esc(SC_SHARE_LABELS[k]) + '</label>';
   });
   h += '</div>';
+  h += '<div id="shareLossWrap">' + shareLossHtml() + '</div>';
   h += '<h3>Per contact — who gets what?</h3><p class="note">For the four main items, each contact has its own toggle. An item only reaches a contact if it is ticked above <i>and</i> ticked for that contact. Everything else ticked above goes to all auto-notify contacts.</p>';
   scContacts().forEach(function(c){
     var cc = scShareC(c.n);
@@ -8096,13 +8241,13 @@ document.addEventListener("change", function(e){
   if(!el || !el.dataset) return;
   if(el.dataset.share !== undefined){
     var s = profile.shareSel || {}; s[el.dataset.share] = el.checked; profile.shareSel = s;
-    markProfileDirty(); scUpdateSharePreview();
+    markProfileDirty(); scUpdateSharePreview(); var sw = $("shareLossWrap"); if(sw) sw.innerHTML = shareLossHtml();
   } else if(el.dataset.shareC1 !== undefined){
     var c1 = profile.shareC1 || {}; c1[el.dataset.shareC1] = el.checked; profile.shareC1 = c1;
-    markProfileDirty(); scUpdateSharePreview();
+    markProfileDirty(); scUpdateSharePreview(); var sw = $("shareLossWrap"); if(sw) sw.innerHTML = shareLossHtml();
   } else if(el.dataset.shareC2 !== undefined){
     var c2 = profile.shareC2 || {}; c2[el.dataset.shareC2] = el.checked; profile.shareC2 = c2;
-    markProfileDirty(); scUpdateSharePreview();
+    markProfileDirty(); scUpdateSharePreview(); var sw = $("shareLossWrap"); if(sw) sw.innerHTML = shareLossHtml();
   } else if(el.dataset.batterySim !== undefined){
     profile.batterySim = el.checked ? "yes" : "no";
     markProfileDirty(); scBatteryRefreshDom(); scBatteryCheck();
@@ -8325,6 +8470,93 @@ function markAlertPrepared(){
     stop.alertPreparedAt = stop.endedAt ? fmtClock(new Date()) : fmtElapsed(elapsed());
   stop.alertDue = "";
 }
+
+/* ---------- v12am: Setup validation ----------
+   Next used to advance unchecked (the only check in all of Setup was
+   the firearm confirmation). A name without a mobile sailed through
+   and landed in the contacts list with an empty phone, so alerts to
+   it failed. Every rule below is a half-filled pair or a missing
+   required value: both blank is allowed where the step is optional,
+   fully filled is allowed, half-filled blocks Next with a plain
+   message naming the missing field. Same rules in first setup and
+   in Edit profile; Done in Edit mode runs the whole list. */
+function vmsg(en, es){ return profile.language === "es" ? es : en; }
+function setupStepErrorFor(id){
+  var p = profile;
+  function has(v){ return (v || "").trim() !== ""; }
+  function emailOk(v){ return has(v) && v.indexOf("@") > 0; }
+  switch(id){
+    case "state":
+      if(p.jurisdiction === "Another state" && !has(p.jurisdictionOther))
+        return vmsg("Which state? Type the state to continue.", "¿Qué estado? Escriba el estado para continuar.");
+      return "";
+    case "licenseLoc":
+      if(p.licenseLoc === "other" && !has(p.licenseLocOther))
+        return vmsg("Say where your license is, or pick a place from the list.", "Diga dónde está su licencia, o elija un lugar de la lista.");
+      return "";
+    case "regLoc":
+      if(p.regLoc === "other" && !has(p.regLocOther))
+        return vmsg("Say where the registration is, or pick a place from the list.", "Diga dónde está el registro, o elija un lugar de la lista.");
+      return "";
+    case "medicalWhat":
+      if(p.medicalShare !== "never" && !has(p.medicalWhat) && !has(p.medicalOther))
+        return vmsg("Pick what it should say, or write your own words.", "Elija qué debe decir, o escriba sus propias palabras.");
+      return "";
+    case "contact":
+      if(has(p.contactName) && !has(p.contactPhone))
+        return vmsg("Add a mobile number for " + p.contactName.trim() + ", or clear the name to skip a contact.", "Agregue un número de móvil para " + p.contactName.trim() + ", o borre el nombre para no tener contacto.");
+      if(!has(p.contactName) && has(p.contactPhone))
+        return vmsg("Add a name for this mobile number, or clear the number.", "Agregue un nombre para este número de móvil, o borre el número.");
+      return "";
+    case "contact2":
+      if(has(p.contactName2) && !has(p.contactPhone2))
+        return vmsg("Add a mobile number for " + p.contactName2.trim() + ", or clear the name to skip a second contact.", "Agregue un número de móvil para " + p.contactName2.trim() + ", o borre el nombre para no tener segundo contacto.");
+      if(!has(p.contactName2) && has(p.contactPhone2))
+        return vmsg("Add a name for this second mobile number, or clear the number.", "Agregue un nombre para este segundo número de móvil, o borre el número.");
+      return "";
+    case "contactChannel": {
+      var c1 = p.contactName.trim(), c2 = p.contactName2.trim();
+      if(p.contactChannel === "email" && !emailOk(p.contactEmail))
+        return vmsg("Add an email address for " + c1 + ", or pick a different way to reach them.", "Agregue una dirección de correo para " + c1 + ", o elija otra forma de contactarlo.");
+      if(p.contactChannel === "messenger" && !has(p.contactMessenger))
+        return vmsg("Add a Facebook profile for " + c1 + ", or pick a different way to reach them.", "Agregue un perfil de Facebook para " + c1 + ", o elija otra forma de contactarlo.");
+      if(c2){
+        if(p.contactChannel2 === "email" && !emailOk(p.contactEmail2))
+          return vmsg("Add an email address for " + c2 + ", or pick a different way to reach them.", "Agregue una dirección de correo para " + c2 + ", o elija otra forma de contactarlo.");
+        if(p.contactChannel2 === "messenger" && !has(p.contactMessenger2))
+          return vmsg("Add a Facebook profile for " + c2 + ", or pick a different way to reach them.", "Agregue un perfil de Facebook para " + c2 + ", o elija otra forma de contactarlo.");
+      }
+      return "";
+    }
+    case "safeWords":
+      if(has(p.secQuestion) && !has(p.secAnswer))
+        return vmsg("Add an answer to the security question, or clear the question.", "Agregue una respuesta a la pregunta de seguridad, o borre la pregunta.");
+      if(!has(p.secQuestion) && has(p.secAnswer))
+        return vmsg("Add the security question for this answer, or clear the answer.", "Agregue la pregunta de seguridad para esta respuesta, o borre la respuesta.");
+      return "";
+    case "recLimit": {
+      var n = parseFloat(p.recLimitNum);
+      if(!(n > 0) || !isFinite(n))
+        return vmsg("Enter a recording size above 0 — for example 1 GB.", "Ingrese un tamaño de grabación mayor que 0, por ejemplo 1 GB.");
+      return "";
+    }
+    case "firearmLoc":
+      if(p.firearmLoc === "other" && !has(p.firearmLocOther))
+        return vmsg("Say where the firearm is, or pick a place from the list.", "Diga dónde está el arma, o elija un lugar de la lista.");
+      return "";
+    default: return "";
+  }
+}
+function setupStepError(){ return setupStepErrorFor(view.id); }
+function validateAllSetup(){
+  var list = visibleSteps();
+  for(var i = 0; i < list.length; i++){
+    var err = setupStepErrorFor(list[i].id);
+    if(err) return {id:list[i].id, title:stepTitle(list[i]), msg:err};
+  }
+  return null;
+}
+
 document.addEventListener("click", function(e){
   var b = e.target.closest("[data-act]");
   if(!b) return;
@@ -8459,7 +8691,13 @@ document.addEventListener("click", function(e){
     render();
   }
   else if(act === "siren-cancel"){ sirenCancelCountdown("button"); }
-  else if(act === "skip-setup"){ finishSetup(); }
+  else if(act === "skip-setup"){
+    if(setupEditing){
+      var allErr = validateAllSetup();
+      if(allErr){ $("msg").textContent = allErr.title + ": " + allErr.msg; return; }
+    }
+    finishSetup();
+  }
   else if(act === "edit-setup"){ setupEditing = true; go("setup", {id:"state"}); }
   else if(act === "next"){
     if(view.name === "setup"){
@@ -8467,6 +8705,17 @@ document.addEventListener("click", function(e){
       if(view.id === "firearm" && profile.firearm === "opening" && !profile.firearmConfirmed){
         $("msg").textContent = "Tap “I understand this choice” first.";
         return;
+      }
+      var stepErr = setupStepError();
+      if(stepErr){ $("msg").textContent = stepErr; return; }
+      if(view.id === "contact" && !profile.contactName.trim() && !profile.contactPhone.trim()){
+        /* No first contact any more — the second contact only exists
+           as a second to the first, and its step can never be shown
+           again without one, so clear it rather than strand it. */
+        profile.contactName2 = ""; profile.contactPhone2 = "";
+        profile.contactChannel2 = ""; profile.contactEmail2 = ""; profile.contactMessenger2 = "";
+        profile.shareC2 = {score:false,location:false,reason:false,duration:false};
+        markProfileDirty();
       }
       if(i < list.length-1) go("setup", {id:list[i+1].id});
       else finishSetup();
