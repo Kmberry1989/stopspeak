@@ -33,6 +33,7 @@ Attorney review is set aside until public release (Kyle, Dec 10, 2026) — it is
 - `facebook-setup.md` — **PREP ONLY, Dec 10 (app code v12p is LIVE).** Exact Meta + Firebase steps for Facebook sign-in (Meta app, Facebook Login, redirect URI, App ID/Secret in Firebase, App Review for `email` later). No Meta app exists yet; every step needs Kyle's Meta login. The Share Dialog button (no Meta app needed) and the per-contact channel + driver socials fields are live in the app now. Personal-profile posting via API is not possible (removed 2018); Groups API removed Apr 2024.
 - `native-only-features.md` — **RESEARCH, Dec 10.** Every feature that can only work in a native app (Bluetooth disconnect, double-blink, background GPS/recording, iPhone battery, iPhone Safari speech recognition, wearable button, live background location, push when closed — plus Find My and screen-off camera, which no native app can do either), with the specific web limit, the honest web workaround, and what a native phase would need.
 - `research/officer-phrases-2026-12-10.md` — common officer phrases, name/badge/body-cam/recording.
+- `research/traffic-stop-transcript-bundle-2026-12-10.md` (+ PDF twin) — 10 YouTube traffic stops with transcripts, coded for StopSpeak vocabulary: "For our safety" mirroring, calm driver lines, boundary lines in a cooperative frame, lines to avoid copying. Coverage checked Dec 10: "for our safety" / "officer safety" / "hands are visible" / "may I reach" / "kill the engine" are NOT in the app's matcher yet; fold-in proposed, not wired.
 
 ## Lists
 
