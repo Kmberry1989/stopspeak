@@ -1,0 +1,43 @@
+# StopSpeak — Documents
+
+All project documents, Dec 10, 2026. Live app: https://stopspeak.netlify.app/ · Repo: https://github.com/Kmberry1989/stopspeak
+
+Status key: **LIVE** = in the main app at stopspeak.netlify.app · **TEST** = working only in the silent check-in test page (`test-silent-checkin/test.html`, https://kmberry1989.github.io/stopspeak-silent-checkin-test/) · **QUEUED** = researched/decided, not built yet · **RESEARCH** = research only, nothing built.
+
+Attorney review is set aside until public release (Kyle, Dec 10, 2026) — it is not a blocker for alpha work. Nothing here is legal advice.
+
+## Feature list — the complete inventory
+
+- `feature-list/stopspeak-complete-feature-list-2026-12-10.pdf` (43 pp) and `.md` — **200 features, F001–F200**: 132 LIVE (v12–v12j), 16 TEST-only, 46 QUEUED, 6 RESEARCH. Each entry: what it does, where it lives, default on/off, what still needs a phone test.
+- `feature-list/shots/` — 11 real headless screenshots (390×844 portrait): sign-in, setup, Ready, drive/Stop Clock, live stop, live trigger, log/Stop Score, report card, About, silent check-in test. No landscape shots yet. Known issue in shot 09: the Report Card Stop Score box is dark-on-dark, low contrast.
+
+## Costs and membership
+
+- `cost-model/stopspeak-cost-model-2026-12-10.pdf` (8 pp), `.md`, `.xlsx`, `.csv` — **estimate only, not a limit on features.** Typical use: 100 users $11.36/mo, 1,000 $13.27/mo, 10,000 $59.21/mo, 100,000 $389.95/mo. Heavy 100k: $2,165.88/mo. Dominant cost is Twilio SMS, not storage; share-sheet is the $0 default.
+- `membership-tiers/stopspeak-membership-tiers-2026-12-10.pdf` (16 pp), `.md`, `.xlsx` — proposed tiers (Kyle picks names/prices): Free $0 (whole live stop free forever), Plus $2.99/mo or $29/yr, Family $4.99/mo or $48/yr (up to 5), Lifetime $149/$249 capped, Community/sponsored, Business/Fleet $3–$5/driver/mo (estimate). Pricing covers costs, never gates safety. **StopSpeak will not sell user data.** Break-even at Typical 10k users: 24 Plus payers (0.2%).
+
+## Legal / design source documents
+
+- `legal/indiana-trigger-response-matrix.pdf` (19 pp, Dec 8) — Indiana trigger-response matrix, A1–F6 + G1–G7 de-escalation/statutes. Draft for attorney review at public release; the PDF is not yet updated for v12/v12b/v12c+ expansions.
+- `legal/traffic-stop-onboarding-interview.pdf` (7 pp, Dec 8) — onboarding interview, 35 questions.
+- `legal/traffic-stop-mvp-architecture.pdf` (10 pp, Dec 8) — MVP architecture. Architecture only.
+
+## Research reports
+
+- `research/hands-free-competitor-research-2026-12-09.md` — no existing app found that listens to the officer and speaks a pre-verified response hands-free without generative AI.
+- `research/location-social-public-2026-12-10.md` — no legitimate ping-by-number; own GPS/consent only; social live location is app-only, no API.
+- `research/sharing-destinations-2026-12-10.md` — Sheets/Drive/Facebook/Instagram and others. Own records are the easiest win ($0, private by default); Facebook personal-profile posting via API is gone (2018); Instagram personal accounts have zero API access.
+- `research/officer-phrases-2026-12-10.md` — common officer phrases, name/badge/body-cam/recording.
+
+## Lists
+
+- `trigger-gap-list.md` — trigger gaps folded into v12/v12b, with sources and review flags.
+- `stop-watch-list.md` — 20 real stops watched/read, ~72 phrases, coverage vs the matrix.
+
+## Everything in one file
+
+- `stopspeak-documents-2026-12-10.zip` (3.9 MB, 28 files) — feature list, the 3 legal PDFs, trigger gap list, stop watch list, README, silent-checkin test page, 4 research reports, 4 PDF-system samples, 11 screenshots. Snapshot as of Dec 10; the files in this folder are the current copies.
+
+## What is NOT in here
+
+No recordings, no credentials, no `.env` files, no service-account keys. The Firebase web config is embedded in the app code by design (client-side config, restricted key); it is not stored in `docs/`.
