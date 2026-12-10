@@ -1630,7 +1630,7 @@ var HF_KEYWORDS = {
   A6:["turn that off","turn it off","talk to me","stop using that","apaga eso","apaga el telefono","apaga el teléfono","put the phone down","who are you talking to"],
   /* v12b log-only: officer STATES the reason/speed (GAP 1). A5 is the
      driver ASKING why - different direction. No spoken reply, log only. */
-  A7:["you were going","you were clocked at","you were doing","you were traveling","you were travelling","speed limit is","you were going way too fast","primary reason for the stop is","reason i stopped you is","i stopped you for","i pulled you over for","i stopped you because","you were speeding","you ran a red light","you ran the stop sign","your tail light is out","your brake light is out","your registration is expired","your tags are expired"],
+  A7:["you were going","you were clocked at","you were doing","you were traveling","you were travelling","speed limit is","you were going way too fast","primary reason for the stop is","reason i stopped you is","i stopped you for","i pulled you over for","i stopped you because","you were speeding","you ran a red light","you ran the stop sign","your tail light is out","your brake light is out","your registration is expired","your tags are expired","observed violation","legal basis","lawful reason","traffic code"], /* Round 2 (v12aj): paraphrase-derived variants, B1 \u2014 matcher variants only, never quotes */
   /* v12b: insurance on the phone (GAP 4) - middle case between A3
      (show insurance) and D3 (decline phone search). */
   A8:["pull it up on your phone","can you pull it up on your phone","show it on your phone","pull up your insurance on your phone","do you have it on your phone","is it on your phone","can you show me on your phone","look it up on your phone","pull up your insurance","show me your insurance on your phone"],
@@ -1651,10 +1651,10 @@ var HF_KEYWORDS = {
   D2:["while you're detained","before i search","consult an attorney","sign this consent","sign the consent form","sign here to consent","sign a consent form"],
   D3:["give me your phone","unlock your phone","unlock it","hand me your phone","dame tu telefono","dame tu teléfono","desbloquea","hand over your phone","give me the phone","i need your phone"],
   D4:["i'm going to search anyway","search anyway","voy a registrar de todos modos","i can get a warrant","i'll get a warrant","ill get a warrant","i have probable cause","we have probable cause","i'm searching anyway","im searching anyway","i don't need your permission","i dont need your permission","i have a warrant","we have a warrant"],
-  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit"],
+  D5:["k-9","k9","dog sniff","canine","perro","unidad canina","dog","i'm calling the k-9","im calling the k-9","bringing the dog","we're going to run the dog","were going to run the dog","dog is coming","canine unit","bring the dog","waiting for the dog","how long will this take","how long are we going to be here","prolonged","this is taking a long time"], /* Round 2 (v12aj): "dog sniff" already here; the rest are paraphrase-derived variants, B4/B6 \u2014 matcher variants only, never quotes */
   D6:["stop recording","stop filming","deja de grabar","turn off the recording","stop the recording","stop recording me","put that phone away","turn off your phone","put your phone away","stop filming me","are you recording me","turn that camera off"],
   E1:["have you been drinking","been drinking","did you drink","has bebido","bebiste","have you had anything to drink","have you had anything to drink tonight","did you have anything to drink","how much have you had to drink","you been drinking","have you been drinking tonight","i smell alcohol","smell alcohol","have you taken anything","are you on anything","have you used any drugs","have you taken any drugs","how many drinks have you had","did you drink tonight","have you had a drink"],
-  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes","verbal tests","do some verbal tests","verbal test","willing to submit to","are you willing to submit","submit to standardized field sobriety","submit to field sobriety","i want to do some tests on you","do some tests on you real quick"],
+  E2:["field sobriety","sobriety test","walk a straight line","prueba de sobriedad","ejercicios de sobriedad","field sobriety exercises","follow my finger","follow the pen","follow my finger with your eyes","walk heel to toe","stand on one leg","touch your nose","count backwards","step out for field sobriety","do some tests for me","walk the line","follow the tip of my finger","check your eyes","verbal tests","do some verbal tests","verbal test","willing to submit to","are you willing to submit","submit to standardized field sobriety","submit to field sobriety","i want to do some tests on you","do some tests on you real quick","alphabet","recite the alphabet","say the alphabet","eye test","follow the object with your eyes","one-leg stand"], /* Round 2 (v12aj): paraphrase-derived variants, B7/B8 \u2014 matcher variants only, never quotes; "do some tests on you" already covered by the longer variants */
   E3:["breath test","breathalyzer","blow into","prueba de aliento","sopla","blow into this","blow into the tube","blow into the device","preliminary breath test","take a breath test","breathe into this","blow into the breathalyzer"],
   E4:["certified test","chemical test","blood test","urine test","prueba certificada","prueba quimica","prueba química","submit to a breathalyzer","you need to submit to a test","will you take a chemical test","blood draw","we need a blood sample","submit to a chemical test","take a blood test","blood or breath","express consent","will you take the blood test","i need your blood","we need your blood","blood or breath test"],
   F1:["sign here","sign this","firma aqui","firma aquí","sign the ticket","sign for the citation","sign on the line","here's your ticket","heres your ticket","sign the citation","here is your ticket","here's your citation","sign for your ticket"],
@@ -3058,6 +3058,22 @@ var CUSTOM = [
    line:"In good faith, I would like to keep my answers short. I am happy to provide ID and documents.",
    lineEs:"De buena fe, me gustar\u00eda mantener mis respuestas cortas. Con gusto puedo proporcionar mi identificaci\u00f3n y documentos.",
    does:"Short answers only. Still provide ID and documents when asked."},
+  {key:"id-first", label:"I will provide my license",
+   line:"With respect, I have my license. I will provide it now. May I reach for it with my hands visible?",
+   lineEs:"Con respeto, tengo mi licencia. La proporcionaré ahora. ¿Puedo tomarla con mis manos visibles?",
+   does:"Provide ID first, ask questions second. Wait for the officer's answer before reaching."},
+  {key:"search-refusal", label:"I do not consent to a search",
+   line:"With respect, I do not consent to a search. I will follow your lawful instructions.",
+   lineEs:"Con respeto, no doy mi consentimiento para un registro. Seguiré sus instrucciones legales.",
+   does:"Say it once, calmly. The refusal is on the record — do not argue it further."},
+  {key:"cannot-exit-safely", label:"I cannot safely exit",
+   line:"With respect, officer, I cannot safely exit without assistance. I have no wheelchair in the car. How would you like me to proceed? My hands are visible.",
+   lineEs:"Con respeto, oficial, no puedo salir con seguridad sin ayuda. No tengo silla de ruedas en el auto. ¿Cómo le gustaría que proceda? Mis manos están visibles.",
+   does:"Say it when ordered to exit and you cannot safely do so. Wait for the officer's direction; do not attempt the exit."},
+  {key:"field-test-attorney", label:"Prefer not to do field tests",
+   line:"In good faith, I am upset and nervous. I would prefer not to do field tests. I would like to speak with an attorney before answering further. I will follow your lawful instructions.",
+   lineEs:"De buena fe, estoy molesto y nervioso. Preferiría no hacer pruebas de campo. Me gustaría hablar con un abogado antes de responder más. Seguiré sus instrucciones legales.",
+   does:"Say it instead of debating the test on the roadside. No admissions about drinking."},
   {key:"weapons-narration", label:"I have a firearm \u2014 tell the officer",
    line:"With respect, officer, I have a firearm. How would you like me to proceed? My hands are visible.",
    lineEs:"Con respeto, oficial, tengo un arma de fuego. \u00bfC\u00f3mo le gustar\u00eda que proceda? Mis manos est\u00e1n visibles.",
@@ -4855,9 +4871,17 @@ function render(){
       backBtn());
   }
   else if(view.name === "tell"){
+    /* Round 2 (v12aj): after a C1 exit order, when the driver's profile
+       has a mobility disability, offer cannot-exit-safely first. */
+    var tellList = (passengerMode ? PASSENGER_CUSTOM : CUSTOM).filter(function(c){ return (c.key !== "recording-disclosure" || profile.recordingDisclosure === "yes") && (c.key !== "weapons-narration" || profile.firearm !== "never"); });
+    if(!passengerMode && hf.lastTriggerId === "C1" && profile.medicalWhat === "a mobility disability"){
+      var ce = null;
+      tellList = tellList.filter(function(c){ if(c.key === "cannot-exit-safely"){ ce = c; return false; } return true; });
+      if(ce) tellList.unshift(ce);
+    }
     setScreen(tr("tellOfficer"), 100,
       "<h1>"+tr("tellOfficer")+"</h1><div class='opts'>" +
-      (passengerMode ? PASSENGER_CUSTOM : CUSTOM).filter(function(c){ return (c.key !== "recording-disclosure" || profile.recordingDisclosure === "yes") && (c.key !== "weapons-narration" || profile.firearm !== "never"); }).map(function(c){
+      tellList.map(function(c){
         return '<button type="button" class="menu-btn" data-act="custom" data-key="'+c.key+'">'+esc(c.label)+'</button>';
       }).join("") +
       (profile.officerNote
@@ -5205,6 +5229,7 @@ function render(){
       '<div><b>Transcript phrases (v12ag)</b><span>Dec 10, 2026 \u2014 phrases from the 10-stop transcript bundle (docs/research/traffic-stop-transcript-bundle-2026-12-10.md). New silent-until-pick trigger AMB7: when the officer frames something as safety (\u201cfor our safety\u201d, \u201cofficer safety\u201d), the app offers a mirror reply and never speaks on its own. C6 now also hears \u201ckill the engine\u201d. New driver-chosen tap lines: hands visible / may I reach, keep answers short, a firearm narration built from your saved firearm location (only shown when your Setup firearm choice is not \u201cNever mention it\u201d \u2014 the app never discloses for you), and a passenger line for declining ID politely. The F7 note now says asking \u201cam I free to go\u201d works best after ID and documents are already provided. Also in v12ag: a 2-second cancel window before any line the app speaks on its own (matched-trigger lines + the opening) \u2014 the exact words show with a Cancel button; tap it, or say \u201cStopSpeak, cancel\u201d, and the line is never spoken (logged as cancelled). It is a Setup toggle, default on; lines you tap yourself and lines you dictate are not affected.</span></div>' +
       '<div><b>Editor\u2019s notes removed (v12ah)</b><span>Dec 10, 2026 \u2014 the review-note labels were removed from the app\u2019s screens at Kyle\u2019s direction. The lines and features themselves are unchanged.</span></div>' +
       '<div><b>Ready buttons (v12ai)</b><span>Dec 10, 2026 \u2014 the five middle buttons on the Ready screen are now a small speaker button on the opening quote plus a More row. More opens passenger, hands-free, siren auto-start, and sign out as tidy rows, each with the icon Kyle picked. More starts closed each time you reach Ready.</span></div>' +
+      '<div><b>Transcript phrases, Round 2 (v12aj)</b><span>Dec 10, 2026 \u2014 phrases from the second transcript bundle (docs/research/traffic-stop-transcript-bundle-round2-2026-12-10.md): four new driver-chosen tap lines \u2014 provide ID first, one short search refusal, cannot safely exit, and prefer not to do field tests (all EN + draft Spanish, never automatic). D5 and E2 now hear more variants (waiting for the dog / prolonged; alphabet / eye test / one-leg stand), A7 hears \u201clegal basis\u201d-style variants, and practice mode adds seven Round 2 steps. The exit line is offered first after a step-out order when the driver\u2019s profile has a mobility disability. D1 was checked and already matched the Spanish, so it was left unchanged.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
       '<details class="collapse"><summary>Frequently asked questions</summary><div class="collapse-body"><div class="about-rows">' +
@@ -5380,18 +5405,56 @@ function answerE3Crash(crash){
     go("live");
   }
 }
-/* F189 (v12ac): fuller practice stop — a scripted rehearsal before a
+/* F189 (v12ac): fuller practice stop \u2014 a scripted rehearsal before a
    real one. Practice only: no recording, no stop started, nothing is
    saved or sent, nothing is logged as a stop. The script walks the
    opening (A1), documents (A2), reason ask (A5), speed question (B1),
    hands order (C2), and the stop ending (F7); "Try a line yourself"
    lets the driver hear three more replies (B3, D1, A8) without
-   starting a stop. */
-var PRACTICE_SCRIPT = ["A1","A2","A5","B1","C2","F7"];
+   starting a stop. Round 2 (v12aj) adds seven steps before the ending:
+   provide ID first, the calm detained-question model (B3), the long
+   stop, the exit order you cannot safely follow, the field-test
+   refusal, the drinking question, and the two roles \u2014 each naming
+   the driver-chosen tap line to use (PRACTICE_EXTRA). */
+/* Round 2 (v12aj): extra practice steps. The six scripted steps above
+   stay; these teach the Round 2 lessons — provide ID first (A1–A3), the
+   calm detained-question model (B3), the long stop (B4/B6, Rodriguez),
+   the exit order you cannot safely follow (B5), the field-test refusal
+   (B7/B8), and the two roles (B9). Each names the officer line and the
+   driver-chosen tap line (CUSTOM key) to use instead of debating.
+   Officer lines reuse existing trigger text or the bundle's verified
+   excerpts; B8's alphabet ask is lightly trimmed from its verbatim
+   excerpt. Practice only: nothing is recorded, saved, or sent. */
+var PRACTICE_EXTRA = {
+  "P-IDFIRST":{officer:"\u201cLicense and registration.\u201d", customKey:"id-first",
+    does:"Provide ID first, ask questions second. The officer states the reason (A7) after ID \u2014 ask 'Am I free to go?' only after ID and documents are provided."},
+  "P-B3":{trig:"B4",
+    does:"Ask calmly, after ID, hands visible. This is the B3 model \u2014 the trooper answered because the driver asked calmly after providing ID. Ask once; do not drive off on ambiguity."},
+  "P-LONGSTOP":{officer:"\u201cWe're going to run the dog around the car.\u201d", customKey:"search-refusal",
+    does:"Stay calm. Say the short refusal once. A stop may not be extended beyond the time its mission reasonably requires \u2014 the log carries the delay, not roadside argument."},
+  "P-EXIT":{officer:"\u201cStep out of the vehicle.\u201d", customKey:"cannot-exit-safely",
+    does:"Do not attempt an exit you cannot safely make. Say the line, wait for the officer's direction, hands visible."},
+  "P-FIELDTEST":{officer:"\u201cCan you just say the English alphabet from the letter C to letter W?\u201d", customKey:"field-test-attorney",
+    does:"Do not debate the test on the roadside. Say the line instead of attempting the alphabet or eye test."},
+  "P-DRINKING":{officer:"\u201cHave you been drinking?\u201d", customKey:"short-answers",
+    does:"No admissions about drinking. Keep answers short \u2014 you are happy to provide ID and documents, nothing more."},
+  "P-TWOROLES":{officer:"\u201cLicense and registration.\u201d", customKey:"id-first",
+    does:"Driver: tap 'I will provide my license'. A passenger in the same car taps 'I'd rather not give ID' instead \u2014 the rules differ by seat."}
+};
+var PRACTICE_SCRIPT = ["A1","A2","P-IDFIRST","A5","B1","P-B3","P-LONGSTOP","C2","P-EXIT","P-FIELDTEST","P-DRINKING","P-TWOROLES","F7"];
 var PRACTICE_TRY = ["B3","D1","A8"];
 var practice = {step:0, active:false};
 function practiceCurrent(){
   var id = PRACTICE_SCRIPT[practice.step] || "A1";
+  var ex = PRACTICE_EXTRA[id];
+  if(ex){
+    if(ex.trig){
+      var tt = TRIGGERS.filter(function(x){ return x.id === ex.trig; })[0];
+      return {trig:tt, line:lineFor(tt), does:ex.does};
+    }
+    var c = CUSTOM.concat(PASSENGER_CUSTOM).filter(function(x){ return x.key === ex.customKey; })[0];
+    return {trig:{officer:ex.officer}, line:c ? ((profile.language === "es" && c.lineEs) ? c.lineEs : c.line) : "", does:ex.does};
+  }
   var t = TRIGGERS.filter(function(x){ return x.id === id; })[0];
   return {trig:t, line:id === "A1" ? openingLine() : lineFor(t), does:doesFor(t)};
 }
