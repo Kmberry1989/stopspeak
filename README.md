@@ -109,6 +109,30 @@ any of this — a new appendix page is owed; `trigger-gap-list.md` is the
 gap record until then. Spanish translations for C6/C7 and AMB1–AMB5 do
 not exist yet (English fallback applies).
 
+## Speaking rate slider (v12d, Dec 10, 2026)
+
+Kyle asked for the speaking rate to be a variable the user selects on a
+slider. It is now a Setup step ("How fast should it speak?", right after
+"Choose a voice") and also changeable on Ready, under Details.
+
+- **Range 0.5×–1.5×, step 0.01, default 0.88× (Calm).** Labels: ≤0.60×
+  Slow, ≤0.95× Calm, ≤1.10× Normal, above that Fast. The value shows
+  live as you drag, e.g. "0.88× — Calm".
+- **"Hear it at this rate"** speaks the opening's first line ("Officer,
+  hello. Please give me a moment.") at the chosen rate, with the chosen
+  voice — so the user hears exactly what the officer will hear.
+- **Saved with the profile** (`profile.speechRate`, in
+  `stopspeak-profile-v1` localStorage + Firestore `users/{uid}/profile/main`),
+  so it survives reload and sign-in. Old profiles without a rate keep
+  the 0.88 default.
+- **Applies to every spoken line** — opening, trigger lines, AMB options,
+  custom triggers, early-stop watch suggestion — through
+  `effectiveSpeechRate()`. No hard-coded 0.88 remains in the speech path.
+  The de-escalation ladder still caps the rate at 0.82 on step 1, however
+  fast the user set it. Live screen has no slider on purpose: changing
+  the rate mid-stop is a distraction; set it before the stop, and Repeat
+  re-speaks at the chosen rate.
+
 ## Early-stop escalation watch + calmer opening (v12c, Dec 9, 2026)
 
 Kyle shared the Eberhardt study (Sep 10, 2024): the first 45 words / first

@@ -142,6 +142,12 @@ a.menu-btn{text-decoration:none;color:inherit}
   padding:8px 14px;font-weight:700;min-height:54px}
 .badge{display:inline-block;background:var(--amber);color:var(--amber-ink);border-radius:999px;
   padding:1px 8px;font-size:12px;font-weight:700;margin-left:6px;vertical-align:2px}
+.rate-box{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 14px;margin-top:4px}
+.rate-row{display:flex;align-items:center;gap:12px}
+.rate-row input[type=range]{flex:1;min-width:0;min-height:44px;accent-color:var(--navy2)}
+.rate-val{font-weight:700;font-size:18px;min-width:118px;text-align:right;white-space:nowrap}
+.rate-labels{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin:2px 4px 0}
+.rate-box .toggles{margin:10px 0 0}
 .pager{display:flex;gap:8px;margin-top:4px}
 .pager button{flex:1;min-height:46px;border-radius:999px;border:2px solid var(--line);
   background:var(--panel);font-weight:700;font-size:15.5px;padding:4px 6px}
@@ -442,7 +448,7 @@ var profile = {
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:"", handsFree:"off", customTriggers:[]
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", customTriggers:[]
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -462,7 +468,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
-  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","handsFree","customTriggers"];
+  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate","handsFree","customTriggers"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
@@ -965,8 +971,31 @@ function voicePickerHtml(){
    fire a trigger and cancel it; (3) any later speak() did the same.
    Fix: lines are now QUEUED behind a line already speaking — never
    cancelled — and listening / the firearm line only start AFTER the
-   opening finishes (see startStop). Rate is 0.88, calm, for all lines. */
-var speechOn = true, speechRate = 0.88, silentMode = false, lastLine = "";
+   opening finishes (see startStop).
+   Rate (v12d): user-selectable on a slider in Setup, saved with the
+   profile (profile.speechRate, 0.5–1.5, default 0.88 calm). Every spoken
+   line uses effectiveSpeechRate() — opening, triggers, AMB options,
+   custom triggers, early-watch A5. De-escalation ladder step 1 caps the
+   rate at 0.82, however fast the user set it. */
+var speechOn = true, silentMode = false, lastLine = "";
+function clampSpeechRate(r){
+  r = Number(r);
+  if(!isFinite(r)) return 0.88;
+  return Math.min(1.5, Math.max(0.5, Math.round(r * 100) / 100));
+}
+function baseSpeechRate(){ return clampSpeechRate(profile.speechRate); }
+function speechRateLabel(r){
+  r = clampSpeechRate(r);
+  if(r <= 0.6) return "Slow";
+  if(r <= 0.95) return "Calm";
+  if(r <= 1.1) return "Normal";
+  return "Fast";
+}
+function effectiveSpeechRate(){
+  /* Ladder step 1 (conversation breaking down) slows speech — cap at
+     0.82 even if the user picked a faster rate. */
+  return ladderStep === 1 ? Math.min(baseSpeechRate(), 0.82) : baseSpeechRate();
+}
 var speechQueue = [], speechActive = false, speechTimer = null;
 function speakWith(text, voice, onDone){
   if(!("speechSynthesis" in window)){ if(onDone) onDone(); return; }
@@ -974,7 +1003,7 @@ function speakWith(text, voice, onDone){
   try{
     hfPauseForSpeech();
     var u = new SpeechSynthesisUtterance(text);
-    u.rate = speechRate;
+    u.rate = effectiveSpeechRate();
     if(voice){ u.voice = voice; u.lang = voice.lang; }
     else u.lang = profile.language === "es" ? "es-ES" : "en-US";
     var done = false;
@@ -994,7 +1023,7 @@ function speakWith(text, voice, onDone){
        generous estimate so listening is not stuck paused. */
     speechTimer = setTimeout(function(){
       if(speechActive && !window.speechSynthesis.speaking) finish();
-    }, Math.max(4000, text.length * 90));
+    }, Math.max(4000, text.length * 90 / Math.max(0.5, effectiveSpeechRate())));
   }catch(e){ speechActive = false; hfResumeAfterSpeech(); if(onDone) onDone(); }
 }
 function speak(text, force, onDone){
@@ -1008,6 +1037,23 @@ function testVoice(voice){
   speakWith(lang.indexOf("es") === 0
     ? "Oficial, estoy usando una ayuda de comunicación."
     : "Officer, I am using a communication aid.", voice);
+}
+function testSpeechRate(){
+  /* Speaks the opening's first line at the slider's rate, with the
+     chosen voice — so the user hears exactly what the officer will hear. */
+  speakWith(profile.language === "es"
+    ? "Oficial, hola. Por favor, deme un momento."
+    : "Officer, hello. Please give me a moment.", chosenVoice());
+}
+function speechRateHtml(){
+  var r = baseSpeechRate();
+  return '<div class="rate-box"><div class="rate-row">' +
+    '<input id="f-speechRate" type="range" min="0.5" max="1.5" step="0.01" value="' + r.toFixed(2) + '" data-bind="speechRate" aria-label="Speaking rate">' +
+    '<span class="rate-val" id="rateVal">' + r.toFixed(2) + '\u00d7 \u2014 ' + speechRateLabel(r) + '</span></div>' +
+    '<div class="rate-labels"><span>0.5\u00d7 Slow</span><span>0.88\u00d7 Calm</span><span>1.0\u00d7 Normal</span><span>1.5\u00d7 Fast</span></div>' +
+    '<p class="note">Slower is calmer and clearer under stress. The default, 0.88\u00d7, is the calm rate from v12c. ' +
+    'It applies to every spoken line \u2014 the opening, trigger lines, your own triggers, and the early-stop watch suggestion.</p>' +
+    '<div class="toggles"><button type="button" data-act="test-rate">Hear it at this rate</button></div></div>';
 }
 function stopSpeech(){ speechQueue = []; speechActive = false; if(speechTimer){ clearTimeout(speechTimer); speechTimer = null; } if("speechSynthesis" in window) window.speechSynthesis.cancel(); hfResumeAfterSpeech(); }
 
@@ -1419,6 +1465,8 @@ window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
   earlyWatch:function(){ return earlyWatch; }, watchConfig:EARLY_WATCH,
   speechActive:function(){ return speechActive; },
   speechQueue:function(){ return speechQueue.length; },
+  speechRate:function(){ return effectiveSpeechRate(); },
+  baseSpeechRate:baseSpeechRate,
   openingLine:openingLine, speak:speak};
 
 
@@ -2019,6 +2067,7 @@ var steps = [
       'Any line not yet translated is spoken in English.</p>';
   }},
  {id:"voice", title:"Choose a voice", body:function(){ return voicePickerHtml(); }},
+ {id:"rate", title:"How fast should it speak?", body:function(){ return speechRateHtml(); }},
  {id:"audio", title:"Where should the voice play?", body:function(){
     return opts("audio",[["Car speakers","Car speakers"],["Phone speaker","Phone speaker"]]);
   }},
@@ -2155,7 +2204,16 @@ function setScreen(where, pct, mainHtml, footerHtml){
   updateRecPill();
   attachPreview();
   document.querySelectorAll("[data-bind]").forEach(function(el){
-    el.addEventListener("input", function(){ profile[el.dataset.bind] = el.value; markProfileDirty(); });
+    el.addEventListener("input", function(){
+      if(el.dataset.bind === "speechRate"){
+        profile.speechRate = clampSpeechRate(el.value);
+        var rv = $("rateVal");
+        if(rv){ var r = baseSpeechRate(); rv.textContent = r.toFixed(2) + "\u00d7 \u2014 " + speechRateLabel(r); }
+      } else {
+        profile[el.dataset.bind] = el.value;
+      }
+      markProfileDirty();
+    });
   });
   document.querySelectorAll("[data-auth]").forEach(function(el){
     el.addEventListener("input", function(){
@@ -2240,6 +2298,8 @@ function render(){
             : "Off")+'</button>' +
       '</div>' +
       '<details class="collapse"><summary>Details</summary><div class="collapse-body">' +
+      '<p class="note">Speaking rate: ' + baseSpeechRate().toFixed(2) + '\u00d7 \u2014 ' + speechRateLabel(baseSpeechRate()) + '. Change it below, or in Setup.</p>' +
+      speechRateHtml() +
       '<p class="note">'+esc(hfSupportNote())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
       '<p class="note">'+esc(profileStatusLine())+'</p></div></details>' +
@@ -3795,7 +3855,7 @@ function startStop(how){
       s.locationState = "real"; s.locationText = dashcam.locationText;
     }
   }
-  ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.88; logMsg = "";
+  ladderStep = 0; breakdownLine = ""; silentMode = false; logMsg = "";
   earlyWatchReset();
   hf.lastHeard = ""; hf.lastInterim = ""; hf.lastMatch = "";
   hf.lastTriggerId = ""; hf.lastTriggerAt = 0; hf.confirmEnd = false;
@@ -4210,7 +4270,6 @@ document.addEventListener("click", function(e){
     if(ladderStep >= LADDER.length) return;
     ladderStep++;
     var step = LADDER[ladderStep-1];
-    if(ladderStep === 1) speechRate = 0.82;
     if(ladderStep === 3) document.body.classList.add("largetext");
     if(step.g){
       var lt = TRIGGERS.filter(function(x){ return x.id === step.g; })[0];
@@ -4228,7 +4287,7 @@ document.addEventListener("click", function(e){
     render();
   }
   else if(act === "ladder-reset"){
-    ladderStep = 0; breakdownLine = ""; silentMode = false; speechRate = 0.88;
+    ladderStep = 0; breakdownLine = ""; silentMode = false;
     render();
   }
   else if(act === "end"){ endStop(b.dataset.how === "interrupted"); }
@@ -4284,6 +4343,7 @@ document.addEventListener("click", function(e){
     if(tv) testVoice(tv);
   }
   else if(act === "voice-test-auto"){ testVoice(chosenVoice()); }
+  else if(act === "test-rate"){ testSpeechRate(); }
   else if(act === "voice-prev"){ voicePage--; render(); }
   else if(act === "voice-next"){ voicePage++; render(); }
   else if(act === "voice-refresh"){ allVoices(); render(); }
