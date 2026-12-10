@@ -193,6 +193,15 @@ a.menu-btn{text-decoration:none;color:inherit}
 .hf-box.off .hf-match,.hf-box.off .hf-note{color:var(--muted)}
 .amb-box{background:#12233d;border:1px solid #3b6ea5;border-radius:14px;padding:12px 14px;margin:10px 0}
 .watch-box{background:#2a1a08;border:2px solid #b45309;border-radius:14px;padding:12px 14px;margin:10px 0}
+.siren-overlay{position:fixed;inset:0;z-index:50;background:rgba(10,10,20,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+.siren-overlay[hidden]{display:none}
+.siren-box{background:#2a1a08;border:3px solid #b45309;border-radius:18px;padding:22px 18px;max-width:420px;width:100%;text-align:center;color:#fff}
+.siren-title{font-size:26px;font-weight:700;letter-spacing:.04em}
+.siren-count{font-size:clamp(72px,20vw,110px);font-weight:700;line-height:1;font-family:"IBM Plex Mono",monospace;margin:6px 0}
+.siren-box .note{color:#fde68a;font-size:15px}
+.siren-cancel{min-height:60px;font-size:19px;width:100%}
+@media (max-height:520px){.siren-count{font-size:64px}.siren-title{font-size:22px}}
+
 .amb-q{font-size:16.5px;font-weight:700;color:#dbeafe;line-height:1.4;margin-bottom:8px}
 .amb-opt{display:block;width:100%;text-align:left;margin-bottom:8px;line-height:1.4}
 .amb-note{font-size:13.5px;color:var(--muted)}
@@ -293,6 +302,8 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 <body>
 <div class="app">
   <div class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></div>
+   <div id="sirenOverlay" class="siren-overlay" hidden><div class="siren-box"><div class="siren-title">Siren heard</div><p class="siren-count" id="sirenCount">3</p><p>Starting a stop in <span id="sirenCountText">3</span> seconds — recording will begin.</p><p class="note">Cancel if this is not your stop, or not a stop you want recorded.</p><button type="button" class="btn danger siren-cancel" data-act="siren-cancel">Cancel — do not start a stop</button><p class="note" id="sirenVoiceNote"></p></div></div>
+
   <div class="progress" aria-hidden="true"><i id="bar"></i></div>
   <main id="main"></main>
   <footer id="footer"></footer>
@@ -512,7 +523,7 @@ var profile = {
   dashcamMode:"off", dashcamLoop:"5", recordVideo:"off",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", customTriggers:[]
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"off", sirenAutoStart:"off", customTriggers:[]
 };
 
 /* ---------- profile persistence (v11) ----------
@@ -532,7 +543,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen",
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
-  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate","handsFree","customTriggers"];
+  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate","handsFree","sirenAutoStart","customTriggers"];
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
@@ -1536,6 +1547,289 @@ window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
   openingLine:openingLine, speak:speak};
 
 
+/* ---------- siren auto-start (v12h) ----------
+   Kyle, Dec 10, 2026: when emergency sirens of any kind are heard
+   through the microphone, start a 3-second countdown that begins
+   recording as though a stop has begun — but only in an active
+   listening environment, toggle on/off by the user, and the countdown
+   can be cancelled if it is not the driver's stop or not in their
+   interest.
+   HONEST LIMITS — this is a heuristic, NOT a certified siren
+   detector, and it must never be described as one:
+   - It listens for a strong narrowband tone sweeping in 600-1500 Hz
+     (wail: slow sweep; yelp: fast sweep; hi-lo: two alternating
+     tones) sustained over ~2-3 seconds. That is the shape most
+     emergency sirens share, and it is also the shape music, a horn,
+     a reversing alarm, or a passing ambulance can make.
+   - It WILL miss some real sirens (quiet, distant, doppler-shifted,
+     drowned out by road noise / the radio) and it WILL false-trigger
+     on other tonal sounds. The 3-second cancellable countdown is the
+     safety net for false triggers — it never starts a stop silently.
+   - It only runs while this app is open, on Ready (or after a stop
+     ends), with the toggle on. It never runs in the background when
+     the app is closed — the web cannot do that. iPhone Safari has no
+     SpeechRecognition, so voice cancel does not work there; the big
+     Cancel button is the cancel path on iPhone.
+   - It reuses the dashcam mic stream when the dashcam is already
+     recording; otherwise it opens its own audio-only mic stream. */
+var SIREN_CONFIG = {minFreq:600, maxFreq:1500, bandLow:500, bandHigh:1800,
+  minPeak:170, minTonality:35, minFrames:15, minRangeHz:200, minSpanMs:1500,
+  cooldownAfterCancelMs:15000, cooldownAfterStartMs:60000};
+var siren = {active:false, starting:false, denied:false, unsupported:false,
+  error:"", stream:null, ownedStream:false, audioCtx:null, analyser:null,
+  freqData:null, timerId:null, history:[], cooldownUntil:0,
+  countdown:null, voiceRec:null, voiceRecTries:0};
+function sirenSupported(){
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
+    (window.AudioContext || window.webkitAudioContext));
+}
+function sirenStatusText(){
+  if(profile.sirenAutoStart !== "on") return "Siren auto-start: Off.";
+  if(siren.countdown) return "Siren auto-start: On — countdown running. Cancel it if this is not your stop.";
+  if(siren.denied) return "Siren auto-start: On — but the microphone was denied, so it is not listening. Allow the microphone in your browser settings and start again.";
+  if(siren.unsupported) return "Siren auto-start: On — but siren listening is not supported in this browser.";
+  if(siren.error) return "Siren auto-start: On — listening could not start (" + siren.error + ").";
+  if(siren.active) return "Siren auto-start: On — listening for sirens while this app is open. A siren starts a 3-second countdown you can cancel.";
+  return "Siren auto-start: On — listening will start on the Ready screen.";
+}
+function updateSirenDom(){
+  var s = $("sirenStatus");
+  if(s) s.textContent = sirenStatusText();
+  var v = $("sirenVoiceNote");
+  if(v && siren.countdown)
+    v.textContent = (profile.handsFree === "on" && hfSupported())
+      ? "Or say “StopSpeak, cancel”." : "";
+}
+function sirenObservePeak(freq, mag, now){
+  /* One tonal frame: a strong peak in the siren band. Returns true if
+     the recent history now looks like a siren sweep. Test hook: a test
+     can feed synthetic peaks here without a real microphone. */
+  now = now || Date.now();
+  siren.history.push({freq:freq, mag:mag, t:now});
+  var cutoff = now - 3500;
+  while(siren.history.length && siren.history[0].t < cutoff) siren.history.shift();
+  var h = siren.history;
+  if(h.length < SIREN_CONFIG.minFrames) return false;
+  if(h[h.length - 1].t - h[0].t < SIREN_CONFIG.minSpanMs) return false;
+  var lo = Infinity, hi = -Infinity, move = 0, reversals = 0, prevSign = 0;
+  for(var i = 0; i < h.length; i++){
+    if(h[i].freq < lo) lo = h[i].freq;
+    if(h[i].freq > hi) hi = h[i].freq;
+    if(i){
+      var d = h[i].freq - h[i - 1].freq;
+      move += Math.abs(d);
+      if(Math.abs(d) >= 40){
+        var sign = d > 0 ? 1 : -1;
+        if(prevSign && sign !== prevSign) reversals++;
+        prevSign = sign;
+      }
+    }
+  }
+  if(hi - lo < SIREN_CONFIG.minRangeHz) return false;
+  var detected = reversals >= 2 || move >= 800;
+  /* Detection fires the countdown here, not only in the analyser
+     loop — a test feeding synthetic peaks (or any other caller of
+     observe) must trigger the same path as a real mic frame. The
+     countdown itself is guarded against double-firing and cooldowns. */
+  if(detected) sirenOnDetected();
+  return detected;
+}
+function sirenAnalyseFrame(){
+  if(!siren.analyser || !siren.freqData) return;
+  try{ siren.analyser.getByteFrequencyData(siren.freqData); }catch(e){ return; }
+  var ctx = siren.audioCtx, rate = ctx ? ctx.sampleRate : 48000;
+  var binHz = rate / siren.analyser.fftSize;
+  var loBin = Math.max(0, Math.floor(SIREN_CONFIG.bandLow / binHz));
+  var hiBin = Math.min(siren.freqData.length - 1, Math.ceil(SIREN_CONFIG.bandHigh / binHz));
+  var peak = 0, peakBin = -1, vals = [];
+  for(var i = loBin; i <= hiBin; i++){
+    vals.push(siren.freqData[i]);
+    if(siren.freqData[i] > peak){ peak = siren.freqData[i]; peakBin = i; }
+  }
+  if(peakBin < 0) return;
+  vals.sort(function(a, b){ return a - b; });
+  var median = vals[Math.floor(vals.length / 2)] || 0;
+  var freq = peakBin * binHz;
+  if(peak >= SIREN_CONFIG.minPeak &&
+     (peak - median) >= SIREN_CONFIG.minTonality &&
+     freq >= SIREN_CONFIG.minFreq && freq <= SIREN_CONFIG.maxFreq){
+    if(sirenObservePeak(freq, peak, Date.now())) sirenOnDetected();
+  }
+}
+function sirenAttachStream(stream, owned){
+  var AC = window.AudioContext || window.webkitAudioContext;
+  try{
+    siren.audioCtx = new AC();
+    var src = siren.audioCtx.createMediaStreamSource(stream);
+    siren.analyser = siren.audioCtx.createAnalyser();
+    siren.analyser.fftSize = 2048;
+    siren.analyser.smoothingTimeConstant = 0.3;
+    src.connect(siren.analyser);
+    siren.freqData = new Uint8Array(siren.analyser.frequencyBinCount);
+  }catch(e){
+    siren.error = "audio analysis unavailable here";
+    siren.active = false; siren.starting = false;
+    if(owned){ try{ stream.getTracks().forEach(function(tr){ tr.stop(); }); }catch(e2){} }
+    updateSirenDom();
+    return false;
+  }
+  siren.stream = stream; siren.ownedStream = owned;
+  siren.active = true; siren.starting = false; siren.denied = false;
+  siren.history = [];
+  siren.timerId = setInterval(sirenAnalyseFrame, 100);
+  updateSirenDom();
+  return true;
+}
+function startSirenListening(){
+  if(profile.sirenAutoStart !== "on") return false;
+  if(stop && !stop.endedAt) return false;
+  if(siren.countdown) return false;
+  if(siren.active || siren.starting) return true;
+  if(!sirenSupported()){
+    siren.unsupported = true; updateSirenDom(); return false;
+  }
+  /* Reuse the dashcam mic stream when it is already recording — no
+     second mic prompt, no second stream. */
+  if(dashcam.active && dashcam.stream &&
+     dashcam.stream.getAudioTracks && dashcam.stream.getAudioTracks().length){
+    siren.starting = true;
+    sirenAttachStream(dashcam.stream, false);
+    return siren.active;
+  }
+  siren.starting = true;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    if(profile.sirenAutoStart !== "on" || (stop && !stop.endedAt)){
+      stream.getTracks().forEach(function(tr){ tr.stop(); });
+      siren.starting = false; return;
+    }
+    sirenAttachStream(stream, true);
+  }).catch(function(err){
+    siren.starting = false;
+    var name = err && err.name ? String(err.name) : "";
+    if(name === "NotAllowedError" || name === "SecurityError"){
+      siren.denied = true;
+    } else {
+      siren.error = name || "microphone unavailable";
+    }
+    updateSirenDom();
+    if(view.name === "ready") render();
+  });
+  return true;
+}
+function stopSirenListening(reason){
+  if(siren.timerId){ clearInterval(siren.timerId); siren.timerId = null; }
+  sirenStopVoiceCancel();
+  if(siren.audioCtx){ try{ siren.audioCtx.close(); }catch(e){} siren.audioCtx = null; }
+  if(siren.ownedStream && siren.stream){
+    try{ siren.stream.getTracks().forEach(function(tr){ tr.stop(); }); }catch(e){}
+  }
+  siren.stream = null; siren.ownedStream = false;
+  siren.analyser = null; siren.freqData = null;
+  siren.active = false; siren.starting = false; siren.history = [];
+  updateSirenDom();
+}
+function maybeStartSirenListening(){
+  if(profile.sirenAutoStart === "on" && !(stop && !stop.endedAt))
+    startSirenListening();
+}
+function sirenShowCountdown(){
+  var ov = $("sirenOverlay");
+  if(!ov) return;
+  ov.hidden = false;
+  var c = $("sirenCount"), t = $("sirenCountText");
+  if(c) c.textContent = String(siren.countdown.remaining);
+  if(t) t.textContent = String(siren.countdown.remaining);
+  updateSirenDom();
+}
+function sirenHideCountdown(){
+  var ov = $("sirenOverlay");
+  if(ov) ov.hidden = true;
+}
+function sirenStartVoiceCancel(){
+  if(profile.handsFree !== "on" || !hfSupported()) return;
+  siren.voiceRecTries = 0;
+  var Ctor = hfCtor();
+  try{
+    var rec = new Ctor();
+    rec.continuous = true; rec.interimResults = false;
+    rec.lang = profile.language === "es" ? "es-ES" : "en-US";
+    rec.maxAlternatives = 1;
+    rec.onresult = function(ev){
+      var text = "";
+      for(var i = ev.resultIndex; i < ev.results.length; i++)
+        if(ev.results[i].isFinal) text += ev.results[i][0].transcript;
+      var t = hfNormalize(text);
+      if(!t) return;
+      if(/cancel|stop|never mind|no( |,|$)|don'?t start|not (my|a) stop/.test(t))
+        sirenCancelCountdown("voice");
+    };
+    rec.onerror = function(){ /* voice cancel is a bonus, not the path — the button is the cancel path */ };
+    rec.onend = function(){
+      if(siren.countdown && siren.voiceRecTries < 1){
+        siren.voiceRecTries++;
+        setTimeout(function(){ if(siren.countdown) sirenStartVoiceCancel(); }, 400);
+      }
+    };
+    siren.voiceRec = rec;
+    rec.start();
+  }catch(e){ siren.voiceRec = null; }
+}
+function sirenStopVoiceCancel(){
+  if(siren.voiceRec){
+    try{ siren.voiceRec.onend = null; siren.voiceRec.onerror = null; siren.voiceRec.stop(); }catch(e){}
+    siren.voiceRec = null;
+  }
+}
+function sirenOnDetected(){
+  if(!siren.countdown && profile.sirenAutoStart === "on" &&
+     !(stop && !stop.endedAt) && Date.now() >= siren.cooldownUntil){
+    siren.countdown = {remaining:3, timerId:null};
+    siren.history = [];
+    sirenShowCountdown();
+    sirenStartVoiceCancel();
+    siren.countdown.timerId = setInterval(function(){
+      if(!siren.countdown) return;
+      siren.countdown.remaining--;
+      if(siren.countdown.remaining <= 0){ sirenCountdownFinish(); return; }
+      sirenShowCountdown();
+    }, 1000);
+  }
+}
+function sirenCancelCountdown(how){
+  if(!siren.countdown) return;
+  clearInterval(siren.countdown.timerId);
+  siren.countdown = null;
+  sirenStopVoiceCancel();
+  sirenHideCountdown();
+  /* Cancelled: do nothing, log nothing as a stop. Cool down so the
+     same siren does not fire another countdown straight away. */
+  siren.cooldownUntil = Date.now() + SIREN_CONFIG.cooldownAfterCancelMs;
+  siren.history = [];
+  updateSirenDom();
+}
+function sirenCountdownFinish(){
+  if(!siren.countdown) return;
+  clearInterval(siren.countdown.timerId);
+  siren.countdown = null;
+  sirenStopVoiceCancel();
+  sirenHideCountdown();
+  siren.cooldownUntil = Date.now() + SIREN_CONFIG.cooldownAfterStartMs;
+  stopSirenListening("siren auto-start");
+  startStop("Siren auto-start");
+}
+/* Test hook (labelled simulated in any test that uses it): lets a test
+   feed synthetic tonal peaks, force a detection, or drive the
+   countdown without a real microphone or a real siren. It does not
+   claim a real siren was heard. */
+window.__sirenTest = {siren:siren, config:SIREN_CONFIG,
+  observe:sirenObservePeak, detected:sirenOnDetected,
+  cancel:sirenCancelCountdown, start:startSirenListening,
+  stop:stopSirenListening, status:sirenStatusText,
+  countdown:function(){ return siren.countdown; }};
+document.addEventListener("visibilitychange", function(){
+  if(!document.hidden) maybeStartSirenListening();
+});
+
 var TRIGGERS = [
  {
   "id": "A1",
@@ -2179,6 +2473,16 @@ var steps = [
       '<p class="note">The web cannot tell voices apart. Only “StopSpeak, …” counts as your command — ' +
       'everything else is matched against the officer lines. Say “StopSpeak, end stop” to end a stop by voice.</p>';
   }},
+ {id:"siren", title:"Siren auto-start?", body:function(){
+    return opts("sirenAutoStart",[["off","Off"],["on","On — listen for sirens"]]) +
+      '<p class="note">Only while this app is open and listening, on the Ready screen. ' +
+      'When a siren is heard, a 3-second countdown starts — cancel it if it is not your stop. ' +
+      'If you do not cancel, recording starts as if you tapped Start stop.</p>' +
+      '<p class="note">This is a simple sound check, not a certified siren detector. ' +
+      'It can miss a real siren, and it can false-trigger on music, a horn, or another siren that is not stopping you. ' +
+      'Turning it on uses the microphone and more battery.</p>' +
+      (siren.denied ? '<p class="note">Siren listening unavailable — the microphone was denied. Allow it in your browser settings and try again.</p>' : "");
+  }},
  {id:"contact", title:"Emergency contact?", body:function(){
     return '<p class="sub">Optional. Leave blank for none.</p>' +
       textField("contactName","Name","") + textField("contactPhone","Mobile","", "tel");
@@ -2344,6 +2648,7 @@ function render(){
       '<div class="toggles"><button type="button" data-act="hear-opening">'+tr("hearIt")+'</button>' +
       '<button type="button" data-act="toggle-passenger" aria-pressed="'+passengerMode+'">'+tr("passenger")+'</button>' +
       '<button type="button" data-act="handsfree-toggle" aria-pressed="'+(profile.handsFree==="on")+'">Hands-free: '+(profile.handsFree==="on"?"On":"Off")+'</button>' +
+      '<button type="button" data-act="siren-toggle" aria-pressed="'+(profile.sirenAutoStart==="on")+'">Siren auto-start: '+(profile.sirenAutoStart==="on"?"On":"Off")+'</button>' +
       (currentUser
         ? '<button type="button" data-act="sign-out">'+tr("signOut")+'</button>'
         : '<button type="button" data-act="sign-in-open">'+tr("signin")+'</button>') +
@@ -2369,6 +2674,7 @@ function render(){
       '<p class="note">Speaking rate: ' + baseSpeechRate().toFixed(2) + '\u00d7 \u2014 ' + speechRateLabel(baseSpeechRate()) + '. Change it below, or in Setup.</p>' +
       speechRateHtml() +
       '<p class="note">'+esc(hfSupportNote())+'</p>' +
+      '<p class="note" id="sirenStatus">'+esc(sirenStatusText())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
       '<p class="note">'+esc(profileStatusLine())+'</p></div></details>' +
       '<div class="toggles" role="group" aria-label="Start options">' +
@@ -2730,6 +3036,7 @@ function render(){
       '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction \u2014 attorney review owed.</span></div>' +
       '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence. New opening wording \u2014 attorney review owed.</span></div>' +
       '<div><b>Speaking rate (v12d)</b><span>Your choice on a slider in Setup (0.5\u00d7\u20131.5\u00d7, default 0.88\u00d7 Calm), also changeable on Ready under Details. Saved with your profile, so it survives reload and sign-in. Applies to every spoken line. The de-escalation ladder still caps it at 0.82 on step 1.</span></div>' +
+      '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A siren starts a 3-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, 2–3 seconds), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
       '<div><b>Triggers (v12b)</b><span>Watch-list gaps folded in: A7 (officer states the reason/speed, log-only), A8 (insurance on the phone), C8 (come sit in my patrol car), F7 (officer ends the stop, log-only), AMB6 (criminal-history fishing, 3 replies to choose from). All new lines are draft — attorney review owed. No Spanish for them yet; English fallback applies.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>',
@@ -2742,6 +3049,9 @@ function go(name, extra){
   view = {name:name};
   if(extra) for(var k in extra) view[k] = extra[k];
   render();
+  /* v12h: siren listening is an active-listening feature — it starts
+     when the driver reaches Ready with the toggle on, and only then. */
+  if(name === "ready") maybeStartSirenListening();
 }
 function applyLine(id, officer, line, does){
   response = {line:line || "", does:does || ""};
@@ -3880,6 +4190,7 @@ setInterval(function(){ if(view.name === "drive") updateDriveDom(); }, 1000);
 
 function startStop(how){
   if(stop && !stop.endedAt){ go("live"); return; }
+  stopSirenListening("stop started");
   /* Preserve the dashcam loop: snapshot it, keep recording seamlessly
      with the same recorder, and copy the loop in as the first chunks. */
   var fromDashcam = profile.dashcamMode === "on" && dashcam.active;
@@ -4035,6 +4346,8 @@ function endStop(interrupted){
     if(!interrupted) resumeDashcam(); else dashcam.inStop = false;
     go("log");
   }
+  /* v12h: siren listening resumes after a stop ends, only if still on. */
+  if(profile.sirenAutoStart === "on") startSirenListening();
 }
 function finishPreStopDecision(){
   updateIncidentMeta(stop);
@@ -4166,6 +4479,9 @@ document.addEventListener("click", function(e){
     if(field === "language") setLanguage(value);
     else profile[field] = value;
     if(field === "dashcamLoop") pruneDashcam();
+    if(field === "sirenAutoStart"){
+      if(value === "on") startSirenListening(); else stopSirenListening("turned off");
+    }
     if(field === "firearm" && value !== "opening") profile.firearmConfirmed = false;
     if(field === "licenseLoc" && value !== "other") profile.licenseLocOther = "";
     if(field === "regLoc" && value !== "other") profile.regLocOther = "";
@@ -4255,6 +4571,13 @@ document.addEventListener("click", function(e){
     if(profile.handsFree !== "on") hfStopListening("off");
     render();
   }
+  else if(act === "siren-toggle"){
+    profile.sirenAutoStart = profile.sirenAutoStart === "on" ? "off" : "on";
+    if(profile.sirenAutoStart === "on") startSirenListening();
+    else stopSirenListening("turned off");
+    render();
+  }
+  else if(act === "siren-cancel"){ sirenCancelCountdown("button"); }
   else if(act === "skip-setup"){ finishSetup(); }
   else if(act === "edit-setup"){ setupEditing = true; go("setup", {id:"state"}); }
   else if(act === "next"){
@@ -4430,7 +4753,7 @@ document.addEventListener("click", function(e){
   else if(act === "voice-prev"){ voicePage--; render(); }
   else if(act === "voice-next"){ voicePage++; render(); }
   else if(act === "voice-refresh"){ allVoices(); render(); }
-  if(["opt","handsfree-toggle","voice-pick","voice-auto","confirm-firearm","preset-note"].indexOf(act) !== -1) markProfileDirty();
+  if(["opt","handsfree-toggle","siren-toggle","voice-pick","voice-auto","confirm-firearm","preset-note"].indexOf(act) !== -1) markProfileDirty();
 });
 if("speechSynthesis" in window){
   try{

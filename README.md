@@ -179,6 +179,54 @@ app and no way back to StopSpeak.
   → popup first, redirect as fallback; Continue without signing in still
   works; no console exceptions, no overflow.
 
+## Siren auto-start, 3-second cancellable countdown (v12h, Dec 10, 2026)
+
+Kyle: when emergency sirens of any kind are heard through the
+microphone, start a 3-second countdown that begins recording as
+though a stop has begun — only in an active listening environment,
+toggle on/off by the user, and the countdown can be cancelled if it
+is not the driver's stop or not in their interest.
+
+- **Toggle, OFF by default:** "Siren auto-start?" in Setup (after
+  Hands-free) and on Ready. Saved with the profile (localStorage +
+  Firestore), so it survives reload and sign-in.
+- **Active listening only:** it listens only while the app is open,
+  starting when the driver reaches Ready with the toggle on, and
+  resuming after a stop ends. It never runs in the background when
+  the app is closed — the web cannot do that. It never auto-starts
+  while already in a stop. It reuses the dashcam mic stream when the
+  dashcam is already recording; otherwise it opens its own
+  audio-only mic stream. Mic denied → honest "microphone was
+  denied" status, never a pretence of listening.
+- **Detection — a heuristic, not a certified siren detector:**
+  a strong narrowband tone sweeping in 600–1500 Hz, sustained
+  ~2–3 seconds (at least 15 tonal frames, range ≥200 Hz, at least
+  2 direction reversals or ≥800 Hz total movement — wail, yelp and
+  hi-lo all fit). It WILL miss some real sirens (quiet, distant,
+  doppler-shifted, drowned out by road noise) and it WILL
+  false-trigger on music, horns, or a passing ambulance that is not
+  stopping the driver. That is stated in Setup, Ready, About and
+  the code — never described as a certified detector.
+- **Countdown:** a full-screen overlay — "Siren heard — Starting
+  a stop in 3… 2… 1…" — with a large Cancel button. Cancel does
+  nothing and logs nothing as a stop, and suppresses re-triggering
+  for 15 seconds. If hands-free is on and SpeechRecognition is
+  supported, "StopSpeak, cancel" also cancels (the button is the
+  cancel path on iPhone, where Safari has no SpeechRecognition).
+  If not cancelled in 3 seconds, it calls the existing `startStop()`
+  path exactly as if the user tapped Start stop — recording, GPS,
+  opening line, dashcam pre-stop preserved. After an auto-start,
+  re-triggering is suppressed for 60 seconds.
+- **Verified 26/26 headless** (`fit-work/verify_v12h.mjs`, fake mic,
+  simulated tonal peaks labelled simulated): toggle on/off persists,
+  constant 900 Hz tone does not trigger, wail sweep triggers the
+  countdown, Cancel stops it with no stop started, cancel cooldown
+  suppresses an immediate re-trigger, letting the countdown finish
+  starts a stop ("Siren auto-start"), listening resumes after End
+  stop, toggle off means detection does nothing, landscape fit,
+  no console exceptions. Real siren detection in a car is NOT proven
+  headlessly — Kyle's phone test is still needed.
+
 ## Header bar removed entirely (v12f, Dec 10, 2026)
 
 Kyle's next screenshot: the header now showed a small StopSpeak logo, and
