@@ -666,7 +666,7 @@ var profile = {
   language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"on", sirenAutoStart:"on", customTriggers:[],
   /* v12l safety & quiet sharing — every one defaults to Yes (on) since v12am (was No). */
   safetyLowBattery:"yes", safetyLocationHold:"yes", safetyDrafts:"yes", safetyMarkSafe:"yes",
-  notSafeGrace:"5", safetyAudioCheck:"yes", safetyScreenCheck:"yes", checkinFreq:"1",
+  notSafeGrace:"5", safetyAudioCheck:"yes", safetyScreenCheck:"yes", checkinFreq:"5",
   safeWord:"", duressWord:"", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
   safetyBluetooth:"yes", safetyMotion:"yes", safetyDriveExport:"yes",
   sendLowBattery:"yes", sendNotSafe:"yes", sendAudioCheck:"yes", sendScreenCheck:"yes",
@@ -3428,7 +3428,7 @@ function lossText(field){
     case "safetyAudioCheck":
       return p.safetyAudioCheck === "yes" ? null : t("The app will not ask “Are you okay?” during a stop.", "La aplicación no preguntará «¿Está bien?» durante la detención.");
     case "checkinFreq":
-      return p.checkinFreq === "1" ? null : t("Check-ins will come less often.", "Las verificaciones serán menos frecuentes.");
+      return Number(p.checkinFreq) <= 5 ? null : t("Check-ins will come less often than every 5 minutes, so a missed check-in takes longer to notice.", "Las verificaciones serán menos frecuentes que cada 5 minutos, así que una verificación perdida tardará más en notarse.");
     case "safetyScreenCheck":
       return p.safetyScreenCheck === "yes" ? null : t("No on-screen check-ins will appear.", "No aparecerán verificaciones en pantalla.");
     case "safetyVideoPresence":
@@ -5400,6 +5400,7 @@ function render(){
       '<div><b>Power-trip trigger (v12al)</b><span>Dec 10, 2026 \u2014 new silent-until-pick group AMB8: when the officer asserts unchecked authority (\u201cI can do whatever I want\u201d, \u201cbecause I said so\u201d, \u201cI am the law\u201d, \u201cshut up\u201d), the app offers three replies and never speaks on its own \u2014 acknowledge and keep recording, ask for a supervisor, or stay silent and log it. Every firing is logged as an escalation event. Arrest and jail threats stay with G7; an arrest order stays with F3. Also in v12al: \u201cprolonged\u201d removed from the D5 K9 keywords (it came from legal analysis, not officer speech) and \u201cABCs\u201d added as an E2 synonym for the alphabet. Spanish is draft.</span></div>' +
       '<div><b>Required fields &amp; permissive defaults (v12am)</b><span>Dec 10, 2026 \u2014 Setup now blocks Next when a field is half-filled: a contact name needs its mobile number (and a mobile number needs its name), an email channel needs an email address, a messenger channel needs a Facebook profile, and the same pair rule applies to the security question and answer, the recording size, and any \u201cother\u201d place that needs words. Both blank stays allowed where a step is optional, and Edit profile validates the same way. Defaults are now the most permissive choice for a fresh profile: alerts at the start of a stop, quick text on, dashcam loop 10 minutes with video, hands-free listening on, siren auto-start on, upload to Drive and a Sheet index on, recording disclosure on, the shortest grace periods, and every safety, sending, and sharing choice on \u2014 with the two legal gates unchanged (the app never discloses a firearm for the driver, and the certified chemical test always waits for the driver). Turning any choice down now shows an amber warning with a \u201c!\u201d icon that says plainly what is lost, in Setup and wherever else that setting can be changed.</span></div>' +
       '<div><b>Cancel window stays on (v12an)</b><span>Dec 11, 2026 \u2014 the 2-second cancel window before the app speaks on its own is on by default again. Turning it off in Setup now shows the warning naming what is lost: lines play at once, with no window to cancel one before it is heard.</span></div>' +
+      '<div><b>Check-ins every 5 minutes (v12ao)</b><span>Dec 11, 2026 \u2014 silent check-ins are every 5 minutes by default again. Choosing a longer gap in Setup shows the warning naming what is lost: a missed check-in takes longer to notice.</span></div>' +
       '<div><b>Logo (v12ak)</b><span>Dec 10, 2026 \u2014 the logo is now Kyle\u2019s transparent SVG (assets/stopspeak-logo.svg) with no white box, a light-wordmark variant in dark mode (assets/stopspeak-logo-dark.svg), and a soft teal glow behind it, no framing.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
