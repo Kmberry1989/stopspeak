@@ -3848,7 +3848,10 @@ var steps = [
    status to their chosen contact — safe, not-confirmed-safe, or duress.
    Each send option defaults to Yes since v12am (was No — abductor-takeover concern noted when this was written). In this web app, sending is
    always a draft the driver taps Send on — true automatic sending
-   needs a server (Twilio / Firebase push) and is not built yet. */
+   needs a server (Twilio / Firebase push) and is not built yet.
+   Kyle, Dec 11, 2026: leave the send flags ON by default. If server
+   auto-sending is ever built, revisit these defaults FIRST — they
+   must not silently become auto-send without the driver's tap. */
 function safetySendTriggersShown(){
   /* Private-only triggers (Bluetooth: simulated only) stay out of the
      public send list. Everything shown here is a live-working check. */
