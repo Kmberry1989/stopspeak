@@ -655,7 +655,7 @@ var profile = {
   licenseStatus:"have", licenseLoc:"my wallet", licenseLocOther:"",
   regStatus:"in", regLoc:"the glove box", regLocOther:"",
   medicalShare:"opening", medicalWhat:"", medicalOther:"",
-  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"start", quickText:"yes", confirmFreeLines:"no", confirmEndStop:"no", confirmMarkSafe:"no", confirmDeleteRecording:"no", speakCancelWindow:"yes",
+  commStyle:"speak", contactName:"", contactPhone:"", alertWhen:"start", quickText:"yes", confirmFreeLines:"yes", confirmEndStop:"yes", confirmMarkSafe:"yes", confirmDeleteRecording:"yes", speakCancelWindow:"yes",
   locationPerm:"precise", shareLocation:"yes", storage:"upload",
   dashcamMode:"on", dashcamLoop:"10", recordVideo:"on",
   recLimitNum:"1", recLimitUnit:"GB",
@@ -3398,13 +3398,13 @@ function lossText(field){
     case "quickText":
       return p.quickText === "yes" ? null : t("After the opening line, the app will not offer to text your contact.", "Después de la línea de apertura, la aplicación no le ofrecerá enviar un mensaje a su contacto.");
     case "confirmFreeLines":
-      return p.confirmFreeLines === "no" ? null : t("Lines you type or dictate will wait for your confirmation first — slower, but a mishearing never reaches the officer.", "Las líneas que escriba o dicte esperarán su confirmación primero: más lento, pero un error nunca llegará al oficial.");
+      return p.confirmFreeLines === "yes" ? null : t("Lines you type or dictate will speak straight away. A mishearing can reach the officer with no chance to catch it.", "Las líneas que escriba o dicte se dirán de inmediato. Un error puede llegar al oficial sin oportunidad de corregirlo.");
     case "confirmEndStop":
-      return p.confirmEndStop === "no" ? null : t("Ending a stop by voice will ask for a 15-second confirmation first.", "Terminar una detención por voz pedirá primero una confirmación de 15 segundos.");
+      return p.confirmEndStop === "yes" ? null : t("Ending a stop by voice will happen at once, with no 15-second chance to take it back.", "Terminar una detención por voz sucederá de inmediato, sin los 15 segundos para arrepentirse.");
     case "confirmMarkSafe":
-      return p.confirmMarkSafe === "no" ? null : t("Marking yourself safe will need two taps instead of one.", "Marcarse a salvo necesitará dos toques en lugar de uno.");
+      return p.confirmMarkSafe === "yes" ? null : t("One tap will mark you safe, with no second tap to catch a mistake.", "Un toque lo marcará a salvo, sin un segundo toque para corregir un error.");
     case "confirmDeleteRecording":
-      return p.confirmDeleteRecording === "no" ? null : t("Deleting a recording will need a second tap to confirm.", "Eliminar una grabación necesitará un segundo toque para confirmar.");
+      return p.confirmDeleteRecording === "yes" ? null : t("Deleting a recording will happen at once, with no second tap to catch a mistake.", "Eliminar una grabación sucederá de inmediato, sin un segundo toque para corregir un error.");
     case "speakCancelWindow":
       return p.speakCancelWindow === "yes" ? null : t("Lines the app speaks on its own will play at once. You will not get the 2-second window to cancel one before it is heard.", "Las líneas que la aplicación diga por sí sola se reproducirán de inmediato. No tendrá la ventana de 2 segundos para cancelar una antes de que se escuche.");
     case "locationPerm":
@@ -5409,6 +5409,7 @@ function render(){
       '<div><b>Required fields &amp; permissive defaults (v12am)</b><span>Dec 10, 2026 \u2014 Setup now blocks Next when a field is half-filled: a contact name needs its mobile number (and a mobile number needs its name), an email channel needs an email address, a messenger channel needs a Facebook profile, and the same pair rule applies to the security question and answer, the recording size, and any \u201cother\u201d place that needs words. Both blank stays allowed where a step is optional, and Edit profile validates the same way. Defaults are now the most permissive choice for a fresh profile: alerts at the start of a stop, quick text on, dashcam loop 10 minutes with video, hands-free listening on, siren auto-start on, upload to Drive and a Sheet index on, recording disclosure on, the shortest grace periods, and every safety, sending, and sharing choice on \u2014 with the two legal gates unchanged (the app never discloses a firearm for the driver, and the certified chemical test always waits for the driver). Turning any choice down now shows an amber warning with a \u201c!\u201d icon that says plainly what is lost, in Setup and wherever else that setting can be changed.</span></div>' +
       '<div><b>Cancel window stays on (v12an)</b><span>Dec 11, 2026 \u2014 the 2-second cancel window before the app speaks on its own is on by default again. Turning it off in Setup now shows the warning naming what is lost: lines play at once, with no window to cancel one before it is heard.</span></div>' +
       '<div><b>Check-ins every 5 minutes (v12ao)</b><span>Dec 11, 2026 \u2014 silent check-ins are every 5 minutes by default again. Choosing a longer gap in Setup shows the warning naming what is lost: a missed check-in takes longer to notice.</span></div>' +
+      '<div><b>Confirmations stay on (v12ap)</b><span>Dec 11, 2026 \u2014 the four confirmations (before speaking a dictated line, ending a stop by voice, marking yourself safe, deleting a recording) are on by default again. Turning one off in Setup shows the warning naming what is lost: no chance to catch a mistake.</span></div>' +
       '<div><b>Logo (v12ak)</b><span>Dec 10, 2026 \u2014 the logo is now Kyle\u2019s transparent SVG (assets/stopspeak-logo.svg) with no white box, a light-wordmark variant in dark mode (assets/stopspeak-logo-dark.svg), and a soft teal glow behind it, no framing.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
