@@ -244,6 +244,12 @@ a.menu-btn{text-decoration:none;color:inherit}
   cursor:grab;border:2px solid var(--teal);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.38);
   user-select:none;-webkit-user-select:none}
 .live-preview-overlay:active{cursor:grabbing}
+/* v12ar: when the movable preview sits in a bottom corner, reserve a
+   bottom band in the main scroll area (normal 14px padding + the 72px
+   overlay height + 16px margin) so the lowest menu button can scroll
+   fully clear of the overlay. Top corners / prototype off / no video:
+   no band, exactly the normal padding. */
+main.preview-bottom-band{padding-bottom:calc(14px + 72px + 16px)}
 footer:has(>.live-strip){flex-wrap:wrap}
 .live-strip{flex:1 0 100%;display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);
   border-radius:12px;padding:8px 10px;min-width:0}
@@ -5556,6 +5562,7 @@ function render(){
       '<div><b>Check-ins every 5 minutes (v12ao)</b><span>Dec 11, 2026 \u2014 silent check-ins are every 5 minutes by default again. Choosing a longer gap in Setup shows the warning naming what is lost: a missed check-in takes longer to notice.</span></div>' +
       '<div><b>Confirmations stay on (v12ap)</b><span>Dec 11, 2026 \u2014 the four confirmations (before speaking a dictated line, ending a stop by voice, marking yourself safe, deleting a recording) are on by default again. Turning one off in Setup shows the warning naming what is lost: no chance to catch a mistake.</span></div>' +
       '<div><b>Movable camera preview (v12aq)</b><span>Dec 11, 2026 \u2014 a test option in Setup (open the app with ?private=1), off by default. When on, the live camera preview floats over the stop screen and can be dragged to a corner, where it snaps and remembers the corner; the current guidance and the latest heard words stay pinned above the bottom buttons while recording; and the report card shows one encounter record \u2014 stated reason, detention status from logged events only, officer name / badge / body camera, and start, end, and duration together. Off restores the live screen exactly as it was.</span></div>' +
+      '<div><b>Bottom band for preview (v12ar)</b><span>Dec 11, 2026 \u2014 when the movable camera preview sits in a bottom corner, the stop screen now reserves a bottom band so the lowest menu button can scroll fully clear of the preview instead of hiding under it. Top corners, no video, or the test option off: no band, exactly as before.</span></div>' +
       '<div><b>Logo (v12ak)</b><span>Dec 10, 2026 \u2014 the logo is now Kyle\u2019s transparent SVG (assets/stopspeak-logo.svg) with no white box, a light-wordmark variant in dark mode (assets/stopspeak-logo-dark.svg), and a soft teal glow behind it, no framing.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
@@ -5927,6 +5934,20 @@ function updateRecPill(){
    position stored only on the element would reset mid-drag. The
    chosen corner persists in the profile (previewCorner). */
 var previewDrag = null, previewPos = null;
+/* v12ar bottom band: only while the prototype is on, the live stop has
+   video, and the saved corner is a bottom corner. The class lives on
+   <main> (which setScreen never recreates), so it survives the live
+   view's re-renders; updatePreviewBand re-asserts it on every render
+   (via attachPreview) and on every snap, so it follows the corner. */
+function previewBottomBandOn(){
+  return protoOn() && typeof view !== "undefined" && view.name === "live" &&
+    !!(typeof stop !== "undefined" && stop && stop.hasVideo && stop.stream) &&
+    String(profile.previewCorner || "").indexOf("bottom") === 0;
+}
+function updatePreviewBand(){
+  var main = $("main");
+  if(main) main.classList.toggle("preview-bottom-band", previewBottomBandOn());
+}
 function previewSize(el){
   return {w:(el && el.offsetWidth) || 128, h:(el && el.offsetHeight) || 72};
 }
@@ -5966,6 +5987,7 @@ function applyPreviewPos(el, pos){
   el.style.top = Math.round(pos.y) + "px";
 }
 function positionPreview(el){
+  updatePreviewBand();
   if(!el || !el.classList.contains("live-preview-overlay")) return;
   previewPos = clampPreviewPos(previewPos || previewCornerPos(profile.previewCorner, el), el);
   applyPreviewPos(el, previewPos);
@@ -5977,6 +5999,7 @@ function snapPreview(el){
   var corner = ((pos.y + size.h / 2) > ((b.top + b.bottom + size.h) / 2) ? "bottom" : "top") +
     "-" + ((pos.x + size.w / 2) > ((b.left + b.right + size.w) / 2) ? "right" : "left");
   profile.previewCorner = corner;
+  updatePreviewBand();
   previewPos = previewCornerPos(corner, el);
   applyPreviewPos(el, previewPos);
   markProfileDirty();
@@ -6000,6 +6023,7 @@ function endPreviewDrag(e){
 document.addEventListener("pointerup", endPreviewDrag);
 document.addEventListener("pointercancel", endPreviewDrag);
 function attachPreview(){
+  updatePreviewBand();
   var v = $("preview");
   if(!v) return;
   if(v.classList.contains("live-preview-overlay")){
