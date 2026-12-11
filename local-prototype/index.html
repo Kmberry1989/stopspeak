@@ -233,6 +233,28 @@ a.menu-btn{text-decoration:none;color:inherit}
   color:var(--muted);font-weight:700;padding:16px}
 .live-preview{width:112px;height:62px;object-fit:cover;background:#000;border-radius:10px;
   border:1px solid var(--line);flex:none}
+/* v12aq prototype (private Setup toggle, default off): floating camera
+   preview + pinned guidance/transcript strip. The overlay position is
+   kept in JS state + the saved corner, never only in the DOM, because
+   the live view re-renders and recreates the video element. */
+.timer-row.proto{display:grid;grid-template-columns:minmax(0,1fr) 142px;column-gap:12px;
+  align-items:start;min-height:80px}
+.timer-row.proto .meta{grid-column:1/-1;grid-row:2;text-align:left;min-width:0;overflow-wrap:anywhere}
+.live-preview-overlay{position:fixed;z-index:40;width:128px;height:72px;touch-action:none;
+  cursor:grab;border:2px solid var(--teal);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.38);
+  user-select:none;-webkit-user-select:none}
+.live-preview-overlay:active{cursor:grabbing}
+footer:has(>.live-strip){flex-wrap:wrap}
+.live-strip{flex:1 0 100%;display:grid;gap:4px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:8px 10px;min-width:0}
+.live-strip-row{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:start}
+.live-strip-label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.live-strip-text{font-size:14.5px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.encounter-record{border:2px solid var(--teal);border-radius:14px;background:var(--panel);
+  padding:12px 14px;margin:0 0 14px}
+.encounter-record h2{margin:0 0 6px;font-size:20px}
+.encounter-record .rows div:last-child{border-bottom:0}
 .hf-box{background:#0f2f1e;color:#d8f3dc;border:1px solid #2a7a4b;border-radius:14px;
   padding:10px 14px;margin-bottom:10px}
 .hf-box.off{background:var(--panel2);color:var(--muted);border-color:var(--line)}
@@ -678,6 +700,9 @@ var profile = {
   driveTestOpened:"no", driveTestOpenedAt:"", sheetCreated:"no", driveLinkSentAt:"",
   /* v12n silent check-in fold-in + recording quality — silent check-in defaults ON since v12am (was OFF) / Standard. */
   recordQuality:"standard", recordingDisclosure:"yes",
+  /* v12aq prototype: movable preview + pinned strip + encounter record.
+     Private Setup toggle, default OFF until Kyle phone-tests it. */
+  movablePreview:"off", previewCorner:"top-right",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
   contactName2:"", contactPhone2:"",
@@ -719,7 +744,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
-  "recordQuality","recordingDisclosure","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "recordQuality","recordingDisclosure","movablePreview","previewCorner","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
   "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
   "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
@@ -990,7 +1015,7 @@ var STEP_ES = {
   firearm:"¿Mencionar un arma de fuego en su auto?",
   firearmLoc:"¿Decir dónde está?",
   note:"¿Algo más que el oficial deba saber?", noteWhen:"¿Cuándo debe decirlo la aplicación?",
-  opening:"Su frase inicial"
+  opening:"Su frase inicial", movablePreview:"Vista previa móvil de la cámara (prueba)?"
 };
 function stepTitle(s){
   return profile.language === "es" && STEP_ES[s.id] ? STEP_ES[s.id] : s.title;
@@ -1705,6 +1730,50 @@ function hfBestMatch(text){
   });
   return best;
 }
+/* ---------- v12aq prototype: pinned guidance/transcript strip ----------
+   Private Setup toggle (movablePreview), default off. When on, the
+   strip in the footer owns the current guidance and the latest heard
+   transcript so neither scrolls away while recording; the in-page
+   hands-free box and "You do:" line are not rendered as duplicates. */
+function protoOn(){ return profile.movablePreview === "on"; }
+function protoText(en, es){ return profile.language === "es" ? es : en; }
+function liveGuidanceText(){
+  if(response && response.does) return response.does;
+  return passengerMode
+    ? protoText("Hands visible. Stay seated unless told to get out.",
+        "Manos visibles. Permanezca sentado salvo que le digan que salga.")
+    : protoText("Hands on the wheel, window down.",
+        "Manos en el volante, ventana baja.");
+}
+function liveTranscriptText(){
+  if(hf.lastHeard) return "\u201c" + hf.lastHeard + "\u201d";
+  if(hf.lastInterim) return "\u201c" + hf.lastInterim + "\u2026\u201d";
+  if(profile.handsFree !== "on")
+    return protoText("Listening is off.", "La escucha está apagada.");
+  if(hf.denied)
+    return protoText("Microphone denied — use the tap buttons.",
+      "Micrófono denegado: use los botones.");
+  if(hf.failed) return hf.error || protoText("Listening paused.", "Escucha en pausa.");
+  if(!hfSupported())
+    return protoText("Listening is not supported in this browser.",
+      "La escucha no es compatible con este navegador.");
+  return hf.lastMatch || protoText("Listening\u2026", "Escuchando\u2026");
+}
+function liveStripHtml(){
+  return '<div class="live-strip" id="liveStrip" aria-live="polite">' +
+    '<div class="live-strip-row"><span class="live-strip-label">' +
+      esc(protoText("You do", "Usted hace")) + '</span>' +
+      '<span class="live-strip-text" id="liveStripGuidance">' + esc(liveGuidanceText()) + '</span></div>' +
+    '<div class="live-strip-row"><span class="live-strip-label">' +
+      esc(protoText("Heard", "Escuchado")) + '</span>' +
+      '<span class="live-strip-text" id="liveStripHeard">' + esc(liveTranscriptText()) + '</span></div>' +
+    '</div>';
+}
+function updateLiveStripDom(){
+  var g = $("liveStripGuidance"), h = $("liveStripHeard");
+  if(g) g.textContent = liveGuidanceText();
+  if(h) h.textContent = liveTranscriptText();
+}
 function hfLiveHtml(){
   if(profile.handsFree !== "on") return "";
   if(!hfSupported())
@@ -1735,6 +1804,7 @@ function hfLiveHtml(){
     'Everything else is matched against the officer lines, and a mis-hear shows here.</div></div>';
 }
 function hfUpdateDom(){
+  updateLiveStripDom();
   var st = $("hfState"), heard = $("hfHeard"), match = $("hfMatch");
   if(!st && !heard && !match) return;
   if(st) st.innerHTML = '<span class="dot"></span>' + esc(
@@ -3305,6 +3375,64 @@ function stopReasonText(){
   if(heard) return heard;
   return "Not stated by the officer during this stop.";
 }
+/* ---------- v12aq prototype: single encounter record ----------
+   One panel on the report card, read from the same stop object the
+   report card already uses. Detention status and body-camera status
+   derive ONLY from real log events (F7 / F3 / BODYCAM-ASK /
+   BODYCAM-ANSWER); with no such event they say so or stay blank.
+   Nothing here invents a reason, a status, or officer details. */
+function encounterReasonText(){
+  var hasReason = !!(stop && (stop.reasonStatedText || stop.reasonCorrectedText ||
+    (stop.used || []).some(function(u){ return u.id === "A7"; })));
+  return hasReason ? stopReasonText() : protoText("Not stated", "No indicado");
+}
+function encounterLatest(ids){
+  var found = null;
+  ((stop && stop.used) || []).forEach(function(u){
+    if(ids.indexOf(u.id) >= 0) found = u;
+  });
+  return found;
+}
+function encounterWhen(u){
+  return u ? " (" + protoText("at ", "a las ") + u.at +
+    (fmtWallForEntry(u) ? " \u2014 " + fmtWallForEntry(u) : "") + ")" : "";
+}
+function encounterDetentionText(){
+  var u = encounterLatest(["F7", "F3"]);
+  if(!u) return protoText("Not recorded", "No registrado");
+  if(u.id === "F7")
+    return protoText("Officer said you are free to go", "El oficial dijo que puede irse") +
+      encounterWhen(u);
+  return protoText("Officer said you are under arrest", "El oficial dijo que está arrestado") +
+    encounterWhen(u);
+}
+function encounterBodycamText(){
+  var u = encounterLatest(["BODYCAM-ANSWER", "BODYCAM-ASK"]);
+  if(!u) return "";
+  if(u.id === "BODYCAM-ANSWER")
+    return protoText("Officer said the stop is being recorded",
+      "El oficial dijo que la detención se está grabando") + encounterWhen(u);
+  return protoText("Asked — no answer recorded", "Preguntado: sin respuesta registrada") +
+    encounterWhen(u);
+}
+function encounterRecordHtml(){
+  if(!stop || !protoOn()) return "";
+  function row(label, value){
+    return '<div><span>' + esc(label) + '</span><b>' + esc(value || "") + '</b></div>';
+  }
+  return '<section class="encounter-record" id="encounterRecord">' +
+    '<h2>' + esc(protoText("Encounter record", "Registro del encuentro")) + '</h2>' +
+    '<div class="rows compact">' +
+    row(protoText("Stated reason", "Motivo indicado"), encounterReasonText()) +
+    row(protoText("Detention status", "Estado de detención"), encounterDetentionText()) +
+    row(protoText("Officer name", "Nombre del oficial"), stop.officerName || "") +
+    row(protoText("Badge number", "Número de placa"), stop.officerBadge || "") +
+    row(protoText("Body camera", "Cámara corporal"), encounterBodycamText()) +
+    row(protoText("Started", "Inicio"), stop.createdAt ? fmtWall(stop.createdAt) : "") +
+    row(protoText("Ended", "Fin"), stop.endedAt ? fmtWall(stop.endedAt) : "") +
+    row(protoText("Duration", "Duración"), stop.duration || fmtElapsed(elapsed())) +
+    '</div></section>';
+}
 function reportCardHtml(){
   if(!stop) return "";
   var sc = stop.stopScore;
@@ -3315,7 +3443,7 @@ function reportCardHtml(){
   var logRows = stop.used.map(function(u){
     return '<div class="score-factor"><span>[' + esc(u.at) + ' \u2014 ' + esc(fmtWallForEntry(u)) + '] ' + esc(u.officer) + '<br><small>' + esc(u.line) + '</small></span></div>';
   }).join("");
-  return '<div class="rows compact">' +
+  return encounterRecordHtml() + '<div class="rows compact">' +
     '<div><span>Reason for the stop</span><b>' + esc(stopReasonText()) + '</b></div>' +
     (stop.officerName ? '<div><span>Officer name</span><b>' + esc(stop.officerName) + '</b></div>' : "") +
     (stop.officerBadge ? '<div><span>Badge number</span><b>' + esc(stop.officerBadge) + '</b></div>' : "") +
@@ -3804,6 +3932,14 @@ var steps = [
  {id:"recordQuality", when:function(){ return profile.recordVideo==="on"; }, title:"Recording quality?", body:function(){
     return opts("recordQuality",[["standard","Standard — about 8 MB a minute"],["compact","Compact — about 4 MB a minute"],["audio","Audio-only — about 0.5 MB a minute"]]) + lossWarnHtml("recordQuality") +
       '<p class="note">Standard is the default and stays the default: MP4 (H.264/AAC), 720p / 24 fps, about 1 Mbps video + 64 kbps audio — a 4-minute stop is about 30 MB. Compact drops to about 0.5 Mbps video at 540p, about 4 MB a minute. Audio-only records no video at all. Bitrates are hints — some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</p>';
+  }},
+ {id:"movablePreview", when:function(){ return PRIVATE_OPTIONS; }, title:"Movable camera preview (test)?", body:function(){
+    var es = profile.language === "es";
+    return opts("movablePreview",[["off", es ? "Apagado" : "Off"],
+      ["on", es ? "Encendido — vista previa móvil" : "On — movable preview"]]) +
+      '<p class="note">' + (es
+        ? "Prueba: durante una detención con video, la vista previa de la cámara flota sobre la pantalla. Arrástrela a una esquina; se ajusta a la esquina más cercana y recuerda esa esquina. La guía actual y lo último escuchado quedan fijos sobre los botones inferiores, y la tarjeta del informe muestra un solo registro del encuentro. Apagado restaura la pantalla en vivo actual."
+        : "Test: during a stop with video, the camera preview floats over the screen. Drag it to a corner; it snaps to the nearest corner and remembers that corner. The current guidance and the latest heard words stay pinned above the bottom buttons, and the report card shows one encounter record. Off restores today's live screen exactly.") + '</p>';
   }},
  {id:"firearm", title:"Mention a firearm in your car?", body:function(){
     return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
@@ -4976,11 +5112,12 @@ function render(){
   }
   else if(view.name === "live"){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
+    var proto = protoOn(), hasPreview = !!(stop.hasVideo && stop.stream);
     setScreen(tr("liveStop"), 100,
       (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing is being recorded.</div>' : "") +
       coreOnlyBannerHtml() +
-      '<div class="timer-row"><span class="timer-wrap"><span class="timer-label">Stopwatch</span><span class="timer" id="timer" aria-label="Stopwatch">'+fmtElapsed(elapsed())+'</span></span>' +
-      (stop.hasVideo && stop.stream
+      '<div class="timer-row' + (proto ? " proto" : "") + '"><span class="timer-wrap"><span class="timer-label">Stopwatch</span><span class="timer" id="timer" aria-label="Stopwatch">'+fmtElapsed(elapsed())+'</span></span>' +
+      (!proto && hasPreview
         ? '<video class="live-preview" id="preview" muted playsinline autoplay ' +
           'aria-label="Live camera preview"></video>' : "") +
       '<span class="meta"><span id="locStatus">'+esc(locShort())+'</span>'+
@@ -4990,7 +5127,11 @@ function render(){
       (stop.uploadEnabled ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
       '<br><span id="wakeStatus">'+esc(wakeLockText())+'</span>' +
       '</span></div>' +
-      hfLiveHtml() +
+      (proto && hasPreview
+        ? '<video class="live-preview live-preview-overlay" id="preview" muted playsinline autoplay ' +
+          'aria-label="' + esc(protoText("Live camera preview — drag to move it",
+            "Vista previa de la cámara: arrástrela para moverla")) + '"></video>' : "") +
+      (proto ? "" : hfLiveHtml()) +
       '<div class="says-box"><div class="who">'+tr("appSays")+'</div>' +
       '<p class="says'+cls+'">'+(line ? "“"+esc(line)+"”" : "(Silent.)")+'</p></div>' +
       speakCountdownHtml() +
@@ -4998,7 +5139,7 @@ function render(){
       earlyWatchHtml() +
       e3GateHtml() +
       quickTextHtml() +
-      (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
+      (!proto && response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
         'Tap Alert contact below.</p>' : "") +
@@ -5015,6 +5156,7 @@ function render(){
         '<button type="button" class="menu-btn" data-act="go" data-view="tell">'+tr("tellOfficer")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="breakdown">'+tr("breakingDown")+'</button>' +
       '</div>'),
+      (proto ? liveStripHtml() : "") +
       (profile.contactName.trim()
         ? '<button type="button" class="btn'+(stop.alertDue ? " amber" : "")+'" data-act="alert-open" data-from="live">'+tr("alertContact")+'</button>'
         : "") +
@@ -5405,6 +5547,7 @@ function render(){
       '<div><b>Cancel window stays on (v12an)</b><span>Dec 11, 2026 \u2014 the 2-second cancel window before the app speaks on its own is on by default again. Turning it off in Setup now shows the warning naming what is lost: lines play at once, with no window to cancel one before it is heard.</span></div>' +
       '<div><b>Check-ins every 5 minutes (v12ao)</b><span>Dec 11, 2026 \u2014 silent check-ins are every 5 minutes by default again. Choosing a longer gap in Setup shows the warning naming what is lost: a missed check-in takes longer to notice.</span></div>' +
       '<div><b>Confirmations stay on (v12ap)</b><span>Dec 11, 2026 \u2014 the four confirmations (before speaking a dictated line, ending a stop by voice, marking yourself safe, deleting a recording) are on by default again. Turning one off in Setup shows the warning naming what is lost: no chance to catch a mistake.</span></div>' +
+      '<div><b>Movable camera preview (v12aq)</b><span>Dec 11, 2026 \u2014 a test option in Setup (open the app with ?private=1), off by default. When on, the live camera preview floats over the stop screen and can be dragged to a corner, where it snaps and remembers the corner; the current guidance and the latest heard words stay pinned above the bottom buttons while recording; and the report card shows one encounter record \u2014 stated reason, detention status from logged events only, officer name / badge / body camera, and start, end, and duration together. Off restores the live screen exactly as it was.</span></div>' +
       '<div><b>Logo (v12ak)</b><span>Dec 10, 2026 \u2014 the logo is now Kyle\u2019s transparent SVG (assets/stopspeak-logo.svg) with no white box, a light-wordmark variant in dark mode (assets/stopspeak-logo-dark.svg), and a soft teal glow behind it, no framing.</span></div>' +
       '<div><b>Hosting</b><span>Code on GitHub (Kmberry1989/stopspeak), Netlify deploys from GitHub.</span></div>' +
       '</div></div></details>' +
@@ -5770,9 +5913,100 @@ function updateRecPill(){
     : dashOn ? fmtElapsed(dashcamKeptSecs()) : "00:00";
   pill.childNodes[1].textContent = stopOn ? "REC " : "DASH ";
 }
+/* ---------- v12aq prototype: movable camera preview ----------
+   Position state lives here, outside the DOM: the live view
+   re-renders on every match and recreates the video element, so a
+   position stored only on the element would reset mid-drag. The
+   chosen corner persists in the profile (previewCorner). */
+var previewDrag = null, previewPos = null;
+function previewSize(el){
+  return {w:(el && el.offsetWidth) || 128, h:(el && el.offsetHeight) || 72};
+}
+function previewBounds(el){
+  var size = previewSize(el);
+  var app = document.querySelector(".app");
+  var appRect = app ? app.getBoundingClientRect() : null;
+  var mainRect = $("main") ? $("main").getBoundingClientRect() : null;
+  var footerRect = $("footer") ? $("footer").getBoundingClientRect() : null;
+  var stripRect = $("liveStrip") ? $("liveStrip").getBoundingClientRect() : null;
+  var left = (appRect && appRect.width ? appRect.left : 0) + 8;
+  var right = (appRect && appRect.width ? appRect.right : window.innerWidth) - size.w - 8;
+  var top = (mainRect && mainRect.height ? mainRect.top + 8 : 8);
+  var bottomLimit = (stripRect && stripRect.height) ? stripRect.top
+    : (footerRect && footerRect.height) ? footerRect.top : window.innerHeight;
+  var bottom = bottomLimit - size.h - 8;
+  if(right < left) right = left;
+  if(bottom < top) bottom = top;
+  return {left:left, right:right, top:top, bottom:bottom};
+}
+function clampPreviewPos(pos, el){
+  var b = previewBounds(el);
+  return {
+    x:Math.min(Math.max(pos.x, b.left), b.right),
+    y:Math.min(Math.max(pos.y, b.top), b.bottom)
+  };
+}
+function previewCornerPos(corner, el){
+  var b = previewBounds(el);
+  return {
+    x:(corner && corner.indexOf("right") >= 0) ? b.right : b.left,
+    y:(corner && corner.indexOf("bottom") >= 0) ? b.bottom : b.top
+  };
+}
+function applyPreviewPos(el, pos){
+  el.style.left = Math.round(pos.x) + "px";
+  el.style.top = Math.round(pos.y) + "px";
+}
+function positionPreview(el){
+  if(!el || !el.classList.contains("live-preview-overlay")) return;
+  previewPos = clampPreviewPos(previewPos || previewCornerPos(profile.previewCorner, el), el);
+  applyPreviewPos(el, previewPos);
+}
+function snapPreview(el){
+  if(!el) return;
+  var b = previewBounds(el), size = previewSize(el);
+  var pos = previewPos || previewCornerPos(profile.previewCorner, el);
+  var corner = ((pos.y + size.h / 2) > ((b.top + b.bottom + size.h) / 2) ? "bottom" : "top") +
+    "-" + ((pos.x + size.w / 2) > ((b.left + b.right + size.w) / 2) ? "right" : "left");
+  profile.previewCorner = corner;
+  previewPos = previewCornerPos(corner, el);
+  applyPreviewPos(el, previewPos);
+  markProfileDirty();
+}
+document.addEventListener("pointermove", function(e){
+  if(!previewDrag) return;
+  if(previewDrag.id != null && e.pointerId != null && e.pointerId !== previewDrag.id) return;
+  var el = $("preview");
+  if(!el) return;
+  e.preventDefault();
+  previewPos = clampPreviewPos(
+    {x:e.clientX - previewDrag.dx, y:e.clientY - previewDrag.dy}, el);
+  applyPreviewPos(el, previewPos);
+}, {passive:false});
+function endPreviewDrag(e){
+  if(!previewDrag) return;
+  if(previewDrag.id != null && e.pointerId != null && e.pointerId !== previewDrag.id) return;
+  previewDrag = null;
+  snapPreview($("preview"));
+}
+document.addEventListener("pointerup", endPreviewDrag);
+document.addEventListener("pointercancel", endPreviewDrag);
 function attachPreview(){
   var v = $("preview");
   if(!v) return;
+  if(v.classList.contains("live-preview-overlay")){
+    positionPreview(v);
+    v.onpointerdown = function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      positionPreview(v);
+      previewDrag = {id:(e.pointerId == null ? null : e.pointerId),
+        dx:e.clientX - previewPos.x, dy:e.clientY - previewPos.y};
+      if(v.setPointerCapture && e.pointerId != null){
+        try{ v.setPointerCapture(e.pointerId); }catch(err){}
+      }
+    };
+  }
   var stream = (stop && !stop.endedAt && stop.stream) ? stop.stream : dashcam.stream;
   if(stream && v.srcObject !== stream){
     try{ v.srcObject = stream; }catch(e){}
