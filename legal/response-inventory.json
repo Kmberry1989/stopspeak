@@ -1,0 +1,472 @@
+{
+  "schemaVersion": 1,
+  "triggers": [
+    {
+      "id": "A1",
+      "group": "Opening",
+      "officer": "First contact at window",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "A2",
+      "group": "Opening",
+      "officer": "“License and registration.”",
+      "sourceIds": [
+        "in-statute-4",
+        "in-statute-5",
+        "in-statute-8"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "A3",
+      "group": "Opening",
+      "officer": "“Proof of insurance.”",
+      "sourceIds": [
+        "in-statute-6"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "A4",
+      "group": "Opening",
+      "officer": "“What is your name / date of birth / address?”",
+      "sourceIds": [
+        "in-statute-7",
+        "in-statute-8"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "A5",
+      "group": "Opening",
+      "officer": "“Do you know why I stopped you?”",
+      "sourceIds": [
+        "in-statute-7"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "A6",
+      "group": "Opening",
+      "officer": "“Turn that off and talk to me.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "A7",
+      "group": "Opening",
+      "officer": "“You were going 66 in a 50.” (officer states the reason / speed)",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "A8",
+      "group": "Opening",
+      "officer": "“Can you pull it up on your phone?” (insurance on the phone)",
+      "sourceIds": [
+        "in-statute-4"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "B1",
+      "group": "Questions",
+      "officer": "“How fast were you going?” / “Where are you coming from / going?”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "B2",
+      "group": "Questions",
+      "officer": "Repeat / pressured questioning",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "B3",
+      "group": "Questions",
+      "officer": "“Anything illegal in the car?”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "B4",
+      "group": "Questions",
+      "officer": "Small talk extending the stop",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "B5",
+      "group": "Questions",
+      "officer": "“If you have nothing to hide, just answer.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C1",
+      "group": "Orders",
+      "officer": "“Step out of the vehicle.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C2",
+      "group": "Orders",
+      "officer": "“Hands where I can see them.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C3",
+      "group": "Orders",
+      "officer": "Pat-down / frisk",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C4",
+      "group": "Orders",
+      "officer": "Firearm in vehicle",
+      "sourceIds": [
+        "in-statute-3"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "C5",
+      "group": "Orders",
+      "officer": "“Wait here / in my patrol car.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C6",
+      "group": "Orders",
+      "officer": "“Roll down your window / turn off the engine.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C7",
+      "group": "Orders",
+      "officer": "“Turn around / walk backwards / hands behind your back.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "C8",
+      "group": "Orders",
+      "officer": "“Come sit in my patrol car.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "D1",
+      "group": "Search",
+      "officer": "“Do you mind if I search your car?”",
+      "sourceIds": [
+        "us-houghton"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "D2",
+      "group": "Search",
+      "officer": "Consent request while detained",
+      "sourceIds": [
+        "in-pirtle"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "D3",
+      "group": "Search",
+      "officer": "“Give me your phone / unlock it.”",
+      "sourceIds": [
+        "in-statute-4",
+        "in-statute-7"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "D4",
+      "group": "Search",
+      "officer": "“I'm going to search anyway.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "D5",
+      "group": "Search",
+      "officer": "K-9 unit called / dog sniff",
+      "sourceIds": [
+        "us-rodriguez",
+        "us-houghton"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "D6",
+      "group": "Search",
+      "officer": "“Stop recording.”",
+      "sourceIds": [
+        "in-statute-9",
+        "in-statute-10",
+        "us-rokita-order"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "E1",
+      "group": "OWI testing",
+      "officer": "“Have you been drinking?”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "E2",
+      "group": "OWI testing",
+      "officer": "Field sobriety exercises",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "E3",
+      "group": "OWI testing",
+      "officer": "Roadside portable breath test",
+      "sourceIds": [
+        "in-statute-2"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "E4",
+      "group": "OWI testing",
+      "officer": "Certified chemical test offered",
+      "sourceIds": [
+        "in-statute-1"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "F1",
+      "group": "Close",
+      "officer": "“Sign here.” (ticket)",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "F2",
+      "group": "Close",
+      "officer": "Documents returned",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "F7",
+      "group": "Close",
+      "officer": "“You’re good to go.” (officer ends the stop)",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "F3",
+      "group": "Close",
+      "officer": "“You are under arrest.”",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "F4",
+      "group": "Close",
+      "officer": "Post-arrest questioning",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "F5",
+      "group": "Close",
+      "officer": "Vehicle to be towed / inventory",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "F6",
+      "group": "Close",
+      "officer": "Medical emergency",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "G1",
+      "group": "Breakdown",
+      "officer": "Conflicting or stacked orders",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "G2",
+      "group": "Breakdown",
+      "officer": "Officer shouting / talking over app",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "G3",
+      "group": "Breakdown",
+      "officer": "Officer rejects the device",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "G4",
+      "group": "Breakdown",
+      "officer": "Invocation misheard as refusal",
+      "sourceIds": [
+        "in-statute-8"
+      ],
+      "mappingStatus": "provisional-dependency"
+    },
+    {
+      "id": "G5",
+      "group": "Breakdown",
+      "officer": "Language / hearing / speech barrier",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "G6",
+      "group": "Breakdown",
+      "officer": "Communication still failing",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    },
+    {
+      "id": "G7",
+      "group": "Breakdown",
+      "officer": "Threat of arrest for silence / recording",
+      "sourceIds": [],
+      "mappingStatus": "unmapped-needs-triage"
+    }
+  ],
+  "customReplies": [
+    {
+      "key": "checkpoint",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "no-license",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "no-registration",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "no-insurance",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "child-in-car",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "follow-home",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "borrowed",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "officer-name",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "officer-bodycam",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "hands-visible",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "short-answers",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "id-first",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "search-refusal",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "cannot-exit-safely",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "field-test-attorney",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "weapons-narration",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "recording-disclosure",
+      "role": "driver",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "passenger-bag",
+      "role": "passenger",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "passenger-id",
+      "role": "passenger",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "passenger-refuse-id",
+      "role": "passenger",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "passenger-search",
+      "role": "passenger",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "passenger-leave",
+      "role": "passenger",
+      "mappingStatus": "individual-review-pending"
+    },
+    {
+      "key": "passenger-medical",
+      "role": "passenger",
+      "mappingStatus": "individual-review-pending"
+    }
+  ]
+}

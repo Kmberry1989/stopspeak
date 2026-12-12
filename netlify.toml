@@ -1,7 +1,7 @@
 # StopSpeak — Netlify deploy config.
-# Static site, no build step: publish the repo root, which serves index.html.
+# Static site: validate committed legal outputs before publishing the repo root.
 [build]
-  command = ""
+  command = "node scripts/build-legal.cjs --check"
   publish = "."
 
 # Single-page-app style fallback is NOT used: this is a single index.html

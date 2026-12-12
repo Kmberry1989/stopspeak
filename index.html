@@ -3191,45 +3191,114 @@ function doesFor(t){
    Pack format + authoring rules: docs/state-packs.md.
    Only Indiana has a pack. Every other state is Core-Only until
    its pack is written from that state's own code. */
+/* BEGIN GENERATED LEGAL PACKS — node scripts/build-legal.cjs */
 var STATE_PACKS = {
-  IN:{
-    code:"IN", name:"Indiana", version:2,
-    source:"docs/legal/indiana-trigger-response-matrix.pdf (Dec 8, 2026) — 30 trigger rows A1–F6 + G1–G7",
-    status:"pack",
-    /* Triggers whose spoken line states this state's law. They must
-       NOT play outside this pack — Core-Only replaces them (see
-       e4Advisory) instead of guessing another state's numbers. */
-    stateSpecificTriggers:["E4"],
-    statutes:[
-      {cite:"IC 9-30-6-1, -2, -7, -9", provides:"Operating in Indiana implies consent to chemical testing. On probable cause the officer shall offer a chemical test (within 3 hours); on refusal the officer shall advise that refusal suspends privileges. Suspension length is in -9: one year, or two with a prior OWI conviction.", rows:["E4"]},
-      {cite:"IC 9-30-7-2, -3, -5", provides:"Serious-bodily-injury / fatal crashes: implied consent to a portable breath or chemical test; refusal is a Class C infraction (Class A with a prior OWI conviction) plus one- / two-year suspension.", rows:["E3"], note:"App asks about a crash before playing E3 (v12aa crash check) \u2014 see docs/state-packs.md."},
-      {cite:"IC 35-47-2-3(a); IC 35-47-2-1.5(b)", provides:"A person 18 or older, not otherwise prohibited under state or federal law, needs no state license / permit to carry a handgun in Indiana. Neither section states a general proactive-disclosure duty; disclosure stays an onboarding choice.", rows:["C4"]},
-      {cite:"IC 9-24-13-3", provides:"Physical license / permit in immediate possession and displayed on demand. For a mobile credential, the officer may not without consent confiscate the device to check compliance, retain it as evidence for this section, or extract data (exceptions: probable cause of a crime, warrant, other legal authority); transmission is not consent to search the device, and the officer shall not handle it to view the credential.", rows:["A2","A8","D3"]},
-      {cite:"IC 9-18.1-4-2", provides:"Certificate of registration or legible reproduction carried in the vehicle or by the operator, displayed on a police officer's demand; failure to carry is a Class C infraction. Since July 1, 2025 the bureau may issue the certificate electronically.", rows:["A2"]},
-      {cite:"IC 9-25-4-1; IC 9-25-8-2", provides:"May not register or operate on a public highway without financial responsibility in effect. Neither section itself states a roadside display duty.", rows:["A3"]},
-      {cite:"IC 34-28-5-3", provides:"On good-faith belief of an infraction / ordinance violation, an officer may detain long enough to inform the person of the allegation, obtain name / address / date of birth or license if possessed, and allow execution of a notice to appear. Without consent the officer may not extract data from the person's phone / wireless device, absent probable cause it was used in a crime, a warrant, or other legal authority.", rows:["A4","A5","D3"]},
-      {cite:"IC 34-28-5-3.5", provides:"Knowingly or intentionally refusing to provide name, address, and date of birth, or driver's license if possessed, to an officer who stopped the person for an infraction / ordinance violation is a Class C misdemeanor.", rows:["A4","G4"]},
-      {cite:"IC 35-31.5-2-176; IC 35-33.5-5-5", provides:"Interception is intentional recording / acquisition of an electronic communication by a person other than a sender or receiver, without sender / receiver consent. The definition is electronic-communication based; face-to-face recording is not squarely covered by this chapter. Counsel to confirm basis.", rows:["D6"]},
-      {cite:"IC 35-44.1-2-14; IC 35-44.1-2-15", provides:"Code text and enforceability differ: section 14 was the subject of Reporters Committee v. Rokita (7th Cir., Aug. 5, 2025), which affirmed preliminary relief and remanded its scope; the Jan. 9, 2026 final judgment protects the specified media plaintiffs and related persons. Section 15 separately requires a reasonable belief of interference before a stop-approaching order. Neither is a universal ban on filming within 25 feet; avoid interference and comply with lawful safety directions.", rows:["D6"]}
+  "IN": {
+    "code": "IN",
+    "name": "Indiana",
+    "version": 2,
+    "source": "docs/legal/indiana-trigger-response-matrix.pdf (Dec 8, 2026) — 30 trigger rows A1–F6 + G1–G7",
+    "status": "pack",
+    "stateSpecificTriggers": [
+      "E4"
     ],
-    /* The state-specific spoken content, by trigger id (English +
-       bundled Spanish). */
-    lines:{
-      E4:{en:"This is the certified test. Refusing suspends your license for one year, or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.",
-          es:"Esta es la prueba certificada. Rechazarla suspende su licencia por un año, o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea un sí claro puede contar como rechazo. Usted debe responder personalmente."},
-      E3crash:{en:"Officer, there was a crash in this stop. I understand Indiana law treats a crash differently for the roadside breath test, so I am not declining it. Please tell me what you need me to do. I will comply with your other instructions.",
-          es:"Oficial, hubo un choque en esta detenci\u00f3n. Entiendo que la ley de Indiana trata un choque de manera diferente para la prueba de aliento en la carretera, as\u00ed que no la estoy rechazando. Por favor, d\u00edgame qu\u00e9 necesita que haga. Cumplir\u00e9 sus dem\u00e1s instrucciones."}
+    "statutes": [
+      {
+        "cite": "IC 9-30-6-1, -2, -7, -9",
+        "provides": "Operating in Indiana implies consent to chemical testing. On probable cause the officer shall offer a chemical test (within 3 hours); on refusal the officer shall advise that refusal suspends privileges. Suspension length is in -9: one year, or two with a prior OWI conviction.",
+        "rows": [
+          "E4"
+        ]
+      },
+      {
+        "cite": "IC 9-30-7-2, -3, -5",
+        "provides": "Serious-bodily-injury / fatal crashes: implied consent to a portable breath or chemical test; refusal is a Class C infraction (Class A with a prior OWI conviction) plus one- / two-year suspension.",
+        "rows": [
+          "E3"
+        ],
+        "note": "App asks about a crash before playing E3 (v12aa crash check) — see docs/state-packs.md."
+      },
+      {
+        "cite": "IC 35-47-2-3(a); IC 35-47-2-1.5(b)",
+        "provides": "A person 18 or older, not otherwise prohibited under state or federal law, needs no state license / permit to carry a handgun in Indiana. Neither section states a general proactive-disclosure duty; disclosure stays an onboarding choice.",
+        "rows": [
+          "C4"
+        ]
+      },
+      {
+        "cite": "IC 9-24-13-3",
+        "provides": "Physical license / permit in immediate possession and displayed on demand. For a mobile credential, the officer may not without consent confiscate the device to check compliance, retain it as evidence for this section, or extract data (exceptions: probable cause of a crime, warrant, other legal authority); transmission is not consent to search the device, and the officer shall not handle it to view the credential.",
+        "rows": [
+          "A2",
+          "A8",
+          "D3"
+        ]
+      },
+      {
+        "cite": "IC 9-18.1-4-2",
+        "provides": "Certificate of registration or legible reproduction carried in the vehicle or by the operator, displayed on a police officer's demand; failure to carry is a Class C infraction. Since July 1, 2025 the bureau may issue the certificate electronically.",
+        "rows": [
+          "A2"
+        ]
+      },
+      {
+        "cite": "IC 9-25-4-1; IC 9-25-8-2",
+        "provides": "May not register or operate on a public highway without financial responsibility in effect. Neither section itself states a roadside display duty.",
+        "rows": [
+          "A3"
+        ]
+      },
+      {
+        "cite": "IC 34-28-5-3",
+        "provides": "On good-faith belief of an infraction / ordinance violation, an officer may detain long enough to inform the person of the allegation, obtain name / address / date of birth or license if possessed, and allow execution of a notice to appear. Without consent the officer may not extract data from the person's phone / wireless device, absent probable cause it was used in a crime, a warrant, or other legal authority.",
+        "rows": [
+          "A4",
+          "A5",
+          "D3"
+        ]
+      },
+      {
+        "cite": "IC 34-28-5-3.5",
+        "provides": "Knowingly or intentionally refusing to provide name, address, and date of birth, or driver's license if possessed, to an officer who stopped the person for an infraction / ordinance violation is a Class C misdemeanor.",
+        "rows": [
+          "A4",
+          "G4"
+        ]
+      },
+      {
+        "cite": "IC 35-31.5-2-176; IC 35-33.5-5-5",
+        "provides": "Interception is intentional recording / acquisition of an electronic communication by a person other than a sender or receiver, without sender / receiver consent. The definition is electronic-communication based; face-to-face recording is not squarely covered by this chapter. Counsel to confirm basis.",
+        "rows": [
+          "D6"
+        ]
+      },
+      {
+        "cite": "IC 35-44.1-2-14; IC 35-44.1-2-15",
+        "provides": "Code text and enforceability differ: section 14 was the subject of Reporters Committee v. Rokita (7th Cir., Aug. 5, 2025), which affirmed preliminary relief and remanded its scope; the Jan. 9, 2026 final judgment protects the specified media plaintiffs and related persons. Section 15 separately requires a reasonable belief of interference before a stop-approaching order. Neither is a universal ban on filming within 25 feet; avoid interference and comply with lawful safety directions.",
+        "rows": [
+          "D6"
+        ]
+      }
+    ],
+    "lines": {
+      "E4": {
+        "en": "This is the certified test. Refusing suspends your license for one year, or two with a prior OWI conviction. Anything short of a clear yes may count as refusal. You must answer yourself.",
+        "es": "Esta es la prueba certificada. Rechazarla suspende su licencia por un año, o dos con una condena previa por conducir bajo los efectos del alcohol. Cualquier respuesta que no sea un sí claro puede contar como rechazo. Usted debe responder personalmente."
+      },
+      "E3crash": {
+        "en": "Officer, there was a crash in this stop. I understand Indiana law treats a crash differently for the roadside breath test, so I am not declining it. Please tell me what you need me to do. I will comply with your other instructions.",
+        "es": "Oficial, hubo un choque en esta detención. Entiendo que la ley de Indiana trata un choque de manera diferente para la prueba de aliento en la carretera, así que no la estoy rechazando. Por favor, dígame qué necesita que haga. Cumpliré sus demás instrucciones."
+      }
     },
-    /* Indiana caveats on otherwise-generic lines. These are warnings
-       about where Indiana differs — not claims about other states. */
-    caveats:{
-      C4:"Indiana has permitless carry and no general duty to inform — disclosure is your onboarding choice.",
-      E3:"Indiana IC 9-30-7 addresses fatal or serious-bodily-injury crashes, not every minor collision. The app conservatively pauses its decline when any crash is reported; clarify the test and consequences with the officer.",
-      D2:"Pirtle custody is not established by ordinary traffic detention alone.",
-      D5:"Consent is not required for an otherwise lawful exterior sniff; timing and an independent basis for extending detention matter."
+    "caveats": {
+      "C4": "Indiana has permitless carry and no general duty to inform — disclosure is your onboarding choice.",
+      "E3": "Indiana IC 9-30-7 addresses fatal or serious-bodily-injury crashes, not every minor collision. The app conservatively pauses its decline when any crash is reported; clarify the test and consequences with the officer.",
+      "D2": "Pirtle custody is not established by ordinary traffic detention alone.",
+      "D5": "Consent is not required for an otherwise lawful exterior sniff; timing and an independent basis for extending detention matter."
     }
   }
 };
+/* END GENERATED LEGAL PACKS */
 /* The pack for this driver's jurisdiction, or null for Core-Only.
    "Indiana" is the only pack. "Another state" matches a pack only
    by exact state name or code — a near miss is Core-Only, never a
@@ -5811,6 +5880,7 @@ function render(){
   else if(view.name === "about"){
     setScreen(tr("aboutTitle"), 100,
       "<h1>"+tr("aboutTitle")+"</h1>" +
+      '<p><a href="legal-sources.html">Legal sources &amp; review status</a></p>' +
       '<details class="collapse"><summary>About StopSpeak — tap to expand</summary><div class="collapse-body">' + '<picture class="about-logo"><source srcset="assets/stopspeak-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="assets/stopspeak-logo.svg" alt="StopSpeak logo"></picture>' + '<div class="about-rows">' +
       '<div><b>StopSpeak</b><span>Hands-free app that speaks for a driver during a traffic stop. Working name — trademark check pending.</span></div>' +
       '<div><b>Privacy \u2014 no data sale (v12ac)</b><span>StopSpeak does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. Your stop is recorded on this phone; uploads only happen if you pick upload in Setup and sign in. Shown when you create an account, and here in About \u2014 not on the sign-in screen. </span></div>' +

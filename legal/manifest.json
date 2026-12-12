@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "packCode": "IN",
+  "packVersion": 2,
+  "inventoryDate": "2026-12-12",
+  "packSha256": "dda1b6825402a14833da2cd931d14c26e30fe5e7b818f74436946cc3e0dc62ad",
+  "registrySha256": "a71caf614161645955139949b759c1d0d64a82170ea04d3dda261c1a89e34775",
+  "legalApproval": "not-approved",
+  "currentLawCertified": false,
+  "automaticMonitoring": false
+}
