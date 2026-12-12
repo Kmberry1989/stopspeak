@@ -708,7 +708,7 @@ var profile = {
   recordQuality:"standard", recordingDisclosure:"yes",
   /* v12aq prototype: movable preview + pinned strip + encounter record.
      Private Setup toggle, default OFF until Kyle phone-tests it. */
-  movablePreview:"on", previewCorner:"top-right", repeatInterview:"auto",
+  movablePreview:"on", previewCorner:"top-right", repeatInterview:"auto", interviewSpeech:"on", interviewClicks:"on", tutorialSeen:"off",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
   contactName2:"", contactPhone2:"",
@@ -750,7 +750,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
-  "recordQuality","recordingDisclosure","movablePreview","previewCorner","repeatInterview","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "recordQuality","recordingDisclosure","movablePreview","previewCorner","repeatInterview","interviewSpeech","interviewClicks","tutorialSeen","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
   "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
   "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
@@ -4314,13 +4314,66 @@ function stepIndex(id){
 }
 
 /* ---------- render ---------- */
+// Intake audio is independent of encounter speech and never reads saved field values.
+var intakeAudioKey = "", intakeAudioUnlocked = false, intakeAudioTimer = null, intakeAudioContext = null;
+function cancelIntakeAudio(){
+  clearTimeout(intakeAudioTimer);
+  if(window.speechSynthesis) window.speechSynthesis.cancel();
+}
+function intakeTone(welcome){
+  if(profile.interviewClicks === "off") return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(!intakeAudioContext) intakeAudioContext = new AC();
+    intakeAudioContext.resume().catch(function(){});
+    (welcome ? [523.25,659.25,783.99] : [620]).forEach(function(freq,i){
+      var o=intakeAudioContext.createOscillator(), g=intakeAudioContext.createGain();
+      var t=intakeAudioContext.currentTime+i*0.11;
+      o.type="sine"; o.frequency.value=freq;
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.035,t+0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+(welcome?0.22:0.045));
+      o.connect(g); g.connect(intakeAudioContext.destination); o.start(t); o.stop(t+0.24);
+    });
+  } catch(e){}
+}
+function intakeSay(text, officer){
+  cancelIntakeAudio();
+  if(profile.interviewSpeech === "off" || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+  var u=new SpeechSynthesisUtterance(text), v=chosenVoice();
+  if(officer){
+    var alternatives=window.speechSynthesis.getVoices().filter(function(x){return x.lang.indexOf(profile.language==="es"?"es":"en")===0 && (!v || x.voiceURI!==v.voiceURI);});
+    if(alternatives.length) v=alternatives[0];
+  }
+  if(v){u.voice=v;u.lang=v.lang;} else u.lang=profile.language==="es"?"es-ES":"en-US";
+  u.rate=baseSpeechRate(); window.speechSynthesis.speak(u);
+}
+function intakeAudioControls(){
+  return '<div class="box" aria-label="Guidance audio"><button type="button" class="menu-btn" data-act="intake-narration">Spoken guidance: '+(profile.interviewSpeech==="off"?'Off':'On')+'</button><button type="button" class="menu-btn" data-act="intake-clicks">Click sounds: '+(profile.interviewClicks==="off"?'Off':'On')+'</button><button type="button" class="menu-btn" data-act="intake-replay">Read instructions</button><button type="button" class="menu-btn" data-act="intake-stop">Stop audio</button>'+(!window.speechSynthesis?'<p>Spoken guidance is unavailable in this browser. All instructions remain on screen.</p>':'')+'</div>';
+}
+function intakeInstructions(){
+  if(view.name==="interview") return "Welcome to StopSpeak. A little preparation can make the next step feel familiar. Choose a short practice stop or start your guided interview. You can change every answer later.";
+  if(view.name==="setup"){
+    var st=visibleSteps()[stepIndex(view.id)];
+    return st ? stepTitle(st)+". Choose an option or enter your answer below. Optional questions can be left blank. Select Next when you are ready. You can edit your answers later in Settings and interview." : "";
+  }
+  if(view.name==="practice") return "Practice only. Choose an officer line to read aloud, or hear a fictional officer example. Then tap Hear StopSpeak reply. No microphone is used to listen to your reading.";
+  return "";
+}
 function setScreen(where, pct, mainHtml, footerHtml){
   if(leafletMap){ try{ leafletMap.remove(); }catch(e){} leafletMap = null;
     routeLine = null; posMarker = null; }
   scMapReset();
   /* v12f: no header / screen-name span any more — the <h1> is the title. */
   $("bar").style.width = pct + "%";
-  $("main").innerHTML = mainHtml;
+  var guided = ["interview","setup","practice"].indexOf(view.name)>=0;
+  $("main").innerHTML = mainHtml + (guided ? intakeAudioControls() : "");
+  var audioKey=guided ? view.name+":"+(view.id||"")+":"+(view.name==="practice"?practice.step:"") : "";
+  if(audioKey!==intakeAudioKey){
+    if(intakeAudioKey) cancelIntakeAudio();
+    intakeAudioKey=audioKey;
+    if(guided && intakeAudioUnlocked) intakeAudioTimer=setTimeout(function(){intakeSay(intakeInstructions());},180);
+  }
   $("footer").innerHTML = footerHtml;
   $("main").scrollTop = 0;
   updateRecPill();
@@ -5243,6 +5296,7 @@ function render(){
   else if(view.name === "interview"){
     setScreen("Your interview", 0,
       '<h1>' + (profileComplete ? "Review your stop assistant" : "Set up your stop assistant") + '</h1>' +
+      '<p class="sub">✦ A calmer start, one step at a time.</p><div class="menu"><button type="button" class="menu-btn" data-act="practice-open">Try a practice stop first</button></div>' +
       '<p class="sub">A guided interview sets your voice, communication needs, recording preferences, contacts and check-ins.</p>' +
       '<p>You can return to Settings & interview to change any answer, including the voice and speaking speed.</p>' +
       (profileComplete ? '<p>Your saved answers are prefilled.</p>' : '<p>Optional questions can be left blank. Microphone, camera and location access are requested when you turn on the features that need them.</p>') +
@@ -5432,14 +5486,14 @@ function render(){
     var last = practice.step >= PRACTICE_SCRIPT.length - 1;
     setScreen("Practice a stop", 100,
       "<h1>Practice a stop</h1>" +
-      '<p class="note">Practice only \u2014 no recording, no stop started, nothing is saved or sent. ' +
+      '<p class="note">Practice only \u2014 this tutorial starts no recording or real stop and sends no messages. ' +
       'Work through a scripted stop: read what the officer says, then hear what StopSpeak would say back. ' +
       'Step ' + (practice.step + 1) + ' of ' + PRACTICE_SCRIPT.length + '.</p>' +
-      '<div class="box"><b>Officer:</b> ' + esc(pc.trig ? pc.trig.officer : "") + '</div>' +
+      '<div class="box"><b>Officer:</b> ' + esc(practice.choice || (pc.trig ? pc.trig.officer : "")) + '</div>' +
       '<div class="says-box"><div class="who">StopSpeak would say</div><p class="says">\u201c' + esc(pc.line || "(silent \u2014 log only)") + '\u201d</p></div>' +
       (pc.does ? '<p class="does"><b>You do:</b> ' + esc(pc.does) + '</p>' : "") +
-      '<div class="menu"><button type="button" class="menu-btn" data-act="practice-hear">Hear it</button></div>' +
-      '<h2 style="margin-top:14px">Try a line yourself</h2><p class="note">Tap an officer line to hear the reply \u2014 still practice, nothing is recorded.</p><div class="opts">' +
+      '<p class="note">Play the officer: choose a line below and read it aloud. No microphone or speech recognition is used. Or let a fictional officer voice demonstrate it; voices depend on your device.</p><div class="menu"><button type="button" class="menu-btn" data-act="practice-officer">Hear fictional officer</button><button type="button" class="menu-btn" data-act="practice-hear">Hear StopSpeak reply</button></div>' +
+      '<h2 style="margin-top:14px">Try a line yourself</h2><p class="note">Choose an officer line to read aloud, then tap Hear StopSpeak reply \u2014 still practice, nothing is recorded.</p><div class="opts">' +
       PRACTICE_TRY.map(function(id){
         var t = TRIGGERS.filter(function(x){ return x.id === id; })[0];
         return t ? '<button type="button" class="menu-btn" data-act="practice-try" data-tid="' + id + '">\u201c' + esc(t.officer) + '\u201d</button>' : "";
@@ -6005,9 +6059,10 @@ var PRACTICE_EXTRA = {
 };
 var PRACTICE_SCRIPT = ["A1","A2","P-IDFIRST","A5","B1","P-B3","P-LONGSTOP","C2","P-EXIT","P-FIELDTEST","P-DRINKING","P-TWOROLES","F7"];
 var PRACTICE_TRY = ["B3","D1","A8"];
-var practice = {step:0, active:false};
+var practice = {step:0, active:false, choice:"", from:"ready"};
 function practiceCurrent(){
-  var id = PRACTICE_SCRIPT[practice.step] || "A1";
+  var chosen = practice.choice && TRIGGERS.filter(function(t){return t.officer===practice.choice;})[0];
+  var id = chosen ? chosen.id : (PRACTICE_SCRIPT[practice.step] || "A1");
   var ex = PRACTICE_EXTRA[id];
   if(ex){
     if(ex.trig){
@@ -9157,6 +9212,16 @@ document.addEventListener("click", function(e){
   var b = e.target.closest("[data-act]");
   if(!b) return;
   var act = b.dataset.act;
+  if(["interview","setup","practice"].indexOf(view.name)>=0){
+    intakeAudioUnlocked=true;
+    if(act!=="intake-stop") intakeTone(act==="interview-start");
+  }
+  if(act==="intake-narration" || act==="intake-clicks"){
+    var pref=act==="intake-narration"?"interviewSpeech":"interviewClicks";
+    profile[pref]=profile[pref]==="off"?"on":"off"; cancelIntakeAudio(); saveProfileNow(false); render(); return;
+  }
+  if(act==="intake-stop"){cancelIntakeAudio();return;}
+  if(act==="intake-replay"){intakeSay(intakeInstructions());return;}
 
   if(act === "opt"){
     var field = b.dataset.field, value = b.dataset.value;
@@ -9422,16 +9487,20 @@ document.addEventListener("click", function(e){
     var el = $("customText");
     if(el) el.value = draft;
   }
-  else if(act === "practice-open"){ practice = {step:0, active:true}; go("practice"); }
-  else if(act === "practice-hear"){ var pc2 = practiceCurrent(); if(pc2.line) speak(pc2.line, true); render(); }
-  else if(act === "practice-next"){
-    if(practice.step >= PRACTICE_SCRIPT.length - 1){ practice.active = false; go("ready"); }
-    else { practice.step++; render(); }
+  else if(act === "practice-open"){
+    practice = {step:0, active:true, choice:"", from:view.name};
+    stopSirenListening("practice"); intakeTone(true); go("practice");
   }
-  else if(act === "practice-end"){ practice.active = false; go("ready"); }
+  else if(act === "practice-officer"){ var pcOfficer=practiceCurrent(); intakeSay(practice.choice || (pcOfficer.trig ? pcOfficer.trig.officer : ""),true); }
+  else if(act === "practice-hear"){ var pc2 = practiceCurrent(); if(pc2.line) intakeSay(pc2.line); }
+  else if(act === "practice-next"){
+    if(practice.step >= PRACTICE_SCRIPT.length - 1){ practice.active = false; profile.tutorialSeen="on"; saveProfileNow(false); go(practice.from==="interview"?"interview":"ready"); }
+    else { practice.step++; practice.choice=""; render(); }
+  }
+  else if(act === "practice-end"){ practice.active = false; profile.tutorialSeen="on"; saveProfileNow(false); go(practice.from==="interview"?"interview":"ready"); }
   else if(act === "practice-try"){
     var pt = TRIGGERS.filter(function(x){ return x.id === b.dataset.tid; })[0];
-    if(pt){ var pl = lineFor(pt); if(pl) speak(pl, true); }
+    if(pt){ cancelIntakeAudio(); practice.choice=pt.officer; }
     render();
   }
   else if(act === "quicktext-send"){
