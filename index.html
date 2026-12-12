@@ -907,6 +907,13 @@ document.addEventListener("change", function(e){
     render();
   }
 });
+function clearDependentContact(){
+  if(profile.contactName.trim() || profile.contactPhone.trim()) return;
+  profile.contactName2 = ""; profile.contactPhone2 = "";
+  profile.contactChannel2 = ""; profile.contactEmail2 = ""; profile.contactMessenger2 = "";
+  profile.shareC2 = {score:false,location:false,reason:false,duration:false};
+  markProfileDirty();
+}
 function finishSetup(){
   saveProfileNow(true);
   setupEditing = false;
@@ -9313,6 +9320,7 @@ document.addEventListener("click", function(e){
   else if(act === "settings-done"){
     var editError = setupStepError();
     if(editError){ $("msg").textContent = editError; return; }
+    if(view.id === "contact") clearDependentContact();
     saveProfileNow(false); setupEditing = false;
     settingsMessage = "Changes saved."; go("settings");
   }
@@ -9330,15 +9338,7 @@ document.addEventListener("click", function(e){
       }
       var stepErr = setupStepError();
       if(stepErr){ $("msg").textContent = stepErr; return; }
-      if(view.id === "contact" && !profile.contactName.trim() && !profile.contactPhone.trim()){
-        /* No first contact any more — the second contact only exists
-           as a second to the first, and its step can never be shown
-           again without one, so clear it rather than strand it. */
-        profile.contactName2 = ""; profile.contactPhone2 = "";
-        profile.contactChannel2 = ""; profile.contactEmail2 = ""; profile.contactMessenger2 = "";
-        profile.shareC2 = {score:false,location:false,reason:false,duration:false};
-        markProfileDirty();
-      }
+      if(view.id === "contact") clearDependentContact();
       if(i < list.length-1) go("setup", {id:list[i+1].id});
       else finishSetup();
     } else if(view.name === "said"){ saidIndex++; render(); }
