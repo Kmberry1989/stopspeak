@@ -81,3 +81,7 @@ Converted from `docs/legal/indiana-trigger-response-matrix.pdf` (Dec 8, 2026). S
 - **E3 crash check.** ~~The matrix requires asking about a crash before playing the PBT decline (IC 9-30-7). Not built.~~ **LIVE in v12aa (Dec 10, 2026)** — Kyle approved it Dec 10, 2026. Built as above; the prompt is the app's own question ("Before answering about the breath test: was there a crash in this stop?"), attorney review owed.
 - **Pack versioning / update channel.** Packs are bundled in `index.html` today; a future phase may load them as versioned JSON. Not needed while there is one pack.
 - **AMB6 probation/parole disclosure.** The matrix flags Indiana law on probation/parole disclosure as attorney-review-owed; all three AMB6 options decline, none answers with history. If a future pack changes that, it changes here, not in the option text.
+
+## Indiana pack v2 — December 12, 2026
+
+Passenger identification wording, Pirtle/K-9/testing/recording qualifications and manual checkpoint/personal-bag replies were updated after review of supplied notes. Source comparisons, exceptions and remaining encounter modes are in [the review supplement](legal/indiana-notes-review-2026-12-12.md). This is not attorney approval.

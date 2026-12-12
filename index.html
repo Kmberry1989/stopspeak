@@ -1173,14 +1173,14 @@ var ES_LINES = {
   G6:"Oficial, ¿podría un supervisor ayudarnos a comunicarnos? Esperaré aquí y cumpliré mientras esperamos.",
   G7:"Entiendo, oficial. No me resistiré. Estoy entregando mi identificación y cumpliré sus instrucciones físicas."
 };
-var PASSENGER_ID_ES = "Oficial, soy pasajero, no el conductor. No voy a proporcionar identificación. " +
+var PASSENGER_ID_ES = "Oficial, soy pasajero, no el conductor. ¿Me está deteniendo por una infracción o violación de una ordenanza, o existe otra obligación legal de identificarme? " +
   "Mantendré las manos visibles y cumpliré sus instrucciones.";
 var PASSENGER_ES = {
   A2:PASSENGER_ID_ES, A4:PASSENGER_ID_ES,
   A3:"Oficial, soy pasajero, no el conductor. No tengo la información del seguro del vehículo.",
   D1:"No doy mi consentimiento para que registren mi persona ni mis pertenencias.",
   E4:"Oficial, soy pasajero, no el conductor. Rechazo las pruebas en la carretera. Cumpliré sus demás instrucciones.",
-  G4:"Soy pasajero, no el conductor. Estoy rechazando preguntas e identificación. Cumpliré sus instrucciones físicas.",
+  G4:"Soy pasajero, no el conductor. No responderé preguntas de investigación. Por favor, explique si tengo la obligación legal de identificarme. Cumpliré sus instrucciones físicas.",
   G7:"Entiendo, oficial. No me resistiré. Soy pasajero y cumpliré sus instrucciones físicas."
 };
 var PLACE_ES = {"my wallet":"mi billetera","the center console":"la consola central",
@@ -3150,7 +3150,7 @@ function customStepHtml(){
     '<button type="button" class="btn teal" data-act="custom-add">Add this trigger</button>');
 }
 
-var PASSENGER_ID = "Officer, I am a passenger, not the driver. I am not providing identification. " +
+var PASSENGER_ID = "Officer, I am a passenger, not the driver. Are you stopping me for an infraction or ordinance violation, or is identification otherwise legally required? " +
   "I will keep my hands visible and comply with your instructions.";
 var PASSENGER = {
   A2:{line:PASSENGER_ID, does:"Hands visible. Stay seated unless told to get out."},
@@ -3161,12 +3161,23 @@ var PASSENGER = {
       does:"Hands visible; do not open doors or compartments."},
   E4:{line:"Officer, I am a passenger, not the driver. I decline roadside testing. I will comply with your other instructions.",
       does:"Stay where directed; hands visible."},
-  G4:{line:"I am a passenger, not the driver. I am declining questions and identification. I will comply with your physical instructions.",
+  G4:{line:"I am a passenger, not the driver. I am declining investigative questions. Please explain whether I am legally required to identify myself. I will comply with your physical instructions.",
       does:"Hands visible."},
   G7:{line:"I understand, Officer. I will not resist. I am a passenger, and I will comply with your physical instructions.",
       does:"No statute is quoted back. Objection is already on the record."}
 };
 function doesFor(t){
+  if(statePackFor()){
+    var guidance = {
+      D2:"Do not physically resist. Indiana Pirtle advice concerns consent while in custody comparable to arrest; an ordinary traffic detention alone does not establish that right to counsel before a search decision.",
+      D5:"Wait as directed; do not interfere with the dog. An exterior sniff does not require consent during an otherwise lawful stop. Extending the stop for the sniff requires an independent lawful basis. A reliable alert may support a search, including containers where the suspected item could fit; silence or non-consent does not prevent a lawful search.",
+      E4:"Answer the officer yourself. Ask for the implied-consent warning if unclear. A chemical test need not be offered at a station or only after formal arrest; do not treat asking for a lawyer as permission to delay the decision.",
+      D6:"Keep hands visible and avoid interference. If directed to move for safety, move calmly. Indiana recording-distance statutes and court injunctions have different scopes; the app does not treat 25 feet as a universal filming ban or a guarantee of safety."
+    };
+    if(passengerMode && ["A2","A4","G4"].indexOf(t.id)>=0)
+      return "Hands visible. Stay seated unless directed otherwise. Being a passenger alone does not require a driver's license. Indiana IC 34-28-5-3.5 requires identifying information or a possessed license when stopped for an infraction or ordinance violation. Do not give false information or assume passenger status excuses a lawful identification requirement.";
+    if(guidance[t.id]) return guidance[t.id];
+  }
   if(passengerMode && PASSENGER[t.id]) return PASSENGER[t.id].does;
   return t.does;
 }
@@ -3182,7 +3193,7 @@ function doesFor(t){
    its pack is written from that state's own code. */
 var STATE_PACKS = {
   IN:{
-    code:"IN", name:"Indiana", version:1,
+    code:"IN", name:"Indiana", version:2,
     source:"docs/legal/indiana-trigger-response-matrix.pdf (Dec 8, 2026) — 30 trigger rows A1–F6 + G1–G7",
     status:"pack",
     /* Triggers whose spoken line states this state's law. They must
@@ -3199,7 +3210,7 @@ var STATE_PACKS = {
       {cite:"IC 34-28-5-3", provides:"On good-faith belief of an infraction / ordinance violation, an officer may detain long enough to inform the person of the allegation, obtain name / address / date of birth or license if possessed, and allow execution of a notice to appear. Without consent the officer may not extract data from the person's phone / wireless device, absent probable cause it was used in a crime, a warrant, or other legal authority.", rows:["A4","A5","D3"]},
       {cite:"IC 34-28-5-3.5", provides:"Knowingly or intentionally refusing to provide name, address, and date of birth, or driver's license if possessed, to an officer who stopped the person for an infraction / ordinance violation is a Class C misdemeanor.", rows:["A4","G4"]},
       {cite:"IC 35-31.5-2-176; IC 35-33.5-5-5", provides:"Interception is intentional recording / acquisition of an electronic communication by a person other than a sender or receiver, without sender / receiver consent. The definition is electronic-communication based; face-to-face recording is not squarely covered by this chapter. Counsel to confirm basis.", rows:["D6"]},
-      {cite:"IC 35-44.1-2-14; IC 35-44.1-2-15", provides:"Both 25-foot encroachment sections remain in the code as Class C misdemeanors. Section 15 (effective July 1, 2025) requires the officer reasonably believe presence within 25 feet will interfere with duties before ordering a person to stop approaching.", rows:["D6"]}
+      {cite:"IC 35-44.1-2-14; IC 35-44.1-2-15", provides:"Code text and enforceability differ: section 14 was the subject of Reporters Committee v. Rokita (7th Cir., Aug. 5, 2025), which affirmed preliminary relief and remanded its scope; the Jan. 9, 2026 final judgment protects the specified media plaintiffs and related persons. Section 15 separately requires a reasonable belief of interference before a stop-approaching order. Neither is a universal ban on filming within 25 feet; avoid interference and comply with lawful safety directions.", rows:["D6"]}
     ],
     /* The state-specific spoken content, by trigger id (English +
        bundled Spanish). */
@@ -3213,7 +3224,9 @@ var STATE_PACKS = {
        about where Indiana differs — not claims about other states. */
     caveats:{
       C4:"Indiana has permitless carry and no general duty to inform — disclosure is your onboarding choice.",
-      E3:"In Indiana the roadside breath-test decline has a crash exception (IC 9-30-7)."
+      E3:"Indiana IC 9-30-7 addresses fatal or serious-bodily-injury crashes, not every minor collision. The app conservatively pauses its decline when any crash is reported; clarify the test and consequences with the officer.",
+      D2:"Pirtle custody is not established by ordinary traffic detention alone.",
+      D5:"Consent is not required for an otherwise lawful exterior sniff; timing and an independent basis for extending detention matter."
     }
   }
 };
@@ -3315,6 +3328,10 @@ function weaponsNarrationLine(es){
 }
 
 var CUSTOM = [
+  {key:"checkpoint", label:"Checkpoint — what do I need to do?",
+   line:"Officer, please tell me what you need me to do. I will provide the required driving documents. I prefer not to answer investigative questions.",
+   lineEs:"Oficial, por favor dígame qué necesita que haga. Proporcionaré los documentos de conducción requeridos. Prefiero no responder preguntas de investigación.",
+   does:"Follow traffic directions, keep hands visible and ask before reaching. Do not assume a fixed checkpoint time limit. A checkpoint does not itself authorize a vehicle search. Testing decisions use the separate testing prompts."},
   {key:"no-license", label:"I don’t have my license on me",
    line:"Officer, I do not have my driver's license on me. I can provide my name, date of birth, and address. I will keep my hands on the wheel — please tell me what you need.",
    lineEs:"Oficial, no tengo mi licencia de conducir conmigo. Puedo dar mi nombre, fecha de nacimiento y dirección. Mantendré las manos en el volante; por favor, dígame qué necesita.",
@@ -3378,12 +3395,16 @@ var CUSTOM = [
    does:"Only offered when the recording-disclosure setting is on in Setup."}
 ];
 var PASSENGER_CUSTOM = [
+  {key:"passenger-bag", label:"That bag is mine — I do not consent",
+   line:"Officer, that bag is my personal property. I do not consent to a search of it, and I will not interfere.",
+   lineEs:"Oficial, ese bolso es de mi propiedad. No doy mi consentimiento para que lo registren y no interferiré.",
+   does:"Keep hands visible; do not reach for the bag. Identifying ownership can have legal consequences: use only if accurate and you choose to disclose it. Non-consent does not prevent a search supported by probable cause or another lawful exception."},
   {key:"passenger-id", label:"I’m a passenger, not the driver", line:PASSENGER_ID,
    lineEs:PASSENGER_ID_ES,
    does:"Hands visible. Stay seated unless told to get out."},
   {key:"passenger-refuse-id", label:"I\u2019m a passenger \u2014 I\u2019d rather not give ID",
-   line:"In good faith, I am a passenger. I would prefer not to provide ID. I will follow your lawful instructions.",
-   lineEs:"De buena fe, soy pasajero. Preferir\u00eda no proporcionar identificaci\u00f3n. Seguir\u00e9 sus instrucciones legales.",
+   line:"Officer, I am a passenger. Is providing identification legally required in my situation? I will follow your lawful instructions.",
+   lineEs:"Oficial, soy pasajero. ¿Tengo la obligación legal de identificarme en esta situación? Seguiré sus instrucciones legales.",
    does:"Hands visible. Stay seated unless told to get out."},
   {key:"passenger-search", label:"I don’t consent to a search",
    line:"I do not consent to any search of my person or my belongings.", lineEs:"No doy mi consentimiento para que registren mi persona ni mis pertenencias.",
@@ -5824,6 +5845,7 @@ function render(){
       '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
+      '<div><b>Indiana guidance update · December 12, 2026</b><span>Passenger ID prompts now ask about the legal requirement instead of refusing categorically. Checkpoint and personal-bag replies are available in Tell the officer. K-9 timing, Pirtle custody, chemical-test timing and recording-distance qualifications appear with the relevant prompts. This is a source review, not attorney approval. See docs/legal/indiana-notes-review-2026-12-12.md for sources, corrections and remaining home/workplace coverage.</span></div>' +
       '<div><b>State packs &amp; Core-Only mode (v12w, Phase 0)</b><span>StopSpeak is Indiana-first. Only Indiana has a state pack — the certified-test consequences (E4: one year, two with a prior OWI conviction, IC 9-30-6), the firearm-disclosure and mobile-credential rules, and the statutes behind them, all from the Dec 8 Indiana matrix (docs/legal/indiana-trigger-response-matrix.pdf). Any other state runs in Core-Only mode: the generic lines (silence, consent, compliance) still work, but Indiana-specific lines are switched off, the Ready and Live screens carry a loud CORE-ONLY MODE banner, and the certified-test advice says plainly that the app does not know that state\'s consequences and the Indiana numbers do not apply. Nothing about another state\'s law is guessed — a new pack needs that state\'s own code (format: docs/state-packs.md).</span></div>' +
       '<div><b>Size-based recording limit, correctable reason &amp; E3 crash check (v12ab)</b><span>Dec 10, 2026. (1) Recordings are now kept by total size, not by count: the phone keeps the newest recordings until they add up to the size limit you set in Setup (default 1 GB, any size you want, no app maximum), then drops the oldest whole recording \u2014 never half a recording. Each recording is labelled by stop date/time with its own Download and Delete, and the Ready screen shows how much of the limit is used. Recordings live on this phone only \u2014 local storage costs nothing. If one recording alone is bigger than the limit it is kept anyway, and the app says so; if the phone runs out of storage the app says so instead of silently dropping anything. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only).</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default Yes since v12am (No before): quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 1 since v12am), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
