@@ -554,27 +554,72 @@ exports.uploadToDrive = functions.https.onCall(async (data, context) => {
 //      ESCALATES server-side — the phone must never show that it did.
 // ---------------------------------------------------------------------------
 
+function requireStopId(data) {
+  const stopId = data && data.stopId;
+  if (typeof stopId !== "string" || !stopId.trim() ||
+      stopId.includes("/") || stopId.length > 256) {
+    throw new functions.https.HttpsError(
+        "invalid-argument", "A valid stopId is required.");
+  }
+  return stopId;
+}
+
+function isDuressStatus(status) {
+  return typeof status === "string" && status.startsWith("duress");
+}
+
+function escalationOutcome(results, duress) {
+  const prefix = duress ? "duress-" : "";
+  const sent = results.filter((result) => result.status === "sent").length;
+  if (!sent) {
+    return prefix + (results.some((result) => result.status === "failed")
+      ? "escalation-failed" : "escalation-skipped");
+  }
+  return prefix + (results.some((result) => result.status === "failed")
+    ? "escalation-partial" : "escalated");
+}
+
+// Finish only the claim this worker owns. A newer duress claim must
+// survive completion of an older deadline worker.
+async function finishEscalation(ref, claimedStatus, status, results) {
+  return db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists || snap.data().status !== claimedStatus) return false;
+    transaction.update(ref, {
+      status, dispatchResults: results || [],
+      dispatchFinishedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return true;
+  });
+}
+
 exports.startSilentCheckIn = functions.https.onCall(async (data, context) => {
   if (!context.auth) {
     throw new functions.https.HttpsError("unauthenticated", "Sign-in required.");
   }
   const uid = context.auth.uid;
-  const stopId = data.stopId;
-  const windowMinutes = data.windowMinutes || 15; // 5 / 15 / 30
-  if (!stopId) {
-    throw new functions.https.HttpsError("invalid-argument", "stopId is required.");
+  const stopId = requireStopId(data);
+  const windowMinutes = data.windowMinutes == null ? 15 : data.windowMinutes;
+  if (![5, 15, 30].includes(windowMinutes)) {
+    throw new functions.https.HttpsError(
+        "invalid-argument", "windowMinutes must be 5, 15, or 30.");
   }
-  const deadline = admin.firestore.Timestamp.fromMillis(
-      Date.now() + windowMinutes * 60 * 1000,
-  );
-  await db.doc(`users/${uid}/checkins/${stopId}`).set({
-    stopId, uid, windowMinutes, deadline,
-    status: "armed",
-    lastKnownLocation: data.location || null,
-    locationStaleAt: null,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  const ref = db.doc(`users/${uid}/checkins/${stopId}`);
+  await db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(ref);
+    // Retrying an incident must preserve its original deadline and
+    // any check-in, duress, or dispatch outcome already recorded.
+    if (existing.exists) return;
+    transaction.set(ref, {
+      stopId, uid, windowMinutes,
+      deadline: admin.firestore.Timestamp.fromMillis(
+          Date.now() + windowMinutes * 60 * 1000),
+      status: "armed",
+      lastKnownLocation: data.location || null,
+      locationStaleAt: null,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
   });
-  // No response content the phone needs to display. Stealth: nothing shown.
   return {status: "armed"};
 });
 
@@ -583,32 +628,47 @@ exports.silentCheckIn = functions.https.onCall(async (data, context) => {
     throw new functions.https.HttpsError("unauthenticated", "Sign-in required.");
   }
   const uid = context.auth.uid;
-  const stopId = data.stopId;
+  const stopId = requireStopId(data);
   const ref = db.doc(`users/${uid}/checkins/${stopId}`);
-  const snap = await ref.get();
-  if (!snap.exists) {
-    throw new functions.https.HttpsError("not-found", "No armed check-in.");
-  }
-  // Duress signals escalate silently; the phone shows the same "safe"
-  // confirmation either way. The distinction lives ONLY server-side.
-  if (data.duress === true) {
-    await ref.update({status: "duress"});
-    // Escalate immediately — same path as a missed deadline, flagged
-    // duress. Any failure is logged, never shown on the phone.
-    try {
-      await sendStopAlertInternal(uid, stopId, "possible-danger", true);
-      await ref.update({status: "duress-escalated"});
-    } catch (err) {
-      await ref.update({status: "duress-escalation-failed"});
-      await logServerAction(uid, stopId, "checkin", "duress-escalation-failed",
-          String(err && err.message || err).slice(0, 500));
+  const claimed = await db.runTransaction(async (transaction) => {
+    const snap = await transaction.get(ref);
+    if (!snap.exists) {
+      throw new functions.https.HttpsError("not-found", "No armed check-in.");
     }
-    return {status: "ok"}; // phone shows the normal safe confirmation
-  }
-  await ref.update({
-    status: "checked-in",
-    checkedInAt: admin.firestore.FieldValue.serverTimestamp(),
+    const status = snap.data().status;
+    if (isDuressStatus(status)) return false;
+    if (data.duress === true) {
+      transaction.update(ref, {
+        status: "duress-sending",
+        duressAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return true;
+    }
+    // A dispatch already in progress cannot be recalled. Preserve its
+    // state and record when the late check-in arrived.
+    transaction.update(ref, {
+      ...(status === "armed" || status === "checked-in"
+        ? {status: "checked-in"} : {}),
+      checkedInAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+    return false;
   });
+  if (claimed) {
+    let results = [];
+    let status = "duress-escalation-failed";
+    let detail = "";
+    try {
+      const dispatch = await sendStopAlertInternal(
+          uid, stopId, "possible-danger", true);
+      results = dispatch.results;
+      status = escalationOutcome(results, true);
+    } catch (err) {
+      detail = String(err && err.message || err).slice(0, 500);
+    }
+    await finishEscalation(ref, "duress-sending", status, results);
+    await logServerAction(uid, stopId, "checkin", status, detail);
+  }
+  // Both safe and duress return the same ordinary confirmation.
   return {status: "ok"};
 });
 
@@ -621,22 +681,32 @@ exports.runSilentCheckInSweep = functions.pubsub
           .where("deadline", "<=", now)
           .get();
       for (const doc of overdue.docs) {
-        const c = doc.data();
-        // Mark "escalating" FIRST so a second sweep run cannot
-        // double-send, then send, then mark the final state.
-        await doc.ref.update({status: "escalating"});
+        const c = await db.runTransaction(async (transaction) => {
+          const snap = await transaction.get(doc.ref);
+          if (!snap.exists) return null;
+          const current = snap.data();
+          if (current.status !== "armed" ||
+              current.deadline.toMillis() > now.toMillis()) return null;
+          transaction.update(doc.ref, {status: "escalating"});
+          return current;
+        });
+        if (!c) continue;
+        let results = [];
+        let status = "escalation-failed";
+        let detail = "";
         try {
-          await sendStopAlertInternal(c.uid, c.stopId, "possible-danger", false);
-          await doc.ref.update({status: "escalated"});
-          await logServerAction(c.uid, c.stopId, "checkin", "escalated",
-              `Deadline ${c.deadline.toDate().toISOString()} passed with no check-in.`);
+          const dispatch = await sendStopAlertInternal(
+              c.uid, c.stopId, "possible-danger", false);
+          results = dispatch.results;
+          status = escalationOutcome(results, false);
+          detail = `Deadline ${c.deadline.toDate().toISOString()} passed with no check-in.`;
         } catch (err) {
-          // Do NOT flip back to "armed" — that could double-send on
-          // the next run if the SMS went out but the log write failed.
-          // "escalation-failed" is honest and retryable by hand.
-          await doc.ref.update({status: "escalation-failed"});
-          await logServerAction(c.uid, c.stopId, "checkin", "escalation-failed",
-              String(err && err.message || err).slice(0, 500));
+          detail = String(err && err.message || err).slice(0, 500);
+        }
+        // Never re-arm automatically after an ambiguous provider or
+        // database failure. The dispatch may already have been accepted.
+        if (await finishEscalation(doc.ref, "escalating", status, results)) {
+          await logServerAction(c.uid, c.stopId, "checkin", status, detail);
         }
       }
       return null;
@@ -684,7 +754,15 @@ async function sendStopAlertInternal(uid, stopId, kind, duress) {
   // sheet (alertMessage() / possible-danger draft in index.html).
   let message;
   const locText = serverLocationText(profile, stop, checkin);
-  if (alertKind === "possible-danger") {
+  if (duress) {
+    message = "StopSpeak: I entered my duress check-in word or code. " +
+      "The safe confirmation on my phone may have been made under pressure. " +
+      "Please try to reach me by voice or video. A later safe mark on the phone " +
+      "does not clear this duress alert." +
+      (locText ? " Last known location: " +
+        locText.replace(/^ Location: /, "") + "." : "") +
+      " Do not confront anyone.";
+  } else if (alertKind === "possible-danger") {
     const since = (stop && stop.notSafeFlippedAt) ||
       (checkin && checkin.deadline &&
         checkin.deadline.toDate().toISOString()) || "";
@@ -739,10 +817,13 @@ async function sendStopAlertInternal(uid, stopId, kind, duress) {
       }
     }
   }
-  const allSent = results.length > 0 &&
-    results.every((r) => r.status === "sent" || r.status === "skipped");
+  const sent = results.filter((result) => result.status === "sent").length;
+  const failed = results.some((result) => result.status === "failed");
+  const dispatchStatus = sent
+    ? (failed ? "partial" : "sent")
+    : (failed ? "failed" : "skipped");
   await logServerAction(uid, stopId, "sms-" + alertKind,
-      allSent ? "sent" : "partial",
+      dispatchStatus,
       JSON.stringify({duress: !!duress, results, skipped}));
   return {results, skipped};
 }

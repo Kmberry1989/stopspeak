@@ -6022,6 +6022,15 @@ function endPreviewDrag(e){
 }
 document.addEventListener("pointerup", endPreviewDrag);
 document.addEventListener("pointercancel", endPreviewDrag);
+// Recompute after responsive layout changes. Saved pixel coordinates
+// from portrait can put the overlay outside a shorter landscape view.
+window.addEventListener("resize", function(){
+  var preview = $("preview");
+  if(!preview || !preview.classList.contains("live-preview-overlay")) return;
+  previewDrag = null;
+  previewPos = previewCornerPos(profile.previewCorner, preview);
+  positionPreview(preview);
+});
 function attachPreview(){
   updatePreviewBand();
   var v = $("preview");

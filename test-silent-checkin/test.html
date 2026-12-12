@@ -614,7 +614,7 @@ const state = {
     2:{score:false,location:false,reason:false,duration:false}},
   trip:{active:false,etaAt:0,deadline:0,graceMin:15,home:"",dest:"",arrived:false,missed:false,duress:false,startedAt:0},
   signal:{lost:false,lostAt:0,lastKnown:{lat:40.47369,lng:-86.12187,acc:"±62 m",at:0}},
-  map:{inited:false,map:null,route:null,dashed:null,stops:[],lastKnownMarker:null,homeMarker:null,destMarker:null,routeLine:null}
+  map:newMapState()
 };
 const now = () => new Date();
 const fmtTime = d => d.toLocaleTimeString("en-US",{hour12:false}) + " " +
@@ -640,7 +640,9 @@ function setStatus(text, cls){
   b.className = "status " + cls;
 }
 /* ---------- test stop / timer ---------- */
+let stopPromptTimer;
 function endTestStop(){
+  clearTimeout(stopPromptTimer);
   state.running = true; state.safeMarked = false; state.duressActive = false;
   state.missed = false; state.promptShown = false; state.promptDismissed = false;
   state.c1 = false; state.c2 = false; updateConfirms();
@@ -654,7 +656,7 @@ function endTestStop(){
     "Stop ended. Check-in window: " + state.windowMin + " min. Mode: " + state.mode +
     ". Battery at stop start: " + batteryText() + ". Contacts would be told only if the window passes with no check-in.");
   if (state.mode === "prompted"){
-    setTimeout(()=>{ if(state.running && !state.safeMarked && !state.promptShown){
+    stopPromptTimer = setTimeout(()=>{ if(state.running && !state.safeMarked && !state.promptShown){
       state.promptShown = true; $("promptBox").classList.remove("hidden");
       logEvent("Prompt", "PROMPT SHOWN", "5-minute prompt shown (prompted mode only). In stealth mode this never appears.");
     }}, 5000); // shortened to 5 s in the test so Kyle can see it; real design is 5 min
@@ -1216,6 +1218,16 @@ const SIM_POINTS = {
   dest:{lat:40.47890,lng:-86.11520,label:"Destination (test)"}
 };
 let simMoveStep = 0;
+function newMapState(){
+  return {inited:false,map:null,route:null,dashed:null,stops:[],lastKnownMarker:null,
+    homeMarker:null,destMarker:null,routeLine:null};
+}
+function resetMap(){
+  if(!state.map.map) return;
+  state.map.map.remove();
+  state.map = newMapState();
+  if(!$("mapBox").classList.contains("hidden")) initMap();
+}
 function initMap(){
   if(state.map.inited) return;
   if(typeof L === "undefined"){
@@ -1231,8 +1243,7 @@ function initMap(){
   const stop = L.marker([SIM_POINTS.stop.lat, SIM_POINTS.stop.lng]).addTo(m)
     .bindPopup("<b>Stop</b><br>Ended: " + (state.running ? fmtTime(new Date(state.endAt - state.windowMin*60000)) : "test stop not started yet") +
       "<br>Duration (Stopwatch): " + (state.running ? "running" : "—") +
-      "<br>Status: " + (state.duressActive ? "marked safe (test log holds the duress detail — never labelled on the map)" :
-        state.safeMarked ? "marked safe" : state.missed ? "not confirmed safe" : "check-in window open"));
+      "<br>Status: " + ((state.duressActive || state.safeMarked) ? "marked safe" : state.missed ? "not confirmed safe" : "check-in window open"));
   state.map.stops.push(stop);
   state.map.lastKnownMarker = L.marker([SIM_POINTS.moved2.lat, SIM_POINTS.moved2.lng], {title:"Last known location"})
     .addTo(m).bindPopup("<b>Last known location</b><br>" + SIM_POINTS.moved2.lat + ", " + SIM_POINTS.moved2.lng +
@@ -1286,8 +1297,7 @@ $("btnAddStopPin").onclick = ()=>{
     state.missed ? "not confirmed safe" : "check-in window open";
   const mk = L.marker([SIM_POINTS.stop.lat, SIM_POINTS.stop.lng]).addTo(state.map.map)
     .bindPopup("<b>Stop</b><br>Ended: " + fmtTime(now()) + "<br>Duration (Stopwatch): " +
-      (state.running ? "running" : "—") + "<br>Status: " + status +
-      "<br>(Duress is never labelled differently on the map itself.)");
+      (state.running ? "running" : "—") + "<br>Status: " + status);
   state.map.stops.push(mk);
   logEvent("Map", "STOP PIN ADDED", "Stop pin added: ended " + fmtTime(now()) + ", status on map: “" + status +
     "”. Duress detail stays in the test log / contacts panel only, never on the map.");
@@ -2210,6 +2220,7 @@ function resetSh2(){
 
 /* ---------- 10. reset ---------- */
 $("btnReset").onclick = ()=>{
+  clearTimeout(stopPromptTimer);
   state.running = false; state.duressActive = false; state.safeMarked = false; state.missed = false;
   state.c1 = false; state.c2 = false; state.log = []; state.pattern = [];
   state.photoAttached = false; state.thumb = false; state.taps = 0;
@@ -2217,6 +2228,7 @@ $("btnReset").onclick = ()=>{
   state.signal = {lost:false,lostAt:0,lastKnown:{lat:40.47369,lng:-86.12187,acc:"±62 m",at:0}};
   state.battery.autoFired = false; state.battery.deadFired = false;
   simMoveStep = 0;
+  resetMap();
   Object.keys(state.share).forEach(k=>{ state.share[k] = false; });
   document.querySelectorAll("#sharePicker input[type=checkbox]").forEach(cb=>{ cb.checked = false; });
   state.contactShare = {1:{score:true,location:true,reason:false,duration:false},2:{score:false,location:false,reason:false,duration:false}};
