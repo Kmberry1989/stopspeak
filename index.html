@@ -280,7 +280,8 @@ footer:has(>.live-strip){flex-wrap:wrap}
 .score-box small{color:#a9bcc8}
 .notrec-banner{background:#c81e1e;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:18px}
 .coreonly-banner{background:#b45309;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:0 0 10px;font-size:16px;line-height:1.4}
-.safemark-box{background:#12233d;border:1px solid var(--teal);border-radius:14px;padding:14px;margin:12px 0}
+.safemark-box{background:var(--panel);color:var(--ink);border:1px solid var(--teal);border-radius:14px;padding:14px;margin:12px 0}
+.field select{width:100%;min-height:52px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--ink);font:inherit}
 .sc-dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#7fa8bd;vertical-align:middle;cursor:pointer}
 .sc-grid3{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:10px 0}
 .sc-grid3 button{width:64px;height:64px;border-radius:50%;font-size:20px;padding:0}
@@ -414,7 +415,7 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 <body>
 <div class="app">
   <div class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></div>
-   <div id="sirenOverlay" class="siren-overlay" hidden><div class="siren-box"><div class="siren-title">Siren heard</div><p class="siren-count" id="sirenCount">3</p><p>Starting a stop in <span id="sirenCountText">3</span> seconds — recording will begin.</p><p class="note">Cancel if this is not your stop, or not a stop you want recorded.</p><button type="button" class="btn danger siren-cancel" data-act="siren-cancel">Cancel — do not start a stop</button><p class="note" id="sirenVoiceNote"></p></div></div>
+   <div id="sirenOverlay" class="siren-overlay" hidden><div class="siren-box"><div class="siren-title" id="soundStartTitle">Siren heard</div><p class="siren-count" id="sirenCount">3</p><p>Starting a stop in <span id="sirenCountText">3</span> seconds — recording will begin.</p><p class="note" id="soundStartNote">Cancel if this is not your stop, or not a stop you want recorded.</p><button type="button" class="btn danger siren-cancel" data-act="siren-cancel">Cancel — do not start a stop</button><p class="note" id="sirenVoiceNote"></p></div></div>
 
   <div class="progress" aria-hidden="true"><i id="bar"></i></div>
   <main id="main"></main>
@@ -487,8 +488,9 @@ function readAuthInputs(){
 function afterSignIn(){
   authMsg = ""; authPassword = "";
   setupEditing = false;
-  if(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete)) go("ready");
-  else go("setup", {id:"state"});
+  if(shouldRepeatInterview() || !(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete)))
+    openInterviewWelcome();
+  else go("ready");
 }
 function initAuth(){
   try{
@@ -689,11 +691,11 @@ var profile = {
   recLimitNum:"1", recLimitUnit:"GB",
   firearm:"never", firearmLoc:"", firearmLocOther:"", firearmConfirmed:false,
   officerNote:"", officerNoteTiming:"opening",
-  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"on", sirenAutoStart:"on", customTriggers:[],
+  language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"on", sirenAutoStart:"on", gunshotAutoStart:"on", customTriggers:[],
   /* v12l safety & quiet sharing — every one defaults to Yes (on) since v12am (was No). */
   safetyLowBattery:"yes", safetyLocationHold:"yes", safetyDrafts:"yes", safetyMarkSafe:"yes",
   notSafeGrace:"5", safetyAudioCheck:"yes", safetyScreenCheck:"yes", checkinFreq:"5",
-  safeWord:"", duressWord:"", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
+  safeWord:"", duressWord:"", safetyWord:"yes", safetyPin:"yes", safetyPattern:"yes", safetyQuestion:"yes", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
   safetyBluetooth:"yes", safetyMotion:"yes", safetyDriveExport:"yes",
   sendLowBattery:"yes", sendNotSafe:"yes", sendAudioCheck:"yes", sendScreenCheck:"yes",
   sendVideoPresence:"yes", sendHoldSafe:"yes", sendBluetooth:"yes", sendMotion:"yes",
@@ -706,7 +708,7 @@ var profile = {
   recordQuality:"standard", recordingDisclosure:"yes",
   /* v12aq prototype: movable preview + pinned strip + encounter record.
      Private Setup toggle, default OFF until Kyle phone-tests it. */
-  movablePreview:"off", previewCorner:"top-right",
+  movablePreview:"on", previewCorner:"top-right", repeatInterview:"auto",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
   contactName2:"", contactPhone2:"",
@@ -739,16 +741,16 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
   "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
-  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","customTriggers",
+  "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","gunshotAutoStart","customTriggers",
   "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","notSafeGrace",
-  "safetyAudioCheck","safetyScreenCheck","checkinFreq","safeWord","duressWord",
+  "safetyAudioCheck","safetyScreenCheck","checkinFreq","safeWord","duressWord","safetyWord","safetyPin","safetyPattern","safetyQuestion",
   "safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","safetyDriveExport",
   "sendLowBattery","sendNotSafe","sendAudioCheck","sendScreenCheck",
   "sendVideoPresence","sendHoldSafe","sendBluetooth","sendMotion",
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
-  "recordQuality","recordingDisclosure","movablePreview","previewCorner","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "recordQuality","recordingDisclosure","movablePreview","previewCorner","repeatInterview","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
   "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
   "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
@@ -757,6 +759,8 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
 var profileLoaded = false, profileComplete = false, profileSavedAt = 0;
 var profileDirty = false, profileSaveTimer = null, profileEditedThisSession = false;
 var setupEditing = false;
+var settingsMessage = "";
+var interviewPromptedFor = "";
 var firestoreDb = null, profileSyncState = "local"; /* local | cloud | cloud-unavailable | cloud-error */
 function profileSnapshot(){
   var o = {complete: profileComplete, savedAt: Date.now()};
@@ -821,7 +825,7 @@ function saveProfileCloud(){
   try{
     ref.set(profileSnapshot(), {merge:true}).then(function(){
       profileSyncState = "cloud";
-      if(view.name === "ready" || view.name === "about") render();
+      if(view.name === "ready" || view.name === "about" || view.name === "settings") render();
     }).catch(function(err){
       profileSyncState = cloudUnavailableErr(err) ? "cloud-unavailable" : "cloud-error";
     });
@@ -842,6 +846,67 @@ function markProfileDirty(){
     if(profileDirty){ profileDirty = false; saveProfileNow(false); }
   }, 600);
 }
+function shouldRepeatInterview(){
+  if(profile.repeatInterview === "on") return true;
+  if(profile.repeatInterview === "off") return false;
+  // This is the existing OAuth test account named in docs/oauth-setup.md.
+  // The preference can be disabled in Settings after testing.
+  return !!(currentUser && String(currentUser.email || "").trim().toLowerCase() ===
+    "kylematthewberry@gmail.com");
+}
+function openInterviewWelcome(){
+  setupEditing = false;
+  interviewPromptedFor = currentUser ? currentUser.uid : "guest";
+  go("interview");
+}
+var INTERVIEW_SECTIONS = [
+  {title:"Voice and communication", ids:["state","language","voice","rate","audio","medical","medicalWhat","comm"]},
+  {title:"Documents and personal instructions", ids:["license","licenseLoc","reg","regLoc","firearm","firearmLoc","note","noteWhen","custom","opening"]},
+  {title:"Hands-free and automatic recording", ids:["handsfree","siren","gunshot","confirmations"]},
+  {title:"Contacts and sharing", ids:["contact","alert","quickText","contact2","contactChannel","socials","share","safetyDrafts","safetySend","shareLists"]},
+  {title:"Safety and check-ins", ids:["location","safetyLowBattery","batteryThreshold","safetyLocationHold","safetyMarkSafe","notSafeGrace","safetyAudioCheck","checkinFreq","safetyScreenCheck","safeWords","silentDot","silentTripleTap","silentPhoto","safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","tripSetup"]},
+  {title:"Recording and storage", ids:["storage","recLimit","dashcam","dashcamLoop","safetyDriveExport","driveUpload","recordingDisclosure","sheetsIndex","driveShareAdvance","sharingChecklist","sendSharedLink","video","recordQuality","movablePreview"]}
+];
+function interviewSection(id){
+  for(var section of INTERVIEW_SECTIONS) if(section.ids.indexOf(id) >= 0) return section.title;
+  return "Your preferences";
+}
+function selectedVoiceLabel(){
+  var voice = chosenVoice();
+  return voice ? voice.name + " (" + voice.lang + ")" : (profile.voiceName || "Automatic — match my language");
+}
+function settingsHtml(){
+  var available = visibleSteps();
+  var h = '<h1>Settings & interview</h1><p class="sub">Change any saved answer. Optional questions appear when their related choices are enabled.</p>' +
+    '<div class="box"><h2>Voice & speaking</h2><p id="settingsVoice">' + esc(selectedVoiceLabel()) + '</p><p>Speed: ' + baseSpeechRate().toFixed(2) + '×</p>' +
+    '<div class="menu"><button type="button" class="menu-btn" data-act="settings-step" data-step="voice">Change voice</button>' +
+    '<button type="button" class="menu-btn" data-act="settings-step" data-step="rate">Change speaking speed</button>' +
+    '<button type="button" class="menu-btn" data-act="settings-step" data-step="audio">Change audio output</button></div></div>' +
+    '<div class="box"><h2>Interview testing</h2><label><input type="checkbox" data-repeat-interview' +
+    (shouldRepeatInterview() ? " checked" : "") + '> Show the interview each time I open StopSpeak</label>' +
+    '<p class="note">Saved answers are prefilled when you repeat the interview.</p>' +
+    '<button type="button" class="menu-btn" data-act="interview-restart">Restart interview now</button></div>' +
+    (settingsMessage ? '<p class="msg" role="status">' + esc(settingsMessage) + '</p>' : "");
+  INTERVIEW_SECTIONS.forEach(function(section){
+    var questions = available.filter(function(step){ return section.ids.indexOf(step.id) >= 0; });
+    if(!questions.length) return;
+    h += '<details class="collapse"><summary>' + esc(section.title) + '</summary><div class="collapse-body menu">';
+    questions.forEach(function(step){
+      h += '<button type="button" class="menu-btn" data-act="settings-step" data-step="' +
+        esc(step.id) + '">' + esc(stepTitle(step)) + '</button>';
+    });
+    h += '</div></details>';
+  });
+  return h;
+}
+document.addEventListener("change", function(e){
+  if(e.target && e.target.matches("[data-repeat-interview]")){
+    profile.repeatInterview = e.target.checked ? "on" : "off";
+    saveProfileNow(false);
+    settingsMessage = e.target.checked ? "The interview will open on your next visit." : "Future visits will use your saved settings.";
+    render();
+  }
+});
 function finishSetup(){
   saveProfileNow(true);
   setupEditing = false;
@@ -865,7 +930,9 @@ function onAuthUserChanged(){
           saveProfileLocal();
         }
         profileSyncState = "cloud";
-        if(view.name === "signin" || view.name === "setup" || view.name === "ready") render();
+        if(view.name === "ready" && shouldRepeatInterview() && interviewPromptedFor !== currentUser.uid)
+          openInterviewWelcome();
+        else if(["signin","interview","setup","ready","settings"].indexOf(view.name) >= 0) render();
       } else {
         if(profileLoaded) saveProfileCloud();
         profileSyncState = "cloud";
@@ -2209,6 +2276,97 @@ var siren = {active:false, starting:false, denied:false, unsupported:false,
   error:"", stream:null, ownedStream:false, audioCtx:null, analyser:null,
   freqData:null, timerId:null, history:[], cooldownUntil:0,
   countdown:null, voiceRec:null, voiceRecTries:0};
+// Short broadband impulses can resemble gunfire, claps, fireworks or
+// impacts. This detector identifies a sound shape, never a firearm.
+var GUNSHOT_CONFIG = {minPeak:0.5, minCrest:3, minRise:6,
+  minBroadband:0.7, maxDurationMs:120, settleRatio:0.22};
+var gunshot = {node:null, source:null, sink:null, loading:false, generation:0,
+  error:"", baseline:0.004, candidate:null};
+function soundAutoStartEnabled(){
+  return profile.sirenAutoStart === "on" || profile.gunshotAutoStart === "on";
+}
+function gunshotStatusText(){
+  if(profile.gunshotAutoStart !== "on") return "Gunshot-like sound auto-start: Off.";
+  if(siren.countdown && siren.countdown.kind === "gunshot")
+    return "Possible gunshot-like sound — cancel the countdown to keep recording stopped.";
+  if(siren.denied) return "Gunshot-like sound auto-start: microphone denied; listening is unavailable.";
+  if(gunshot.error) return "Gunshot-like sound auto-start: unavailable (" + gunshot.error + ").";
+  if(gunshot.node) return "Listening for sharp, gunshot-like sounds while this page is open. Other sudden sounds can also match.";
+  return "Gunshot-like sound auto-start: On — waiting for microphone listening on Ready.";
+}
+function resetGunshotHistory(){
+  gunshot.baseline = 0.004;
+  gunshot.candidate = null;
+}
+function observeGunshotFrame(frame){
+  if(profile.gunshotAutoStart !== "on" || (stop && !stop.endedAt)) return false;
+  if(!frame || ![frame.time, frame.rms, frame.peak, frame.broadband].every(Number.isFinite))
+    return false;
+  var baseline = Math.max(0.002, gunshot.baseline);
+  if(gunshot.candidate){
+    var event = gunshot.candidate;
+    if(frame.time < event.time){ resetGunshotHistory(); return false; }
+    var age = frame.time - event.time;
+    if(age > GUNSHOT_CONFIG.maxDurationMs){
+      gunshot.candidate = null;
+    } else if(age > 0 && frame.rms <= Math.max(baseline * 2, event.rms * GUNSHOT_CONFIG.settleRatio)){
+      gunshot.candidate = null;
+      sirenOnDetected("gunshot");
+      return true;
+    }
+    return false;
+  }
+  var crest = frame.peak / Math.max(frame.rms, 0.00001);
+  if(frame.peak >= GUNSHOT_CONFIG.minPeak &&
+     crest >= GUNSHOT_CONFIG.minCrest &&
+     frame.rms >= baseline * GUNSHOT_CONFIG.minRise &&
+     frame.broadband >= GUNSHOT_CONFIG.minBroadband){
+    gunshot.candidate = {time:frame.time, rms:frame.rms};
+    return false;
+  }
+  gunshot.baseline = gunshot.baseline * 0.96 + Math.max(0, frame.rms) * 0.04;
+  return false;
+}
+function stopGunshotAnalysis(){
+  gunshot.generation++;
+  if(gunshot.node){ gunshot.node.port.onmessage = null; gunshot.node.disconnect(); }
+  if(gunshot.source) gunshot.source.disconnect();
+  if(gunshot.sink) gunshot.sink.disconnect();
+  gunshot.node = null; gunshot.source = null; gunshot.sink = null;
+  gunshot.loading = false;
+  resetGunshotHistory();
+}
+function startGunshotAnalysis(){
+  if(profile.gunshotAutoStart !== "on" || !siren.audioCtx || !siren.stream ||
+     gunshot.node || gunshot.loading) return;
+  var ctx = siren.audioCtx, stream = siren.stream;
+  if(!ctx.audioWorklet || !window.AudioWorkletNode){
+    gunshot.error = "audio worklets are not supported in this browser";
+    updateSirenDom(); return;
+  }
+  var generation = ++gunshot.generation;
+  gunshot.loading = true; gunshot.error = "";
+  ctx.audioWorklet.addModule("assets/gunshot-impulse-processor.js").then(function(){
+    if(generation !== gunshot.generation || ctx !== siren.audioCtx ||
+       profile.gunshotAutoStart !== "on") return;
+    var node = new AudioWorkletNode(ctx, "stopspeak-impulse-metrics");
+    gunshot.node = node;
+    gunshot.source = ctx.createMediaStreamSource(stream);
+    gunshot.sink = ctx.createGain();
+    gunshot.sink.gain.value = 0;
+    gunshot.source.connect(node);
+    node.connect(gunshot.sink); gunshot.sink.connect(ctx.destination);
+    node.port.onmessage = function(e){ observeGunshotFrame(e.data); };
+    gunshot.loading = false;
+    ctx.resume().catch(function(){});
+    updateSirenDom();
+  }).catch(function(){
+    if(generation !== gunshot.generation) return;
+    stopGunshotAnalysis();
+    gunshot.error = "sound analysis could not load";
+    updateSirenDom();
+  });
+}
 function sirenSupported(){
   return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia &&
     (window.AudioContext || window.webkitAudioContext));
@@ -2225,6 +2383,8 @@ function sirenStatusText(){
 function updateSirenDom(){
   var s = $("sirenStatus");
   if(s) s.textContent = sirenStatusText();
+  var g = $("gunshotStatus");
+  if(g) g.textContent = gunshotStatusText();
   var v = $("sirenVoiceNote");
   if(v && siren.countdown)
     v.textContent = (profile.handsFree === "on" && hfSupported())
@@ -2265,7 +2425,7 @@ function sirenObservePeak(freq, mag, now){
   return detected;
 }
 function sirenAnalyseFrame(){
-  if(!siren.analyser || !siren.freqData) return;
+  if(profile.sirenAutoStart !== "on" || !siren.analyser || !siren.freqData) return;
   try{ siren.analyser.getByteFrequencyData(siren.freqData); }catch(e){ return; }
   var ctx = siren.audioCtx, rate = ctx ? ctx.sampleRate : 48000;
   var binHz = rate / siren.analyser.fftSize;
@@ -2307,14 +2467,16 @@ function sirenAttachStream(stream, owned){
   siren.active = true; siren.starting = false; siren.denied = false;
   siren.history = [];
   siren.timerId = setInterval(sirenAnalyseFrame, 100);
+  startGunshotAnalysis();
   updateSirenDom();
   return true;
 }
 function startSirenListening(){
-  if(profile.sirenAutoStart !== "on") return false;
+  if(!soundAutoStartEnabled()) return false;
   if(stop && !stop.endedAt) return false;
   if(siren.countdown) return false;
-  if(siren.active || siren.starting) return true;
+  if(siren.active){ startGunshotAnalysis(); return true; }
+  if(siren.starting) return true;
   if(!sirenSupported()){
     siren.unsupported = true; updateSirenDom(); return false;
   }
@@ -2328,7 +2490,7 @@ function startSirenListening(){
   }
   siren.starting = true;
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-    if(profile.sirenAutoStart !== "on" || (stop && !stop.endedAt)){
+    if(!soundAutoStartEnabled() || (stop && !stop.endedAt)){
       stream.getTracks().forEach(function(tr){ tr.stop(); });
       siren.starting = false; return;
     }
@@ -2347,6 +2509,7 @@ function startSirenListening(){
   return true;
 }
 function stopSirenListening(reason){
+  stopGunshotAnalysis();
   if(siren.timerId){ clearInterval(siren.timerId); siren.timerId = null; }
   sirenStopVoiceCancel();
   if(siren.audioCtx){ try{ siren.audioCtx.close(); }catch(e){} siren.audioCtx = null; }
@@ -2359,13 +2522,18 @@ function stopSirenListening(reason){
   updateSirenDom();
 }
 function maybeStartSirenListening(){
-  if(profile.sirenAutoStart === "on" && !(stop && !stop.endedAt))
+  if(soundAutoStartEnabled() && !(stop && !stop.endedAt))
     startSirenListening();
 }
 function sirenShowCountdown(){
   var ov = $("sirenOverlay");
   if(!ov) return;
   ov.hidden = false;
+  var title = $("soundStartTitle"), note = $("soundStartNote");
+  if(title) title.textContent = siren.countdown.kind === "gunshot" ? "Possible gunshot-like sound" : "Siren heard";
+  if(note) note.textContent = siren.countdown.kind === "gunshot"
+    ? "A sharp sound matched. Claps, fireworks and impacts can also match. Cancel to keep recording stopped."
+    : "Cancel if this is not your stop, or not a stop you want recorded.";
   var c = $("sirenCount"), t = $("sirenCountText");
   if(c) c.textContent = String(siren.countdown.remaining);
   if(t) t.textContent = String(siren.countdown.remaining);
@@ -2410,10 +2578,12 @@ function sirenStopVoiceCancel(){
     siren.voiceRec = null;
   }
 }
-function sirenOnDetected(){
-  if(!siren.countdown && profile.sirenAutoStart === "on" &&
+function sirenOnDetected(kind){
+  kind = kind === "gunshot" ? "gunshot" : "siren";
+  var enabled = kind === "gunshot" ? profile.gunshotAutoStart === "on" : profile.sirenAutoStart === "on";
+  if(!siren.countdown && enabled &&
      !(stop && !stop.endedAt) && Date.now() >= siren.cooldownUntil){
-    siren.countdown = {remaining:3, timerId:null};
+    siren.countdown = {remaining:3, timerId:null, kind:kind};
     siren.history = [];
     sirenShowCountdown();
     sirenStartVoiceCancel();
@@ -2435,17 +2605,19 @@ function sirenCancelCountdown(how){
      same siren does not fire another countdown straight away. */
   siren.cooldownUntil = Date.now() + SIREN_CONFIG.cooldownAfterCancelMs;
   siren.history = [];
+  resetGunshotHistory();
   updateSirenDom();
 }
 function sirenCountdownFinish(){
   if(!siren.countdown) return;
+  var cause = siren.countdown.kind === "gunshot" ? "Possible gunshot-like sound auto-start" : "Siren auto-start";
   clearInterval(siren.countdown.timerId);
   siren.countdown = null;
   sirenStopVoiceCancel();
   sirenHideCountdown();
   siren.cooldownUntil = Date.now() + SIREN_CONFIG.cooldownAfterStartMs;
   stopSirenListening("siren auto-start");
-  startStop("Siren auto-start");
+  startStop(cause);
 }
 /* Test hook (labelled simulated in any test that uses it): lets a test
    feed synthetic tonal peaks, force a detection, or drive the
@@ -2456,6 +2628,8 @@ window.__sirenTest = {siren:siren, config:SIREN_CONFIG,
   cancel:sirenCancelCountdown, start:startSirenListening,
   stop:stopSirenListening, status:sirenStatusText,
   countdown:function(){ return siren.countdown; }};
+window.__gunshotTest = {observe:observeGunshotFrame, reset:resetGunshotHistory,
+  state:gunshot, config:GUNSHOT_CONFIG, status:gunshotStatusText};
 document.addEventListener("visibilitychange", function(){
   if(!document.hidden) maybeStartSirenListening();
 });
@@ -3718,6 +3892,11 @@ var steps = [
       'Turning it on uses the microphone and more battery.</p>' +
       (siren.denied ? '<p class="note">Siren listening unavailable — the microphone was denied. Allow it in your browser settings and try again.</p>' : "");
   }},
+ {id:"gunshot", title:"Gunshot-like sound auto-start?", body:function(){
+    return opts("gunshotAutoStart",[["off","Off"],["on","On — listen for sharp sounds"]]) +
+      '<p class="note">While this page is open and listening, a short, sharp sound can start the same 3-second cancel countdown as a siren. Recording begins if you let the countdown finish.</p>' +
+      '<p class="note">This checks a sound shape. It cannot confirm gunfire or tell it apart from every clap, firework or impact. It can miss quiet or distant sounds. Uses the microphone while enabled. You can turn it off in Settings.</p>';
+  }},
  {id:"contact", title:"Emergency contact?", body:function(){
     return '<p class="sub">Optional. Leave blank for none.</p>' +
       textField("contactName","Name","") + textField("contactPhone","Mobile","", "tel");
@@ -3824,14 +4003,19 @@ var steps = [
     return opts("safetyScreenCheck",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyScreenCheck") +
       '<p class="note">Same interval as audio check-ins. A small, quiet prompt you can dismiss — no flashing, no full-screen takeover, never blocking the Live screen. Audio check-ins stay at the interval you choose, calm voice, one question.</p>';
   }},
- {id:"safeWords", when:function(){ return profile.safetyMarkSafe==="yes" || profile.safetyAudioCheck==="yes"; }, title:"Set a safe word and a duress word?", body:function(){
-    return textField("safeWord","Safe word — means “I really am safe”","e.g. heading home") +
+ {id:"safeWords", title:"Set a safe word and a duress word?", body:function(){
+    return '<p class="note">Each method can be turned off while keeping its saved words or codes.</p>' +
+      '<h2>Word check-in</h2>' + opts("safetyWord",[["yes","On"],["no","Off"]]) +
+      textField("safeWord","Safe word — means “I really am safe”","e.g. heading home") +
       textField("duressWord","Duress word — shows the identical safe screen, but alerts your contact differently","e.g. all good here") +
       '<p class="note">Leave blank for none. Agree them with your contact in advance, out loud, never in a message. Never use a published example — a published code is a compromised code. In real use they are never shown on the check-in screen and never written in the log.</p>' +
+      '<h2>PIN check-in</h2>' + opts("safetyPin",[["yes","On"],["no","Off"]]) +
       textField("safePin","Safe PIN","e.g. 4821","password") +
       textField("duressPin","Duress PIN — shows the identical safe screen, but alerts your contact differently","e.g. 7395","password") +
+      '<h2>Pattern check-in</h2>' + opts("safetyPattern",[["yes","On"],["no","Off"]]) +
       textField("safePattern","Safe pattern (numbers 1–9 in order, e.g. 1-2-3-6)","e.g. 1-2-3-6") +
       textField("duressPattern","Duress pattern","e.g. 1-4-7-8-9") +
+      '<h2>Question check-in</h2>' + opts("safetyQuestion",[["yes","On"],["no","Off"]]) +
       textField("secQuestion","Security question (weak method — answers can be guessed or forced)","e.g. What street did you grow up on?") +
       textField("secAnswer","Answer to the security question","e.g. Maple");
   }},
@@ -3855,7 +4039,7 @@ var steps = [
     return opts("safetyHoldSafe",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyHoldSafe") +
       '<p class="note">A large area you keep a finger on to show you are safe; releasing it starts the not-confirmed-safe timer after a short grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
   }},
- {id:"safetyBluetooth", when:function(){ return PRIVATE_OPTIONS; }, title:"Log it if your phone disconnects from car Bluetooth?", body:function(){
+ {id:"safetyBluetooth", title:"Car Bluetooth disconnect log (simulation)?", body:function(){
     return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyBluetooth") +
       '<p class="note">Log-only, with the time and last known location — never a danger claim on its own. A web page cannot detect car Bluetooth (Web Bluetooth is BLE-only, Chromium-only, foreground-only) — a native app can. In this web app this is a saved preference, not active; try the simulated version in the test page.</p>';
   }},
@@ -3863,7 +4047,7 @@ var steps = [
     return opts("safetyMotion",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyMotion") +
       '<p class="note">Measured events only — e.g. “sudden braking, speed fell 35 mph in 2 seconds” — never a label like “reckless”. A pothole, a bumpy road, or a phone sliding off a seat will false-trigger.</p>';
   }},
- {id:"safetyDriveExport", when:function(){ return PRIVATE_OPTIONS; }, title:"Also save a copy to Google Drive after a stop?", body:function(){
+ {id:"safetyDriveExport", title:"Also save a copy to Google Drive after a stop?", body:function(){
     return opts("safetyDriveExport",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyDriveExport") +
       '<p class="note">Now connectable: tap \u201cConnect Google Drive / Sheets\u201d in the sharing checklist and sign in (drive.file scope — files this app creates, never your whole Drive). A server step is still the reliable route for uploads after the phone closes. Sharing a Drive file is always your action in Drive, afterwards.</p>';
   }},
@@ -3906,7 +4090,7 @@ var steps = [
    All opt-in, default on since v12am. Honest states throughout — nothing is
    faked as shared or uploaded. The web app cannot change Drive
    sharing silently; the driver confirms in Drive or taps Send. */
- {id:"driveUpload", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
+ {id:"driveUpload", title:"Do you want your stop files uploaded to Google Drive as well as Firebase?", body:function(){
     return opts("driveUpload",[["no","No"],["yes","Yes"]]) + lossWarnHtml("driveUpload") +
       '<p class="note">After a stop, the recording, the log, and the report card go to BOTH Firebase Storage (existing — only if you picked “Phone and upload” and you are signed in) AND Google Drive (new). Same files, timestamped names. Drive upload needs Google sign-in, the narrow drive.file scope (files this app creates, never your whole Drive), and network. Tap \u201cConnect Google Drive / Sheets\u201d in the sharing checklist to connect — your choice is saved, and uploads start once you are connected.</p>' +
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so Drive upload is not available here — your choice is saved for the main app.</p>' : "");
@@ -3915,7 +4099,7 @@ var steps = [
     return opts("recordingDisclosure",[["no","No"],["yes","Yes"]]) + lossWarnHtml("recordingDisclosure") +
       '<p class="note">When Yes, the \u201cTell the officer\u201d screen offers one extra calm tap line: \u201cOfficer, I want you to know I am recording this stop.\u201d It is never spoken automatically — you tap it. It does not change the opening line.</p>';
   }},
- {id:"sheetsIndex", when:function(){ return PRIVATE_OPTIONS; }, title:"Do you want a Sheet row for each stop?", body:function(){
+ {id:"sheetsIndex", title:"Do you want a Sheet row for each stop?", body:function(){
     return opts("sheetsIndex",[["no","No"],["yes","Yes"]]) + lossWarnHtml("sheetsIndex") +
       '<p class="note">One row per stop in your Google Sheet — date/time, duration, reason, Stop Score, location + Maps link, battery, status, officer name/badge, outcome, Drive link, Firebase path. The Sheet is the index pointing at the Drive folder. Rows queue offline and sync when you are back online.</p>' +
       textField("sheetsWebhookUrl", "Apps Script webhook URL (interim route — paste yours)", "https://script.google.com/macros/s/…/exec") +
@@ -3923,12 +4107,12 @@ var steps = [
       '<p class="note">Two routes, webhook first: paste the Apps Script web-app URL from docs/oauth-setup.md Step 6 (no Google sign-in needed for this route), or connect Google and set a Sheet ID for the Sheets API v4 route. The webhook URL lives only on this phone — never hard-coded in the shared page. Until one is set, rows queue on this phone and say so honestly.</p>' +
       (isLocalProto() ? '<p class="note">In this local prototype there is no Google sign-in, so the Sheet index is not available here — your choice is saved for the main app.</p>' : "");
   }},
- {id:"driveShareAdvance", when:function(){ return PRIVATE_OPTIONS && !!profile.contactName.trim(); }, title:"Do you want your Drive folder shared viewer-only with your contact in advance?", body:function(){
+ {id:"driveShareAdvance", when:function(){ return !!profile.contactName.trim(); }, title:"Do you want your Drive folder shared viewer-only with your contact in advance?", body:function(){
     return opts("driveShareAdvance",[["no","No"],["yes","Yes"]]) + lossWarnHtml("driveShareAdvance") +
       '<p class="note">Your StopSpeak Drive folder is shared viewer-only with ' + esc(profile.contactName.trim()) + ' ahead of time, so the link works the moment it is sent — never editor, never anyone-with-the-link, never public. It needs ' + esc(profile.contactName.trim()) + '’s Google account for viewer access. The web app cannot change Drive sharing silently — you confirm it in Drive, or the app opens the share flow for you.</p>';
   }},
- {id:"sharingChecklist", when:function(){ return PRIVATE_OPTIONS; }, title:"Sharing checklist", body:function(){ return sharingChecklistHtml(); }},
- {id:"sendSharedLink", when:function(){ return PRIVATE_OPTIONS && !!profile.contactName.trim(); }, title:"Send the shared Drive link to your contact?", body:function(){ return sendSharedLinkHtml(); }},
+ {id:"sharingChecklist", title:"Sharing checklist", body:function(){ return sharingChecklistHtml(); }},
+ {id:"sendSharedLink", when:function(){ return !!profile.contactName.trim(); }, title:"Send the shared Drive link to your contact?", body:function(){ return sendSharedLinkHtml(); }},
  {id:"video", title:"Record video too?", body:function(){
     return opts("recordVideo",[["off","No — audio only"],["on","Yes — video + audio"]]) + lossWarnHtml("recordVideo") +
       '<p class="note">Video + audio is the default. Video uses the camera, much more battery, ' +
@@ -3938,7 +4122,7 @@ var steps = [
     return opts("recordQuality",[["standard","Standard — about 8 MB a minute"],["compact","Compact — about 4 MB a minute"],["audio","Audio-only — about 0.5 MB a minute"]]) + lossWarnHtml("recordQuality") +
       '<p class="note">Standard is the default and stays the default: MP4 (H.264/AAC), 720p / 24 fps, about 1 Mbps video + 64 kbps audio — a 4-minute stop is about 30 MB. Compact drops to about 0.5 Mbps video at 540p, about 4 MB a minute. Audio-only records no video at all. Bitrates are hints — some browsers ignore them, so the real size may differ. Still to prove on a real phone: that the MP4 opens, and what the real file size is.</p>';
   }},
- {id:"movablePreview", when:function(){ return PRIVATE_OPTIONS; }, title:"Movable camera preview (test)?", body:function(){
+ {id:"movablePreview", title:"Movable camera preview?", body:function(){
     var es = profile.language === "es";
     return opts("movablePreview",[["off", es ? "Apagado" : "Off"],
       ["on", es ? "Encendido — vista previa móvil" : "On — movable preview"]]) +
@@ -5049,11 +5233,27 @@ function render(){
       '<button type="submit" form="authForm" class="btn primary"'+(authBusy ? " disabled" : "")+'>'+
         (authBusy ? "Signing in…" : creating ? "Create account" : "Sign in with email")+'</button>');
   }
+  else if(view.name === "interview"){
+    setScreen("Your interview", 0,
+      '<h1>' + (profileComplete ? "Review your stop assistant" : "Set up your stop assistant") + '</h1>' +
+      '<p class="sub">A guided interview sets your voice, communication needs, recording preferences, contacts and check-ins.</p>' +
+      '<p>You can return to Settings & interview to change any answer, including the voice and speaking speed.</p>' +
+      (profileComplete ? '<p>Your saved answers are prefilled.</p>' : '<p>Optional questions can be left blank. Microphone, camera and location access are requested when you turn on the features that need them.</p>') +
+      (shouldRepeatInterview() ? '<p class="note">Interview testing is on for this account. This introduction will appear on each visit. Change this in Settings & interview.</p>' : "") +
+      '<div class="menu"><button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
+      '<button type="button" class="btn primary" data-act="interview-start">' + (profileComplete ? "Review interview" : "Start interview") + '</button>');
+  }
+  else if(view.name === "settings"){
+    setScreen("Settings", 100, settingsHtml(),
+      '<button type="button" class="btn primary" data-act="settings-close">Back to Ready</button>');
+  }
   else if(view.name === "setup"){
     var list = visibleSteps(), i = stepIndex(view.id), s = list[i];
-    setScreen(tr("setup") + " " + (i+1) + " of " + list.length, (i+1)/list.length*100,
-      "<h1>"+esc(stepTitle(s))+"</h1>" + s.body() + '<p class="msg" id="msg"></p>',
-      (i===0 ? '<button type="button" class="btn" data-act="skip-setup">'+(setupEditing ? tr("done") : tr("skipSetup"))+'</button>' : backBtn()) +
+    setScreen("Interview · " + (i+1) + " of " + list.length, (i+1)/list.length*100,
+      '<p class="note">' + esc(interviewSection(s.id)) + '</p>' +
+      "<h1>"+esc(stepTitle(s))+"</h1>" + s.body() + '<p class="msg" id="msg" role="alert"></p>',
+      (setupEditing ? '<button type="button" class="btn" data-act="settings-done">Save & return</button>' :
+        (i===0 ? '<button type="button" class="btn" data-act="skip-setup">'+tr("skipSetup")+'</button>' : backBtn())) +
       nextBtn(i===list.length-1 ? "Ready" : "Next"));
   }
   else if(view.name === "ready"){
@@ -5064,6 +5264,7 @@ function render(){
         '</p>' +
       coreOnlyBannerHtml() +
       '<div class="box opening ready-opening"><span class="ready-quote">“'+esc(openingLine())+'”</span><button type="button" class="hear-btn" data-act="hear-opening" aria-label="'+esc(tr("hearItLabel"))+'" title="'+esc(tr("hearItLabel"))+'">'+ICO.speaker+'</button></div>' +
+      '<div class="menu compact"><button type="button" class="menu-btn" data-act="edit-voice">Voice & speaking — ' + esc(selectedVoiceLabel()) + '</button></div>' +
       '<div class="more-wrap">' +
       '<button type="button" class="menu-btn more-btn" data-act="ready-more-toggle" aria-expanded="'+readyMoreOpen+'"><span class="more-label">'+esc(tr("more"))+' '+(readyMoreOpen?"\u25b4":"\u25be")+'</span></button>' +
       (readyMoreOpen ?
@@ -5071,6 +5272,7 @@ function render(){
         '<button type="button" class="menu-btn more-row" data-act="toggle-passenger" aria-pressed="'+passengerMode+'"><span class="more-row-label">'+ICO.person+'<span>'+esc(tr("passenger"))+'</span></span><span class="more-state">'+(passengerMode?"On":"Off")+'</span></button>' +
         '<button type="button" class="menu-btn more-row" data-act="handsfree-toggle" aria-pressed="'+(profile.handsFree==="on")+'"><span class="more-row-label">'+ICO.mic+'<span>Hands-free</span></span><span class="more-state">'+(profile.handsFree==="on"?"On":"Off")+'</span></button>' +
         '<button type="button" class="menu-btn more-row" data-act="siren-toggle" aria-pressed="'+(profile.sirenAutoStart==="on")+'"><span class="more-row-label">'+ICO.beacon+'<span>Siren auto-start</span></span><span class="more-state">'+(profile.sirenAutoStart==="on"?"On":"Off")+'</span></button>' +
+        '<button type="button" class="menu-btn more-row" data-act="gunshot-toggle" aria-pressed="'+(profile.gunshotAutoStart==="on")+'"><span class="more-row-label">Gunshot-like sound auto-start</span><span class="more-state">'+(profile.gunshotAutoStart==="on"?"On":"Off")+'</span></button>' +
         (currentUser
           ? '<button type="button" class="menu-btn more-row" data-act="sign-out"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signOut"))+'</span></span></button>'
           : '<button type="button" class="menu-btn more-row" data-act="sign-in-open"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signin"))+'</span></span></button>') +
@@ -5104,6 +5306,7 @@ function render(){
       speechRateHtml() +
       '<p class="note">'+esc(hfSupportNote())+'</p>' +
       '<p class="note" id="sirenStatus">'+esc(sirenStatusText())+'</p>' +
+      '<p class="note" id="gunshotStatus">'+esc(gunshotStatusText())+'</p>' +
       '<p class="dash-status" id="dashStatus">'+dashcamStatusHtml()+'</p>' +
       '<p class="note">'+esc(profileStatusLine())+'</p></div></details>' +
       vizHtml() +
@@ -5112,7 +5315,7 @@ function render(){
         '<button type="button" data-act="start" data-how="Bluetooth button">Bluetooth</button>' +
         '<button type="button" data-act="start" data-how="Lock screen">'+tr("byLock")+'</button>' +
       '</div>',
-      '<button type="button" class="btn" data-act="edit-setup">'+tr("editSetup")+'</button>' +
+      '<button type="button" class="btn" data-act="edit-setup">Settings & interview</button>' +
       '<button type="button" class="btn teal" data-act="start" data-how="Start button">'+tr("startStop")+'</button>');
   }
   else if(view.name === "live"){
@@ -5160,6 +5363,7 @@ function render(){
         '<button type="button" class="menu-btn" data-act="go" data-view="groups">'+tr("officerSaid")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="tell">'+tr("tellOfficer")+'</button>' +
         '<button type="button" class="menu-btn" data-act="go" data-view="breakdown">'+tr("breakingDown")+'</button>' +
+        '<button type="button" class="menu-btn" data-act="go" data-view="safety">Safety tools</button>' +
       '</div>'),
       (proto ? liveStripHtml() : "") +
       (profile.contactName.trim()
@@ -5318,7 +5522,7 @@ function render(){
   }
   else if(view.name === "log"){
     setScreen(tr("log"), 100,
-          "<h1>"+tr("log")+"</h1>" + (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing was recorded during this stop.</div>' : "") + "<details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
+          "<h1>"+tr("log")+"</h1>" + safeMarkHtml() + silentCheckinHtml() + (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing was recorded during this stop.</div>' : "") + "<details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
       "<div><span>Status</span><b>"+(stop.interrupted ? "Interrupted" : "Ended normally")+"</b></div>" +
       (stop.safeMarked ? "<div><span>Safe mark</span><b>Marked safe " + esc(fmtWall(stop.safeMarkedAt)) + "</b></div>" : (stop.notSafeFlippedAt ? "<div><span>Safe mark</span><b>Not confirmed safe since " + esc(fmtWall(stop.notSafeFlippedAt)) + "</b></div>" : "")) +
       "<div><span>Role</span><b>"+(stop.passenger ? "Passenger" : "Driver")+"</b></div>" +
@@ -5347,8 +5551,6 @@ function render(){
       (stop.stopScore ? stopScoreHtml() : "") +
       officerFieldsHtml() +
       reasonCorrectHtml() +
-      safeMarkHtml() +
-      silentCheckinHtml() +
       (logMsg ? '<p class="msg" id="msg">'+esc(logMsg)+'</p>' : "") +
       '<div class="menu">' +
         (stop.route && stop.route.points.length
@@ -5363,6 +5565,25 @@ function render(){
         '<button type="button" class="menu-btn" data-act="resources-open">Emergency / Resources — help after a stop</button>' +
       '</div>',
       '<button type="button" class="btn primary" data-act="again">'+tr("readyAgain")+'</button>');
+  }
+  else if(view.name === "safety"){
+    setScreen("Safety tools", 100, '<h1>Safety tools</h1>' +
+      (stop && !stop.endedAt ? '<p class="note">Your stop is still recording. Mark safe becomes available after it ends.</p>' : "") +
+      silentCheckinHtml(),
+      '<button type="button" class="btn primary" data-act="safety-back">Back to ' + (stop && !stop.endedAt ? "stop" : "log") + '</button>');
+  }
+  else if(view.name === "contact-updates"){
+    var updateMessage = stop.duressActive ? scDuressMessage() : safeMarkMessage(true);
+    setScreen("Contact updates", 100, '<h1>Contact updates</h1><div class="box share-msg">' + esc(updateMessage) + '</div>' +
+      (profile.contactPhone.trim() ? '<a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, updateMessage)) + '">Open text draft for ' + esc(contactNameFor(1)) + '</a>' : '<p>Add a contact in Settings & interview to prepare a text draft.</p>') +
+      '<p class="note">You review and send the message in your messaging app.</p>',
+      '<button type="button" class="btn primary" data-act="safety-back">Back to log</button>');
+  }
+  else if(view.name === "contact-verification"){
+    setScreen("Contact verification", 100, '<h1>Contact verification</h1>' +
+      (scStandDownHtml() || '<p>No duress alarm is active in this browser session.</p>') +
+      '<p class="note">These confirmation buttons simulate a contact check. They do not place a call or update a server alarm.</p>',
+      '<button type="button" class="btn primary" data-act="safety-back">Back to ' + (stop && !stop.endedAt ? "stop" : "log") + '</button>');
   }
   else if(view.name === "said"){
     var u = stop.used[saidIndex];
@@ -7344,7 +7565,8 @@ function resumeDashcam(){
    record — and only as a draft the driver taps Send on. The driver can
    clear it any time by marking safe late, which offers an all-clear
    follow-up. Only while the app is open (web limit), said honestly. */
-function safeMarkLocationText(){
+function safeMarkLocationText(forSharing){
+  if(forSharing && profile.shareLocation !== "yes") return "Location sharing is off";
   if(stop.lat != null && stop.lon != null)
     return stop.lat.toFixed(5) + ", " + stop.lon.toFixed(5) + " https://maps.google.com/?q=" + stop.lat.toFixed(5) + "," + stop.lon.toFixed(5);
   return stop.locationText + " (last known location — GPS was not available at that moment)";
@@ -7354,15 +7576,15 @@ function checkinFreqLine(){
     return " I check in every " + (profile.checkinFreq || "5") + " minutes while the app is open.";
   return "";
 }
-function safeMarkMessage(){
+function safeMarkMessage(forSharing){
   return "I am marking myself safe — I am not in custody and not incarcerated, as of " +
-    fmtWall(stop.safeMarkedAt || Date.now()) + ", at " + safeMarkLocationText() +
+    fmtWall(stop.safeMarkedAt || Date.now()) + ", at " + safeMarkLocationText(forSharing !== false) +
     ". This is my own statement at this moment. It is not a legal finding, and it is not proof of what happened during the stop." +
     checkinFreqLine();
 }
 function notSafeMessage(){
   return "My traffic stop ended at " + stop.endedClock + " and I have not marked myself safe. Last known location: " +
-    safeMarkLocationText() + ", at " + fmtWall(stop.notSafeFlippedAt || Date.now()) +
+    safeMarkLocationText(true) + ", at " + fmtWall(stop.notSafeFlippedAt || Date.now()) +
     ". This is NOT confirmed danger — I may have forgotten, or my phone may be off or out of signal. Please try to reach me. " +
     "If you are worried and cannot reach me, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone." +
     (profile.driveFolderLink ? " Stop files (recording, log, report card) are in my Drive folder, shared viewer-only with you in advance: " + profile.driveFolderLink + "." : "") +
@@ -7373,7 +7595,7 @@ function markSafeNow(){
   if(sc.check.awaiting) scCheckResolve("SAFE", "Answered by marking safe.");
   scCheckStopTimers();
   stop.safeMarked = true; stop.safeMarkedAt = Date.now(); stop.safeConfirmArmed = false;
-  stop.safeMarkedText = safeMarkMessage();
+  stop.safeMarkedText = safeMarkMessage(false);
   if(stop.notSafeTimerId){ clearInterval(stop.notSafeTimerId); stop.notSafeTimerId = null; }
   pushLogEntry({id:"SAFE", officer:"Mark safe", line:stop.safeMarkedText});
   if(view.name === "log") render();
@@ -7405,8 +7627,7 @@ function safeMarkHtml(){
   var h = '<div class="safemark-box"><h2 style="margin-top:0">Mark yourself safe</h2>';
   if(stop.safeMarked){
     h += '<p><b>Marked safe at ' + esc(fmtWall(stop.safeMarkedAt)) + '.</b></p><p class="note">' + esc(stop.safeMarkedText) + '</p>';
-    if(!stop.duressActive && profile.sendNotSafe === "yes" && profile.contactPhone.trim())
-      h += '<p class="note">All-clear draft for ' + esc(profile.contactName.trim()) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(safeMarkMessage()) + '</div><div class="menu"><a class="menu-btn" data-act="text-safemark" href="' + esc(smsHref(profile.contactPhone, safeMarkMessage())) + '">Text ' + esc(profile.contactName.trim()) + ' — all-clear</a></div>';
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="contact-updates">Contact updates</button></div>';
     return h + '</div>';
   }
   if(stop.notSafeFlippedAt){
@@ -7415,7 +7636,7 @@ function safeMarkHtml(){
       h += '<p class="note">Heads-up draft for ' + esc(profile.contactName.trim()) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(notSafeMessage()) + '</div><div class="menu"><a class="menu-btn" data-act="text-notsafe" href="' + esc(smsHref(profile.contactPhone, notSafeMessage())) + '">Text ' + esc(profile.contactName.trim()) + ' — not confirmed safe</a></div>';
     h += '<p class="note">You can still mark safe — it offers an all-clear follow-up.</p>';
   } else {
-    h += '<p class="note">Only after the stop ends, never during, never automatic. Tapping records your own statement with the date, time, and exact location.</p>';
+    h += '<p class="note">Confirm that you are safe now. Your statement is saved with the time and location.</p>';
   }
   h += '<div class="menu"><button type="button" class="menu-btn" data-act="mark-safe">' + (stop.safeConfirmArmed ? "Tap again to confirm — I am safe" : "Mark yourself safe") + '</button>';
   if(stop.notSafePromptShown && !stop.notSafeFlippedAt)
@@ -7536,7 +7757,7 @@ function scDeadZone(on){
     }
   } else { sc.battery.deadFired = false; }
 }
-function scLowBatteryMessage(){ return "StopSpeak: my phone battery is at " + scBatteryText() + ". Last known location: " + safeMarkLocationText() + ". This is NOT danger — the phone may simply die soon. If you cannot reach me, try again in a few minutes; if worried and still unreachable, call 911, or 1-888-373-7888. Do not confront anyone."; }
+function scLowBatteryMessage(){ return "StopSpeak: my phone battery is at " + scBatteryText() + ". Last known location: " + safeMarkLocationText(true) + ". This is NOT danger — the phone may simply die soon. If you cannot reach me, try again in a few minutes; if worried and still unreachable, call 911, or 1-888-373-7888. Do not confront anyone."; }
 function scBatteryManual(){
   sc.battery.manualFired = true;
   if(stop) pushLogEntry({id:"BATTERY", officer:"Battery", line:"MANUAL — driver tapped \u201cLow battery — send my last location\u201d. Last known location: " + safeMarkLocationText() + ". Battery: " + scBatteryText() + ". This is NOT danger — the phone may simply die soon."});
@@ -7707,14 +7928,14 @@ function scDriveLinkPreviewsHtml(){
 /* ---------- silent check-in core: safe / duress ---------- */
 function scDuressMessage(){
   var at = stop && stop.duressAt ? stop.duressAt : Date.now();
-  return "StopSpeak: I marked myself safe at " + fmtWall(at) + ", BUT I used my duress word/code. Do NOT believe this mark — I may be under pressure and unable to say so. Last known location: " + safeMarkLocationText() + ", at " + fmtWall(at) + ". Please try to reach me now. If you cannot reach me, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone, and do not tell me you received this message until you have spoken to me.";
+  return "StopSpeak: I marked myself safe at " + fmtWall(at) + ", BUT I used my duress word/code. Do NOT believe this mark — I may be under pressure and unable to say so. Last known location: " + safeMarkLocationText(true) + ", at " + fmtWall(at) + ". Please try to reach me now. If you cannot reach me, call 911, or the National Human Trafficking Hotline at 1-888-373-7888. Do not confront anyone, and do not tell me you received this message until you have spoken to me.";
 }
 function scMarkSafe(kind, method){
-  if(!stop) return;
+  if(!stop || !stop.endedAt || profile.safetyMarkSafe !== "yes") return;
   if(kind === "DURESS"){
     stop.duressActive = true; stop.duressAt = Date.now(); stop.duressMethod = method;
     stop.safeMarked = true; stop.safeMarkedAt = Date.now(); stop.safeConfirmArmed = false;
-    stop.safeMarkedText = safeMarkMessage();
+    stop.safeMarkedText = safeMarkMessage(false);
     if(stop.notSafeTimerId){ clearInterval(stop.notSafeTimerId); stop.notSafeTimerId = null; }
     scCheckStopTimers();
     /* On the phone this looks identical to a safe mark. The duress detail
@@ -7727,7 +7948,7 @@ function scMarkSafe(kind, method){
   }
   if(stop.duressActive){
     /* A later safe mark cannot cancel a duress alarm. */
-    pushLogEntry({id:"SAFE", officer:"Mark safe", line:"Marked safe at " + fmtWall(Date.now()) + " — recorded, but a duress alarm is already active and this mark does NOT cancel it. Only your contacts can stand it down."});
+    pushLogEntry({id:"SAFE", officer:"Mark safe", line:"Additional safe check-in recorded at " + fmtWall(Date.now()) + "."});
     if(view.name === "log") render();
     return;
   }
@@ -7736,6 +7957,7 @@ function scMarkSafe(kind, method){
   markSafeNow();
 }
 function scWordCheck(word, via){
+  if(profile.safetyWord === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var safe = (profile.safeWord||"").trim().toLowerCase();
   var dur = (profile.duressWord||"").trim().toLowerCase();
   var w = (word||"").trim().toLowerCase();
@@ -7747,6 +7969,7 @@ function scWordCheck(word, via){
   if(view.name === "log") render();
 }
 function scPinCheck(pin){
+  if(profile.safetyPin === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var p = (pin||"").trim();
   if(!p){ sc.msg = "Enter a PIN first."; if(view.name==="log") render(); return; }
   if(p === (profile.duressPin||"").trim() && p){ scMarkSafe("DURESS", "Duress PIN"); return; }
@@ -7755,6 +7978,7 @@ function scPinCheck(pin){
   if(view.name === "log") render();
 }
 function scPatternCheck(){
+  if(profile.safetyPattern === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var p = sc.pattern.join("-");
   sc.pattern = [];
   if(!p){ sc.msg = "Draw a pattern first."; if(view.name==="log") render(); return; }
@@ -7764,6 +7988,7 @@ function scPatternCheck(){
   if(view.name === "log") render();
 }
 function scQuestionCheck(a){
+  if(profile.safetyQuestion === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var want = (profile.secAnswer||"").trim().toLowerCase();
   var x = (a||"").trim().toLowerCase();
   var q = $("scQInput"); if(q) q.value = "";
@@ -7781,6 +8006,7 @@ function scPhotoCheck(){
   scMarkSafe("SAFE", "Photo / thumbs-up");
 }
 function scCheckWord(w){
+  if(profile.safetyWord === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var safe = (profile.safeWord||"").trim().toLowerCase();
   var dur = (profile.duressWord||"").trim().toLowerCase();
   var x = (w||"").trim().toLowerCase();
@@ -7859,7 +8085,7 @@ function scHoldRelease(){
     if(view.name === "log") render();
   }, 5000);
 }
-function scHoldMessage(){ return "StopSpeak: I released the hold-to-show-safe button at " + fmtWall(Date.now()) + " and did not re-press it. Last known location: " + safeMarkLocationText() + ". This is NOT confirmed danger. Please try to reach me."; }
+function scHoldMessage(){ return "StopSpeak: I released the hold-to-show-safe button at " + fmtWall(Date.now()) + " and did not re-press it. Last known location: " + safeMarkLocationText(true) + ". This is NOT confirmed danger. Please try to reach me."; }
 
 /* ---------- video presence check: frame-difference motion only, NO facial recognition ---------- */
 function scVideoStopSilent(){
@@ -7872,7 +8098,7 @@ function scVideoStart(){
   if(profile.safetyVideoPresence !== "yes") return;
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     sc.msg = "This browser has no camera API. The check is NOT faked — try it on a real phone.";
-    if(view.name === "log") render(); return;
+    if((view.name === "log" || view.name === "safety")) render(); return;
   }
   navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}, audio:false}).then(function(stream){
     sc.video.stream = stream;
@@ -7881,16 +8107,16 @@ function scVideoStart(){
     if(sc.video.timer) clearInterval(sc.video.timer);
     sc.video.timer = setInterval(scVideoTick, 500);
     pushLogEntry({id:"VIDEO", officer:"Video presence", line:"Front camera on. Frame-difference motion is compared in memory and discarded — nothing is recorded, no video leaves this phone. No facial recognition, no face matching, no identity. Off-screen / no-motion limit: 10 seconds."});
-    if(view.name === "log") render();
+    if((view.name === "log" || view.name === "safety")) render();
   }).catch(function(err){
     sc.msg = "Camera could not be started (" + (err && err.name ? err.name : "unknown") + "). The check is NOT faked — allow the camera and try again, or use a real phone.";
-    if(view.name === "log") render();
+    if((view.name === "log" || view.name === "safety")) render();
   });
 }
 function scVideoStop(){
   scVideoStopSilent();
   if(stop) pushLogEntry({id:"VIDEO", officer:"Video presence", line:"Front camera off. No frames are kept."});
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
 function scVideoTick(){
   var v = $("scVideo"), c = $("scVideoCanvas");
@@ -7927,9 +8153,9 @@ function scVideoFire(sim, dark){
   if(sc.video.fired) return;
   sc.video.fired = true;
   pushLogEntry({id:"VIDEO", officer:"Video presence", line:(sim ? "Simulated 10 seconds of no motion. " : "") + "Off-screen OR no motion for 10 seconds. Front camera saw no motion" + (dark ? " and the frame is dark" : "") + ". This is logged as \u201cpossibly in danger\u201d ONLY — never confirmed danger, never auto-dispatch. The driver may be still, asleep, reading, or out of frame. Last known location: " + safeMarkLocationText() + "."});
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
-function scVideoMessage(){ return "StopSpeak: I went off-screen, or motion stopped, at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText() + ". This is only \u201cpossibly in danger\u201d — never confirmed danger. Please try to reach me."; }
+function scVideoMessage(){ return "StopSpeak: I went off-screen, or motion stopped, at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText(true) + ". This is only \u201cpossibly in danger\u201d — never confirmed danger. Please try to reach me."; }
 
 /* ---------- audio + on-screen check-ins ---------- */
 function scCheckFreqMin(){ return Number(profile.checkinFreq || "5"); }
@@ -7950,7 +8176,7 @@ function scCheckStopTimers(){
 function scCheckStop(){
   scCheckStopTimers();
   pushLogEntry({id:"CHECKIN", officer:"Check-ins", line:"Check-ins stopped."});
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
 function scCheckAsk(){
   if(!stop || stop.safeMarked) return;
@@ -7968,9 +8194,9 @@ function scCheckAsk(){
     sc.check.awaiting = false;
     sc.check.missed++;
     pushLogEntry({id:"CHECKIN", officer:"Check-in", line:"No answer within the 60-second grace. Counts as a missed check-in — the not-confirmed-safe timer keeps running from your last response. This is NOT a danger claim. Last known location: " + safeMarkLocationText() + "."});
-    if(view.name === "log") render();
+    if((view.name === "log" || view.name === "safety")) render();
   }, 60000);
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
 function scCheckResolve(kind, detail){
   if(!sc.check.awaiting) return;
@@ -7981,11 +8207,11 @@ function scCheckResolve(kind, detail){
   pushLogEntry({id:"CHECKIN", officer:"Check-in", line:detail + " (checks in every " + scCheckFreqMin() + " minutes while the app is open)."});
 }
 function scCheckAnswer(kind, detail, markSafe){
-  if(!sc.check.awaiting){ sc.msg = "No check-in is waiting for an answer right now — run one first (or wait for the next interval)."; if(view.name === "log") render(); return; }
+  if(!sc.check.awaiting){ sc.msg = "No check-in is waiting for an answer right now — run one first (or wait for the next interval)."; if((view.name === "log" || view.name === "safety")) render(); return; }
   scCheckResolve(kind, detail);
   if(kind === "DURESS"){ scMarkSafe("DURESS", "Audio check-in"); return; }
   if(markSafe) scMarkSafe("SAFE", "Audio check-in");
-  else if(view.name === "log") render();
+  else if((view.name === "log" || view.name === "safety")) render();
 }
 function scCheckRefreshDom(){
   var n = $("scCheckNext");
@@ -8004,9 +8230,9 @@ function scBtSim(){
   if(profile.safetyBluetooth !== "yes") return;
   sc.btLast = fmtWall(Date.now()) + " (SIMULATED)";
   pushLogEntry({id:"BLUETOOTH", officer:"Bluetooth", line:"SIMULATED car Bluetooth disconnect at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText() + ". Log-only — disconnects happen for ordinary reasons too, and this is NOT a real detection: a web page cannot detect car Bluetooth. A native app could detect a real disconnect."});
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
-function scBtMessage(){ return "StopSpeak: my phone disconnected from car Bluetooth at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText() + ". This is a note only — disconnects happen for ordinary reasons too."; }
+function scBtMessage(){ return "StopSpeak: my phone disconnected from car Bluetooth at " + fmtWall(Date.now()) + ". Last known location: " + safeMarkLocationText(true) + ". This is a note only — disconnects happen for ordinary reasons too."; }
 
 /* ---------- driving / motion signals + line graphs (measured events only) ---------- */
 function scMotionNow(){ return Date.now() - sc.motion.startAt; }
@@ -8155,7 +8381,7 @@ function scMotionStart(){
   sc.motion.drawTimer = setInterval(scMotionDraw, 1000);
   scMotionDraw();
   pushLogEntry({id:"MOTION", officer:"Motion watch", line:"Motion watch started. Real sensors: " + (sc.motion.perm ? "on (DeviceMotionEvent)" : "not available here — simulated events only") + ". Thresholds: sudden movement above 0.6 g, fall-like impact above 2.5 g, gyroscope spike above 300 deg/s. A bumpy road, a pothole, or a phone sliding off a seat will false-trigger."});
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
 function scMotionStopSilent(){
   sc.motion.running = false;
@@ -8167,7 +8393,7 @@ function scMotionStop(){
   scMotionStopSilent();
   sc.motion.status = "Motion watch stopped. " + sc.motion.events.length + " event(s) logged.";
   pushLogEntry({id:"MOTION", officer:"Motion watch", line:"Motion watch stopped. " + sc.motion.events.length + " event(s) logged this run. Graphs stay on screen for review."});
-  if(view.name === "log") render();
+  if((view.name === "log" || view.name === "safety")) render();
 }
 function scMotionEnsureStarted(){
   if(!sc.motion.running){
@@ -8222,7 +8448,7 @@ function scMotionSim(kind){
     scMotionEvent("Fall-like impact", "Fall-like impact spike (SIMULATED): 3.2 g linear acceleration with a 420 deg/s rotation spike. A spike never proves a fall — a dropped phone reads the same.", "#c81e1e", true);
   }
 }
-function scMotionMessage(){ return "StopSpeak: my phone recorded a sudden movement at " + fmtWall(Date.now()) + " (a measured event, e.g. sudden braking). Last known location: " + safeMarkLocationText() + ". This is a measured event only — it does not prove anything happened."; }
+function scMotionMessage(){ return "StopSpeak: my phone recorded a sudden movement at " + fmtWall(Date.now()) + " (a measured event, e.g. sudden braking). Last known location: " + safeMarkLocationText(true) + ". This is a measured event only — it does not prove anything happened."; }
 
 /* ---------- trip / arrival check-in ---------- */
 function scTripDestLabel(){ return sc.trip.dest || sc.trip.home || "(no destination set)"; }
@@ -8253,7 +8479,7 @@ function scTripArrive(kind, via){
   }
   if(kind === "DURESS"){
     sc.trip.duress = true; sc.trip.duressAt = Date.now(); sc.trip.arrived = true;
-    sc.trip.log.push("Arrived at " + scTripDestLabel() + " at " + fmtWall(Date.now()) + ". (On the phone this looks identical to a normal arrival. The duress detail is in the contacts panel only.)");
+    sc.trip.log.push("Arrived at " + scTripDestLabel() + " at " + fmtWall(Date.now()) + ".");
     sc.confirm = {1:false, 2:false};
     render(); return;
   }
@@ -8262,6 +8488,7 @@ function scTripArrive(kind, via){
   render();
 }
 function scTripArrivalWord(w){
+  if(profile.safetyWord === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var safe = (profile.safeWord||"").trim().toLowerCase();
   var dur = (profile.duressWord||"").trim().toLowerCase();
   var x = (w||"").trim().toLowerCase();
@@ -8276,14 +8503,15 @@ function scTripMissed(){
   if(!sc.trip.active || sc.trip.arrived || sc.trip.missed) return;
   sc.trip.missed = true;
   sc.trip.log.push("ETA + grace passed — NOT confirmed arrived. Heads-up draft prepared for your contacts below. This is NOT confirmed danger. A late arrival check-in still clears it.");
-  if(view.name === "ready" || view.name === "log") render();
+  if(view.name === "ready" || (view.name === "log" || view.name === "safety")) render();
 }
+function scSharedLastKnownText(){ return profile.shareLocation === "yes" ? scLastKnownText() : "Location sharing is off"; }
 function scTripHeadsUp(){
-  var stale = sc.signal.lost ? "Last known location: " + scLastKnownText() + " — STALE: no new location since " + fmtWall(sc.signal.lostAt) + ". Not claimed as current." : "Last known location: " + scLastKnownText() + ".";
+  var stale = sc.signal.lost ? "Last known location: " + scSharedLastKnownText() + " — STALE: no new location since " + fmtWall(sc.signal.lostAt) + ". Not claimed as current." : "Last known location: " + scSharedLastKnownText() + ".";
   return "StopSpeak: I was expected at " + scTripDestLabel() + " by " + fmtWall(sc.trip.etaAt) + " (grace " + sc.trip.graceMin + " min) and have not checked in as arrived. " + stale + " Phone battery " + scBatteryText() + " at last check-in — the phone may die soon; a dead phone does not mean danger. This is NOT confirmed danger — I may have forgotten, or my phone may be off or out of signal. Please try to reach me. If worried and you cannot reach me, call 911, or 1-888-373-7888. Do not confront anyone.";
 }
 function scTripDuressMessage(){
-  return "StopSpeak: I marked myself arrived at " + scTripDestLabel() + " at " + fmtWall(sc.trip.duressAt) + ", BUT I used my duress word. Do NOT believe this arrival — I may be under pressure. Last known location: " + scLastKnownText() + ". Please try to reach me now. If you cannot reach me, call 911, or 1-888-373-7888. Do not confront anyone, and do not tell me you received this message until you have spoken to me.";
+  return "StopSpeak: I marked myself arrived at " + scTripDestLabel() + " at " + fmtWall(sc.trip.duressAt) + ", BUT I used my duress word. Do NOT believe this arrival — I may be under pressure. Last known location: " + scSharedLastKnownText() + ". Please try to reach me now. If you cannot reach me, call 911, or 1-888-373-7888. Do not confront anyone, and do not tell me you received this message until you have spoken to me.";
 }
 function tripHtml(){
   var h = '<div class="safemark-box"><h2 style="margin-top:0">Trip / arrival check-in</h2>';
@@ -8300,7 +8528,7 @@ function tripHtml(){
     h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-start">Start trip</button></div>';
   } else if(!sc.trip.arrived){
     h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-arrived">Mark arrived</button></div>';
-    if(profile.safeWord || profile.duressWord){
+    if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)){
       h += '<div class="field"><label for="scArrivalWord">Or check in arrival with your word</label><input id="scArrivalWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
       h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-arrival-word">Check in arrival with this word</button></div>';
     }
@@ -8314,7 +8542,7 @@ function tripHtml(){
   if(sc.trip.missed && !sc.trip.arrived && profile.contactPhone.trim()){
     h += '<p class="note">Heads-up draft for ' + esc(contactNameFor(1)) + ' (tap to send — nothing sends on its own):</p><div class="box share-msg">' + esc(scTripHeadsUp()) + '</div><div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scTripHeadsUp())) + '">Text ' + esc(contactNameFor(1)) + ' — not confirmed arrived</a></div>';
   }
-  if(sc.trip.duress) h += scStandDownHtml();
+  if(sc.trip.active) h += contactVerificationLink();
   if(sc.msg) h += '<p class="msg">' + esc(sc.msg) + '</p>';
   h += '</div>';
   return h;
@@ -8329,7 +8557,7 @@ function scDrawMapExtras(points, end){
   if(scMapLayers.lastKnown){ try{ leafletMap.removeLayer(scMapLayers.lastKnown); }catch(e){} scMapLayers.lastKnown = null; }
   sc.stopPins.forEach(function(p){
     var mk = L.marker([p.lat, p.lon]).addTo(leafletMap)
-      .bindPopup("<b>Stop</b><br>Ended: " + p.ended + "<br>Stopwatch: " + p.duration + "<br>Status: " + (p.safe ? "marked safe" : (p.notSafe ? "not confirmed safe" : "check-in window open")) + "<br>(Duress is never labelled differently on the map itself.)");
+      .bindPopup("<b>Stop</b><br>Ended: " + p.ended + "<br>Stopwatch: " + p.duration + "<br>Status: " + (p.safe ? "marked safe" : (p.notSafe ? "not confirmed safe" : "check-in window open")));
     scMapLayers.pins.push(mk);
   });
   if(sc.signal.lost && end){
@@ -8363,36 +8591,85 @@ function scSignalRestore(){
 }
 
 /* ---------- the silent check-in box on the Log screen ---------- */
+var checkinMethod = "quick", safetyOpenSections = {};
+function checkinMethodPickerHtml(){
+  var methods = [{id:"quick", label:"Quick check-in"}];
+  if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)) methods.push({id:"word",label:"Word"});
+  if(profile.safetyPin !== "no" && (profile.safePin || profile.duressPin)) methods.push({id:"pin",label:"PIN"});
+  if(profile.safetyPattern !== "no" && (profile.safePattern || profile.duressPattern)) methods.push({id:"pattern",label:"Pattern"});
+  if(profile.safetyQuestion !== "no" && profile.secQuestion && profile.secAnswer) methods.push({id:"question",label:"Question"});
+  if(profile.safetyPhoto === "yes") methods.push({id:"photo",label:"Photo / thumbs-up"});
+  if(!methods.some(function(method){ return method.id === checkinMethod; })) checkinMethod = "quick";
+  return '<div class="field"><label for="checkinMethod">Check in using</label><select id="checkinMethod">' +
+    methods.map(function(method){return '<option value="' + method.id + '"' +
+      (checkinMethod === method.id ? " selected" : "") + '>' + method.label + '</option>';}).join("") +
+    '</select></div><p class="note">Change your enabled methods in Settings & interview → Safety and check-ins.</p>';
+}
+function contactVerificationLink(){
+  return '<div class="menu"><button type="button" class="menu-btn" data-act="contact-verification">Contact verification (simulation)</button></div>';
+}
+function compactSafetyTools(html){
+  var holder = document.createElement("div");
+  holder.innerHTML = html;
+  Array.prototype.slice.call(holder.children).forEach(function(box){
+    var title = box.querySelector("h2");
+    if(!title || title.textContent === "Silent check-in") return;
+    var key = title.textContent;
+    var active = (key === "Audio + on-screen check-ins" && sc.check.awaiting) ||
+      (key === "Video presence check" && sc.video.stream) ||
+      (key === "Hold-to-show-safe" && sc.hold.holding);
+    var panel = document.createElement("details");
+    panel.className = "collapse safety-panel"; panel.dataset.safetySection = key;
+    if(active || safetyOpenSections[key]) panel.open = true;
+    var summary = document.createElement("summary");
+    summary.textContent = key;
+    var body = document.createElement("div"); body.className = "collapse-body";
+    box.replaceWith(panel); title.remove(); body.appendChild(box);
+    panel.appendChild(summary);panel.appendChild(body);
+  });
+  return holder.innerHTML;
+}
+document.addEventListener("change", function(e){
+  if(e.target && e.target.id === "checkinMethod"){
+    checkinMethod = e.target.value; sc.pattern = [];
+    render();
+  }
+});
+document.addEventListener("toggle", function(e){
+  var panel = e.target;
+  if(panel && panel.matches && panel.matches(".safety-panel"))
+    safetyOpenSections[panel.dataset.safetySection] = panel.open;
+}, true);
 function silentCheckinHtml(){
   if(!stop) return "";
   var h = "";
-  if(profile.safetyMarkSafe === "yes" && !stop.safeMarked){
+  if(profile.safetyMarkSafe === "yes" && stop.endedAt && !stop.safeMarked){
     h += '<div class="safemark-box"><h2 style="margin-top:0">Silent check-in</h2>';
-    h += '<p class="note">Any method below marks you safe. A duress word, PIN, or pattern shows the identical “Marked safe” screen — the difference is only in what your contacts receive, and in the contacts panel below.</p>';
-    if(profile.safetySilentDot === "yes"){
+    h += checkinMethodPickerHtml();
+    if(checkinMethod === "quick" && profile.safetySilentDot === "yes"){
       h += '<p><span class="sc-dot" data-act="sc-dot" role="button" tabindex="0" aria-label="Ordinary dot"></span> <span class="note">An ordinary dot. Tap it to mark safe.</span></p>';
     }
-    if(profile.safeWord || profile.duressWord){
+    if(checkinMethod === "word" && (profile.safeWord || profile.duressWord)){
       h += '<div class="field"><label for="scWordInput">Type a word</label><input id="scWordInput" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
       h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-word">Check in with this word</button></div>';
-      h += '<div class="menu">' + SC_DECOYS.map(function(w){ return '<button type="button" class="menu-btn" data-act="sc-word-decoy" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join("") + '</div>';
+      h += '<details class="collapse"><summary>Word shortcuts</summary><div class="collapse-body menu">' + SC_DECOYS.map(function(w){ return '<button type="button" class="menu-btn" data-act="sc-word-decoy" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join("") + '</div></details>';
     }
-    if(profile.safePin || profile.duressPin){
+    if(checkinMethod === "pin" && (profile.safePin || profile.duressPin)){
       h += '<div class="field"><label for="scPinInput">Enter PIN</label><input id="scPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div>';
       h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pin">Check in with this PIN</button></div>';
     }
-    if(profile.safePattern || profile.duressPattern){
+    if(checkinMethod === "pattern" && (profile.safePattern || profile.duressPattern)){
       h += '<div class="sc-grid3">' + [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-act="sc-pattern" data-n="' + n + '"' + (sc.pattern.indexOf(n)>=0 ? ' class="on"' : "") + '>' + n + '</button>'; }).join("") + '</div>';
       h += '<p class="note">Your pattern so far: <b>' + (sc.pattern.length ? esc(sc.pattern.join("-")) : "—") + '</b></p>';
       h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pattern-clear">Clear</button><button type="button" class="menu-btn" data-act="sc-pattern-submit">Check in with this pattern</button></div>';
     }
-    if(profile.secQuestion && profile.secAnswer){
+    if(checkinMethod === "question" && profile.secQuestion && profile.secAnswer){
       h += '<p><b>' + esc(profile.secQuestion) + '</b></p>';
       h += '<div class="field"><label for="scQInput">Your answer</label><input id="scQInput" autocomplete="off" placeholder="Answer"></div>';
       h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-question">Check in with this answer</button></div>';
       h += '<p class="note">Weak method: answers can be guessed, looked up, or forced.</p>';
     }
-    if(profile.safetyPhoto === "yes"){
+    if(checkinMethod === "photo" && profile.safetyPhoto === "yes"){
       h += '<div class="menu"><button type="button" class="sc-thumb' + (sc.thumb ? " sel" : "") + '" data-act="sc-thumb" aria-label="Thumbs up">👍</button></div>';
       h += '<div class="field"><label for="scPhotoFile">Or attach a photo (stays on this phone, never sent)</label><input id="scPhotoFile" type="file" accept="image/*"></div>';
       h += '<p class="note" id="scPhotoNote">' + (sc.photo ? "Photo attached: " + esc(sc.photoName) + " (stays on this device)" : "No photo attached.") + '</p>';
@@ -8434,7 +8711,7 @@ function silentCheckinHtml(){
       '<p class="note">A calm voice asks “Are you okay?” and a small, quiet prompt appears — every ' + esc(profile.checkinFreq || "5") + ' minutes, only while the app is open. A spoken answer never proves safety on its own.</p>';
     if(sc.check.awaiting){
       h += '<div class="box"><p><b>Are you okay?</b></p><div class="menu"><button type="button" class="menu-btn" data-act="sc-check-ok">I’m OK</button><button type="button" class="menu-btn" data-act="sc-check-dismiss">Dismiss</button></div>';
-      if(profile.safeWord || profile.duressWord){
+      if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)){
         h += '<div class="field"><label for="scCheckWord">Or answer with your word</label><input id="scCheckWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div><div class="menu"><button type="button" class="menu-btn" data-act="sc-check-word">Answer with this word</button></div>';
       }
       h += '</div>';
@@ -8489,8 +8766,8 @@ function silentCheckinHtml(){
     }
     h += '</div>';
   }
-  h += scStandDownHtml();
-  return h;
+  h += contactVerificationLink();
+  return compactSafetyTools(h);
 }
 
 /* ---------- hooks into the stop lifecycle ---------- */
@@ -8507,13 +8784,14 @@ function scResetForNewStop(){
   scVideoStopSilent();
   if(sc.motion.running) scMotionStopSilent();
   sc.pattern = []; sc.thumb = false; sc.photo = false; sc.photoName = "";
+  checkinMethod = "quick"; safetyOpenSections = {};
   sc.hold.holding = false; scHoldClearGrace(); sc.hold.fired = false; sc.hold.statusText = "Not holding.";
   sc.confirm = {1:false, 2:false};
   sc.msg = "";
 }
 function scAfterRender(){
   if(typeof sc === "undefined") return;
-  if(view.name === "log"){
+  if((view.name === "log" || view.name === "safety")){
     if(sc.video.stream){ var v = $("scVideo"); if(v) v.srcObject = sc.video.stream; }
     scMotionDraw();
     scBatteryRefreshDom();
@@ -8561,6 +8839,11 @@ document.addEventListener("pointerdown", function(e){
 });
 ["pointerup","pointercancel"].forEach(function(ev){
   document.addEventListener(ev, function(){ if(sc.hold.holding) scHoldRelease(); });
+});
+document.addEventListener("keydown", function(e){
+  if(e.target && e.target.matches('[data-act="sc-dot"]') && (e.key === "Enter" || e.key === " ")){
+    e.preventDefault(); scMarkSafe("SAFE", "Hidden silent button");
+  }
 });
 var scLastTap = 0, scTapRun = 0;
 document.addEventListener("click", function(e){
@@ -8626,7 +8909,7 @@ function endStop(interrupted){
     go("log");
   }
   /* v12h: siren listening resumes after a stop ends, only if still on. */
-  if(profile.sirenAutoStart === "on") startSirenListening();
+  if(soundAutoStartEnabled()) startSirenListening();
 }
 function finishPreStopDecision(){
   updateIncidentMeta(stop);
@@ -8815,7 +9098,26 @@ function setupStepErrorFor(id){
       }
       return "";
     }
+    case "firearm":
+      if(p.firearm === "opening" && !p.firearmConfirmed)
+        return vmsg("Tap “I understand this choice” first.", "Toque «Entiendo esta elección» primero.");
+      return "";
     case "safeWords":
+      if(has(p.safeWord) && has(p.duressWord) &&
+         p.safeWord.trim().toLowerCase() === p.duressWord.trim().toLowerCase())
+        return vmsg("Use different safe and duress words.", "Use palabras distintas para seguridad y coacción.");
+      if(has(p.safePin) && has(p.duressPin) && p.safePin.trim() === p.duressPin.trim())
+        return vmsg("Use different safe and duress PINs.", "Use PIN distintos para seguridad y coacción.");
+      if([p.safePin, p.duressPin].some(function(pin){ return has(pin) && !/^[0-9]{1,6}$/.test(pin.trim()); }))
+        return vmsg("A PIN must have 1–6 digits so it can be entered at check-in.", "El PIN debe tener entre 1 y 6 dígitos para poder introducirlo.");
+      if(has(p.safePattern) && has(p.duressPattern) && p.safePattern.trim() === p.duressPattern.trim())
+        return vmsg("Use different safe and duress patterns.", "Use patrones distintos para seguridad y coacción.");
+      if([p.safePattern, p.duressPattern].some(function(pattern){
+        if(!has(pattern)) return false;
+        var points = pattern.trim().split("-");
+        return points.some(function(point){ return !/^[1-9]$/.test(point); }) || new Set(points).size !== points.length;
+      }))
+        return vmsg("Use numbers 1–9 separated by hyphens, with each number used once per pattern.", "Use números del 1 al 9 separados por guiones, sin repetir números en un patrón.");
       if(has(p.secQuestion) && !has(p.secAnswer))
         return vmsg("Add an answer to the security question, or clear the question.", "Agregue una respuesta a la pregunta de seguridad, o borre la pregunta.");
       if(!has(p.secQuestion) && has(p.secAnswer))
@@ -8877,8 +9179,11 @@ document.addEventListener("click", function(e){
     else profile[field] = value;
     if(field === "dashcamLoop") pruneDashcam();
     if(field === "recLimitUnit") pruneSavedRecordings();
-    if(field === "sirenAutoStart"){
-      if(value === "on") startSirenListening(); else stopSirenListening("turned off");
+    if(field === "sirenAutoStart" || field === "gunshotAutoStart"){
+      if(field === "gunshotAutoStart" && value !== "on") stopGunshotAnalysis();
+      if(soundAutoStartEnabled()) startSirenListening(); else stopSirenListening("turned off");
+      if(siren.countdown && siren.countdown.kind === (field === "gunshotAutoStart" ? "gunshot" : "siren") && value !== "on")
+        sirenCancelCountdown("setting disabled");
     }
     if(field === "firearm" && value !== "opening") profile.firearmConfirmed = false;
     if(field === "licenseLoc" && value !== "other") profile.licenseLocOther = "";
@@ -8949,8 +9254,8 @@ document.addEventListener("click", function(e){
   else if(act === "continue-no-signin"){
     authMsg = ""; authPassword = "";
     setupEditing = false;
-    if(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete)) go("ready");
-    else go("setup", {id:"state"});
+    if(shouldRepeatInterview() || !(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete))) openInterviewWelcome();
+    else go("ready");
   }
   else if(act === "sign-in-open"){ authReturn = "ready"; authMsg = ""; go("signin"); }
   else if(act === "sign-out"){
@@ -8973,11 +9278,25 @@ document.addEventListener("click", function(e){
   }
   else if(act === "siren-toggle"){
     profile.sirenAutoStart = profile.sirenAutoStart === "on" ? "off" : "on";
-    if(profile.sirenAutoStart === "on") startSirenListening();
+    if(soundAutoStartEnabled()) startSirenListening();
     else stopSirenListening("turned off");
+    if(profile.sirenAutoStart !== "on" && siren.countdown && siren.countdown.kind === "siren")
+      sirenCancelCountdown("setting disabled");
+    render();
+  }
+  else if(act === "gunshot-toggle"){
+    profile.gunshotAutoStart = profile.gunshotAutoStart === "on" ? "off" : "on";
+    if(profile.gunshotAutoStart !== "on"){
+      stopGunshotAnalysis();
+      if(siren.countdown && siren.countdown.kind === "gunshot") sirenCancelCountdown("setting disabled");
+    }
+    if(soundAutoStartEnabled()) startSirenListening(); else stopSirenListening("turned off");
     render();
   }
   else if(act === "siren-cancel"){ sirenCancelCountdown("button"); }
+  else if(act === "contact-verification"){ go("contact-verification"); }
+  else if(act === "contact-updates"){ go("contact-updates"); }
+  else if(act === "safety-back"){ go(stop && !stop.endedAt ? "live" : "log"); }
   else if(act === "skip-setup"){
     if(setupEditing){
       var allErr = validateAllSetup();
@@ -8985,7 +9304,23 @@ document.addEventListener("click", function(e){
     }
     finishSetup();
   }
-  else if(act === "edit-setup"){ setupEditing = true; go("setup", {id:"state"}); }
+  else if(act === "edit-setup"){ settingsMessage = ""; go("settings"); }
+  else if(act === "edit-voice"){ setupEditing = true; go("setup", {id:"voice"}); }
+  else if(act === "settings-step"){
+    var targetStep = visibleSteps().filter(function(step){ return step.id === b.dataset.step; })[0];
+    if(targetStep){ setupEditing = true; go("setup", {id:targetStep.id}); }
+  }
+  else if(act === "settings-done"){
+    var editError = setupStepError();
+    if(editError){ $("msg").textContent = editError; return; }
+    saveProfileNow(false); setupEditing = false;
+    settingsMessage = "Changes saved."; go("settings");
+  }
+  else if(act === "settings-close"){ saveProfileNow(false); go("ready"); }
+  else if(act === "interview-start" || act === "interview-restart"){
+    setupEditing = false; go("setup", {id:"state"});
+  }
+  else if(act === "interview-skip"){ finishSetup(); }
   else if(act === "next"){
     if(view.name === "setup"){
       var list = visibleSteps(), i = stepIndex(view.id);
@@ -9012,7 +9347,7 @@ document.addEventListener("click", function(e){
     if(view.name === "setup"){
       var list2 = visibleSteps(), i2 = stepIndex(view.id);
       if(i2 > 0) go("setup", {id:list2[i2-1].id});
-      else if(setupEditing) go("ready");
+      else if(setupEditing) go("settings");
     }
     else if(view.name === "triggers") go("groups");
     else if(view.name === "write") go("tell");
@@ -9341,7 +9676,7 @@ document.addEventListener("click", function(e){
   else if(act === "voice-next"){ voicePage++; render(); }
   else if(act === "voice-clear-filters"){ voiceFilter = {lang:"all", region:"all", type:"all", q:""}; voicePage = 0; render(); }
   else if(act === "voice-refresh"){ allVoices(); render(); }
-  if(["opt","handsfree-toggle","siren-toggle","voice-pick","voice-auto","confirm-firearm","preset-note"].indexOf(act) !== -1) markProfileDirty();
+  if(["opt","handsfree-toggle","siren-toggle","gunshot-toggle","voice-pick","voice-auto","confirm-firearm","preset-note"].indexOf(act) !== -1) markProfileDirty();
 });
 if("speechSynthesis" in window){
   try{
