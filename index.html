@@ -936,6 +936,7 @@ function selectedVoiceLabel(){
 function settingsHtml(){
   var available = visibleSteps();
   var h = '<h1>Settings & interview</h1><p class="sub">Change any saved answer. Optional questions appear when their related choices are enabled.</p>' +
+    drivingStatePickerHtml("settings") +
     '<div class="box"><h2>Voice & speaking</h2><p id="settingsVoice">' + esc(selectedVoiceLabel()) + '</p><p>Speed: ' + baseSpeechRate().toFixed(2) + '×</p>' +
     '<div class="menu"><button type="button" class="menu-btn" data-act="settings-step" data-step="voice">Change voice</button>' +
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="rate">Change speaking speed</button>' +
@@ -1039,7 +1040,7 @@ function regPlace(){ return profile.regLoc==="other" ? profile.regLocOther : pro
 function medicalWording(){ return profile.medicalOther || (profile.medicalWhat === "none" ? "" : profile.medicalWhat); }
 function firearmPlace(){ return profile.firearmLoc==="other" ? profile.firearmLocOther : profile.firearmLoc; }
 function readySub(){
-  var parts = [profile.jurisdictionOther || profile.jurisdiction];
+  var parts = [drivingStateLabel()];
   if(profile.contactName.trim()) parts.push("Alert: " + profile.contactName.trim());
   parts.push(profile.storage === "upload"
     ? (currentUser ? "Phone + upload" : "Phone only — sign in to upload")
@@ -3366,28 +3367,71 @@ var STATE_PACKS = {
   }
 };
 /* END GENERATED LEGAL PACKS */
-/* The pack for this driver's jurisdiction, or null for Core-Only.
-   "Indiana" is the only pack. "Another state" matches a pack only
-   by exact state name or code — a near miss is Core-Only, never a
-   guessed pack. */
-function statePackFor(){
-  var j = profile.jurisdiction || "Indiana";
-  if(j === "Indiana") return STATE_PACKS.IN;
-  var other = (profile.jurisdictionOther || "").trim();
-  if(!other) return null;
-  var keys = Object.keys(STATE_PACKS);
-  for(var i = 0; i < keys.length; i++){
-    var p = STATE_PACKS[keys[i]];
-    if(other.toLowerCase() === p.name.toLowerCase() || other.toUpperCase() === p.code) return p;
+/* ---------- all-state traffic-stop selection ----------
+   Keep the existing two profile fields for local/cloud compatibility.
+   Selection never creates or enables a legal pack. */
+var US_STATES = [
+  ["AL","Alabama"],["AK","Alaska"],["AZ","Arizona"],["AR","Arkansas"],
+  ["CA","California"],["CO","Colorado"],["CT","Connecticut"],["DE","Delaware"],
+  ["FL","Florida"],["GA","Georgia"],["HI","Hawaii"],["ID","Idaho"],
+  ["IL","Illinois"],["IN","Indiana"],["IA","Iowa"],["KS","Kansas"],
+  ["KY","Kentucky"],["LA","Louisiana"],["ME","Maine"],["MD","Maryland"],
+  ["MA","Massachusetts"],["MI","Michigan"],["MN","Minnesota"],["MS","Mississippi"],
+  ["MO","Missouri"],["MT","Montana"],["NE","Nebraska"],["NV","Nevada"],
+  ["NH","New Hampshire"],["NJ","New Jersey"],["NM","New Mexico"],["NY","New York"],
+  ["NC","North Carolina"],["ND","North Dakota"],["OH","Ohio"],["OK","Oklahoma"],
+  ["OR","Oregon"],["PA","Pennsylvania"],["RI","Rhode Island"],["SC","South Carolina"],
+  ["SD","South Dakota"],["TN","Tennessee"],["TX","Texas"],["UT","Utah"],
+  ["VT","Vermont"],["VA","Virginia"],["WA","Washington"],["WV","West Virginia"],
+  ["WI","Wisconsin"],["WY","Wyoming"]
+];
+function selectedDrivingState(){
+  var raw = profile.jurisdiction === "Another state" ? profile.jurisdictionOther : profile.jurisdiction;
+  raw = String(raw || "").trim().toLowerCase();
+  for(var i=0;i<US_STATES.length;i++){
+    if(raw === US_STATES[i][0].toLowerCase() || raw === US_STATES[i][1].toLowerCase())
+      return {code:US_STATES[i][0], name:US_STATES[i][1]};
   }
   return null;
 }
-function isCoreOnly(){ return !statePackFor(); }
-function coreOnlyStateName(){
-  if(profile.jurisdiction === "Another state" && (profile.jurisdictionOther || "").trim())
-    return profile.jurisdictionOther.trim();
-  return "another state";
+function drivingStateLabel(){
+  var state=selectedDrivingState();
+  return state ? state.name : (String(profile.jurisdictionOther || profile.jurisdiction || "").trim() || "another state");
 }
+function drivingStatePickerHtml(context){
+  var id="driving-state-"+context, state=selectedDrivingState(), pack=statePackFor();
+  return '<section class="box driving-state" aria-label="State and traffic-stop guidance"><h2>State &amp; traffic-stop guidance</h2>'+
+    '<div class="field"><label for="'+id+'">State where you are driving</label><select id="'+id+'" data-driving-state'+(stop && !stop.endedAt?' disabled':'')+' aria-describedby="'+id+'-help '+id+'-status">'+
+    US_STATES.map(function(s){return '<option value="'+s[0]+'"'+(state && state.code===s[0]?' selected':'')+'>'+s[1]+' ('+s[0]+')</option>';}).join('')+
+    '<option value="OTHER"'+(!state?' selected':'')+'>Outside these 50 states / other jurisdiction</option></select></div>'+
+    (!state ? textField("jurisdictionOther","Jurisdiction name","e.g. District of Columbia") : '')+
+    '<p class="note" id="'+id+'-help">Choose where you are driving, even if your license is from another state. Change this before a stop when crossing state lines. Your choice is saved.</p>'+
+    '<p id="'+id+'-status" role="status">'+(pack ? esc(pack.name)+' traffic-stop pack — legal review pending.' : esc(drivingStateLabel())+' — Core-Only traffic-stop guidance. No state-specific pack is available; Indiana-specific advice is off.')+'</p>'+
+    '<p class="note">State selection does not load the full statutory-code archive. Traffic-law coverage varies by state.</p></section>';
+}
+document.addEventListener("change",function(e){
+  var el=e.target;
+  if(!el.matches || !el.matches("[data-driving-state]")) return;
+  if(stop && !stop.endedAt){ render(); return; } // keep the active encounter's legal context
+  var chosen=US_STATES.filter(function(s){return s[0]===el.value;})[0];
+  if(!chosen && el.value!=="OTHER") return;
+  if(typeof siren!=="undefined" && siren.countdown) sirenCancelCountdown("driving state changed");
+  profile.jurisdiction=chosen && chosen[0]==="IN" ? "Indiana" : "Another state";
+  profile.jurisdictionOther=chosen && chosen[0]!=="IN" ? chosen[1] : "";
+  profileEditedThisSession=true;
+  saveProfileNow(false);
+  var id=el.id, top=$("main").scrollTop;
+  render();
+  $("main").scrollTop=top;
+  var replacement=$(id);if(replacement)replacement.focus({preventScroll:true});
+});
+/* Exact name/code matching preserves old profiles and prevents guessed packs. */
+function statePackFor(){
+  var state=selectedDrivingState();
+  return state ? STATE_PACKS[state.code] || null : null;
+}
+function isCoreOnly(){ return !statePackFor(); }
+function coreOnlyStateName(){ return drivingStateLabel(); }
 /* E4 advisory: the Indiana numbers only inside the Indiana pack.
    Outside it, a clearly-labelled Core-Only notice with NO Indiana
    numbers and NO claim about the other state's law — the driver is
@@ -3991,9 +4035,7 @@ function textField(key, label, placeholder, type){
 }
 var steps = [
  {id:"state", title:"Where do you drive?", body:function(){
-    return opts("jurisdiction",[["Indiana","Indiana"],["Another state","Another state"]]) +
-      (profile.jurisdiction==="Another state" ? textField("jurisdictionOther","Which state?","e.g. Ohio") : "") +
-      '<p class="note">StopSpeak is Indiana-first: only Indiana has a state pack (certified-test consequences, firearm disclosure, and the statutes behind them — see About). Any other state runs in Core-Only mode: the generic lines still work, but Indiana-specific lines are switched off and the app says so on the Ready screen. Nothing about another state\'s law is guessed.</p>';
+    return drivingStatePickerHtml("interview");
   }},
  {id:"language", title:"Language / Idioma", body:function(){
     return opts("language",[["en","English"],["es","Español"]]) +
@@ -5529,6 +5571,7 @@ function render(){
         '</p>' +
       '<div class="menu compact" style="margin:0 0 16px;padding:0"><button type="button" class="menu-btn" data-act="walking-open">Walking safety — outside the car</button></div>' +
       dashboardControlsHtml() +
+      drivingStatePickerHtml("dashboard") +
       coreOnlyBannerHtml() +
       '<div class="box opening ready-opening"><span class="ready-quote">“'+esc(openingLine())+'”</span><button type="button" class="hear-btn" data-act="hear-opening" aria-label="'+esc(tr("hearItLabel"))+'" title="'+esc(tr("hearItLabel"))+'">'+ICO.speaker+'</button></div>' +
       '<div class="menu compact"><button type="button" class="menu-btn" data-act="checkin-intro-open">Check-in method choices</button><button type="button" class="menu-btn" data-act="edit-voice">Voice & speaking — ' + esc(selectedVoiceLabel()) + '</button></div>' +
@@ -7418,7 +7461,7 @@ setInterval(function(){
 }, 1000);
 function fallbackLocation(s){
   s.locationState = profile.locationPerm === "off" ? "off" : "simulated";
-  s.locationText = (profile.jurisdictionOther || profile.jurisdiction) + " (simulated)";
+  s.locationText = drivingStateLabel() + " (simulated)";
 }
 function requestLocation(s){
   if(profile.locationPerm === "off") return;
@@ -7724,7 +7767,7 @@ function startStop(how){
     notSafeFlippedAt:0, notSafePromptAt:0, notSafePromptShown:false, notSafeLastResponseAt:0, notSafeTimerId:null,
     duressActive:false, duressAt:0, duressMethod:"", c1Confirmed:false, c2Confirmed:false,
     locationState: profile.locationPerm === "off" ? "off" : "finding",
-    locationText:(profile.jurisdictionOther || profile.jurisdiction) + " (simulated)"};
+    locationText:drivingStateLabel() + " (simulated)"};
   var s = stop;
   if(fromDashcam){
     if(dashcam.simTimer){ clearInterval(dashcam.simTimer); dashcam.simTimer = null; }
@@ -9363,8 +9406,8 @@ function setupStepErrorFor(id){
   function emailOk(v){ return has(v) && v.indexOf("@") > 0; }
   switch(id){
     case "state":
-      if(p.jurisdiction === "Another state" && !has(p.jurisdictionOther))
-        return vmsg("Which state? Type the state to continue.", "¿Qué estado? Escriba el estado para continuar.");
+      if(!selectedDrivingState() && !has(p.jurisdictionOther))
+        return vmsg("Select a state, or enter your other jurisdiction to continue.", "Seleccione un estado o escriba su otra jurisdicción para continuar.");
       return "";
     case "licenseLoc":
       if(p.licenseLoc === "other" && !has(p.licenseLocOther))
