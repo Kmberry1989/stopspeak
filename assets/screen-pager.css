@@ -1,0 +1,34 @@
+/* Fixed-height reading pages: content flows onward instead of being shrunk. */
+main.paged-main{display:flex!important;flex-direction:column;gap:8px;overflow:hidden!important;scrollbar-gutter:auto;position:relative}
+.paged-viewport{flex:1;min-height:0;width:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
+.paged-flow{height:100%;width:100%;column-width:var(--screen-page-width,100vw);column-gap:24px;column-fill:auto;overflow-wrap:anywhere}
+.paged-flow .screen-content{display:contents!important}
+.paged-flow .audio-panel{position:static!important;width:100%;margin:0 0 12px}
+.paged-flow h1,.paged-flow h2,.paged-flow h3,.paged-flow label{break-after:avoid-column}
+.paged-flow p{orphans:2;widows:2}
+.paged-flow .field,.paged-flow button,.paged-flow a.menu-btn,.paged-flow .timer-row,.paged-flow .voice-row,.paged-flow summary{break-inside:avoid-column}
+.paged-flow .box,.paged-flow .says-box,.paged-flow .watch-box,.paged-flow .amb-box{break-inside:auto;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.paged-flow .opts,.paged-flow .menu,.paged-flow .toggles,.paged-flow .chips,.paged-flow .audio-switches{display:block!important}
+.paged-flow .opts>*,.paged-flow .menu>*,.paged-flow .toggles>*,.paged-flow .chips>*,.paged-flow .audio-switches>*{margin-bottom:8px}
+.paged-flow .toggles>button,.paged-flow .chips>button{width:100%}
+.paged-flow .ready-opening{display:block}
+.paged-flow .ready-quote{display:block}
+.paged-flow .hear-btn{margin-top:10px}
+.screen-page-nav{flex:1 0 100%;display:flex;align-items:center;gap:8px;min-width:0;order:-1}
+.screen-page-nav[hidden],.screen-page-nav [hidden]{display:none!important}
+.screen-page-nav button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-weight:700;padding:7px 12px;font-size:16px;flex:none}
+.screen-page-nav button:disabled{opacity:.4;cursor:default}
+.screen-page-count{text-align:center;flex:1;min-width:0;font-size:14px;font-weight:700}
+.screen-page-nav .page-guidance{width:44px;padding:5px;font-size:24px}
+.setup-page-nav{min-height:22px}
+.setup-page-nav .screen-page-count{text-align:right}
+.screen-fixed-cancel{flex:1 0 100%;order:-2}
+.screen-fixed-cancel button{width:100%;min-height:48px;padding:8px}
+.screen-recording-warning{flex:none;margin:0;font-size:14px;line-height:1.3;color:var(--rec);font-weight:700}
+footer:has(.screen-page-nav){flex-wrap:wrap}
+/* Preserve a readable escape hatch for a widget taller than the whole viewport. */
+@media(min-width:1000px){.paged-flow .audio-switches{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.screen-jurisdiction{flex:none;margin:0;color:var(--amber-ink);background:var(--amber);border-radius:8px;padding:4px 8px;font-size:14px;font-weight:700}
+
+.paged-flow details.collapse{overflow:visible;break-inside:auto}

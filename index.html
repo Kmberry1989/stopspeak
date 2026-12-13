@@ -470,6 +470,7 @@ footer>.btn{min-width:0}
  footer .btn{padding:10px 12px}
 }
 </style>
+<link rel="stylesheet" href="assets/screen-pager.css">
 </head>
 <body>
 <div class="app">
@@ -486,6 +487,7 @@ footer>.btn{min-width:0}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="assets/screen-pager.js"></script>
 <script>
 "use strict";
 var $ = function(id){ return document.getElementById(id); };
@@ -4587,6 +4589,7 @@ function intakeVoiceListen(){
       if(!command){intakeVoice.message='No answer changed. Say only “yes” or “no”, or tap an answer.';intakeVoiceQueue();return;}
       if(command==="next"){
         if(intakeVoice.answeredKey!==target.key){intakeVoice.message='Please answer “yes” or “no” first, or tap Next yourself.';intakeVoiceQueue();return;}
+        if(window.ScreenPager && window.ScreenPager.handle("next")){intakeVoiceQueue();return;}
         var next=document.querySelector('[data-act="settings-done"]') || document.querySelector('#footer [data-act="next"]');
         if(next && !next.disabled){next.click();intakeVoiceQueue();}return;
       }
@@ -4700,6 +4703,7 @@ function intakeInstructions(){
   return "";
 }
 function setScreen(where, pct, mainHtml, footerHtml){
+  if(window.ScreenPager)ScreenPager.dispose();
   intakeVoiceStop();
   if(view.name!=="setup")intakeVoice.answeredKey="";
   if(leafletMap){ try{ leafletMap.remove(); }catch(e){} leafletMap = null;
@@ -4750,6 +4754,10 @@ function setScreen(where, pct, mainHtml, footerHtml){
   intakeVoiceQueue();
   var h = $("main").querySelector("h1");
   if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}); }
+  if(window.ScreenPager)ScreenPager.mount({main:$("main"),footer:$("footer"),screen:view.name,
+    key:view.name+":"+(view.id||view.group||"")+":"+(view.name==="live" && stop?stop.startedAt:""),language:profile.language,
+    context:["ready","live"].indexOf(view.name)>=0 && isCoreOnly()?coreOnlyStateName()+" · Core-Only guidance":"",
+    signature:view.name==="live"?JSON.stringify([response.line,response.does,!!view.gate,!!view.e3gate,pendingAmb && pendingAmb.id]):""});
 }
 var LABEL_ES = {"Back":"Atrás","Next":"Siguiente","Back to stop":"Volver a la detención",
   "Back to log":"Volver al registro","Done":"Listo","Ready":"Listo"};
@@ -5761,7 +5769,7 @@ function render(){
       earlyWatchHtml() +
       e3GateHtml() +
       quickTextHtml() +
-      (!proto && response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
+      (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
         'Tap Alert contact below.</p>' : "") +
@@ -5770,7 +5778,7 @@ function render(){
         '<button type="button" data-act="toggle-text" aria-pressed="'+document.body.classList.contains("largetext")+'">'+tr("largeText")+'</button>' +
         '<button type="button" data-act="repeat">'+tr("repeat")+'</button>' +
       '</div>' +
-      (view.gate ? '<div class="opts two">' +
+      (view.gate ? '<h2 class="decision-heading">Certified chemical test — answer the officer yourself</h2><div class="opts two">' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said YES to certified test">I say yes</button>' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said NO to certified test">I say no</button></div>' : "") +
       (view.gate || view.e3gate ? "" : '<div class="menu compact">' +
