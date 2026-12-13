@@ -4710,7 +4710,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
   var guided = ["interview","setup","practice","checkin-intro"].indexOf(view.name)>=0;
   var previousAudioPanel=$("intakeAudioPanel");if(previousAudioPanel)intakePanelOpen=previousAudioPanel.open;
   var app=document.querySelector(".app");app.dataset.screen=view.name;app.classList.toggle("guided",guided);
-  $("main").innerHTML = guided ? intakeAudioControls()+intakeVoiceControlsHtml()+'<div class="screen-content">'+mainHtml+'</div>' : mainHtml;
+  $("main").innerHTML = guided ? intakeAudioControls()+'<div class="screen-content">'+mainHtml+intakeVoiceControlsHtml()+'</div>' : mainHtml;
   if(guided){$("intakeAudioPanel").addEventListener("toggle",function(){if(this.isConnected)intakePanelOpen=this.open;});updateIntakeAudioUI();}
   var audioKey=guided ? view.name+":"+(view.id||"")+":"+(view.name==="practice"?practice.step:"") : "";
   if(audioKey!==intakeAudioKey){
@@ -9633,7 +9633,7 @@ document.addEventListener("click", function(e){
     profile.interviewVoice=profile.interviewVoice==="on"?"off":"on";
     intakeVoice.armed=profile.interviewVoice==="on";
     intakeVoiceStop(profile.interviewVoice==="on"?"Voice answers On. Listening starts only on a single yes/no question.":"Voice answers Off. Tap or type to continue.");
-    saveProfileNow(false);render();return;
+    saveProfileNow(false);render();var voiceToggle=document.querySelector('[data-act="intake-voice-toggle"]');if(voiceToggle)voiceToggle.focus({preventScroll:true});return;
   }
   if(act==="intake-voice-listen"){
     if(profile.interviewVoice!=="on")return;
