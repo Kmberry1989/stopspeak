@@ -5769,7 +5769,7 @@ function render(){
       earlyWatchHtml() +
       e3GateHtml() +
       quickTextHtml() +
-      (!proto && response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
+      (response.does ? '<p class="does"><b>'+tr("youDo")+'</b> '+esc(response.does)+'</p>' : "") +
       (stop.alertDue ? '<p class="does"><b>Alert due:</b> ' +
         (stop.alertDue === "long" ? "over 15 minutes. " : "") +
         'Tap Alert contact below.</p>' : "") +
@@ -5778,7 +5778,7 @@ function render(){
         '<button type="button" data-act="toggle-text" aria-pressed="'+document.body.classList.contains("largetext")+'">'+tr("largeText")+'</button>' +
         '<button type="button" data-act="repeat">'+tr("repeat")+'</button>' +
       '</div>' +
-      (view.gate ? '<div class="opts two">' +
+      (view.gate ? '<h2 class="decision-heading">Certified chemical test — answer the officer yourself</h2><div class="opts two">' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said YES to certified test">I say yes</button>' +
         '<button type="button" class="opt" data-act="gate" data-value="Driver said NO to certified test">I say no</button></div>' : "") +
       (view.gate || view.e3gate ? "" : '<div class="menu compact">' +
