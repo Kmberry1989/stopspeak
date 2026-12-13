@@ -4606,7 +4606,7 @@ function intakeVoiceListen(){
       var reason=event.error;
       intakeVoiceStop(reason==="not-allowed" || reason==="service-not-allowed" ? "Microphone or speech permission was denied. Tap answers, or allow microphone access and choose Listen for an answer." : reason==="no-speech" ? "No answer heard. Tap Listen for an answer to try again, or use the buttons." : "Voice recognition could not continue. Check your microphone/network, then tap Listen for an answer or use the buttons.");
     };
-    rec.onend=function(){if(!current())return;intakeVoice.rec=null;intakeVoice.active=false;clearTimeout(intakeVoice.limit);intakeVoice.message="Listening ended. Tap Listen for an answer to try again, or use the buttons.";updateIntakeVoiceUI();};
+    rec.onend=function(){if(!current())return;intakeVoice.armed=false;intakeVoice.rec=null;intakeVoice.active=false;clearTimeout(intakeVoice.limit);intakeVoice.message="Listening ended. Tap Listen for an answer to try again, or use the buttons.";updateIntakeVoiceUI();};
     rec.start();
     intakeVoice.limit=setTimeout(function(){if(current()){intakeVoice.armed=false;intakeVoiceStop("Listening paused after 15 seconds. Tap Listen for an answer to try again.");}},15000);
   }catch(e){intakeVoice.armed=false;intakeVoiceStop("Voice recognition could not start. You can still tap every answer.");}
@@ -4693,7 +4693,7 @@ function intakeInstructions(){
   if(view.name==="setup"){
     var st=visibleSteps()[stepIndex(view.id)];
     var target=intakeVoiceTarget();
-    if(st && target && profile.interviewVoice==="on")return stepTitle(st)+". Yes: "+target.yes.textContent.trim()+". No: "+target.no.textContent.trim()+". Say yes or no, then say next to continue. You can also tap an answer.";
+    if(st && target && profile.interviewVoice==="on" && intakeVoice.armed)return stepTitle(st)+". Yes: "+target.yes.textContent.trim()+". No: "+target.no.textContent.trim()+". Say yes or no, then say next to continue. You can also tap an answer.";
     return st ? stepTitle(st)+". Choose an option or enter your answer below. Optional questions can be left blank. Select Next when you are ready. You can edit your answers later in Settings and interview." : "";
   }
   if(view.name==="practice") return "Practice only. Choose an officer line to read aloud, or hear a fictional officer example. Then tap Hear StopSpeak reply. No microphone is used to listen to your reading.";

@@ -42,7 +42,7 @@ test('Unsupported and failing speech services preserve tap-only operation',()=>{
 });
 test('No speech, network errors, and normal end expose retry feedback without unbounded restart',()=>{
  for(const error of ['no-speech','network']){const {c,instances}=harness();c.intakeVoiceListen();instances[0].onerror({error});assert.equal(c.intakeVoice.rec,null);assert.equal(c.intakeVoice.armed,false)}
- const {c,instances}=harness();c.intakeVoiceListen();instances[0].onend();assert.equal(c.intakeVoice.active,false);assert.equal(c.intakeVoice.rec,null);assert.match(c.intakeVoice.message,/Listening ended/);
+ const {c,instances}=harness();c.intakeVoiceListen();instances[0].onend();assert.equal(c.intakeVoice.armed,false);assert.equal(c.intakeVoice.active,false);assert.equal(c.intakeVoice.rec,null);assert.match(c.intakeVoice.message,/Listening ended/);
 });
 test('Hidden page and navigation invalidate callbacks; listening has a finite timeout',()=>{
  const {c,instances,events,result,timers,buttons}=harness();c.intakeVoiceListen();assert.equal(timers.size,1);c.document.hidden=true;events.visibilitychange();assert.equal(c.intakeVoice.armed,false);result('yes',true,instances[0]);assert.equal(buttons[0].clicks,undefined);assert.equal(timers.size,0);
@@ -51,4 +51,10 @@ test('Hidden page and navigation invalidate callbacks; listening has a finite ti
 });
 test('Narration cancels recognition and only its completion can queue the next listening window',()=>{
  const source=html.slice(html.indexOf('function cancelIntakeAudio('),html.indexOf('function intakeAudioControls('));assert.match(source,/function cancelIntakeAudio\(message\)\{\s*intakeVoiceStop\(\)/);assert.match(source,/u\.onend=[\s\S]*?intakeVoiceQueue\(\)/);
+});
+
+test('Paused saved voice preference never gives a false spoken listening cue',()=>{
+ const {c}=harness();c.visibleSteps=()=>[{}];c.stepIndex=()=>0;c.stepTitle=()=>"Share your location?";
+ vm.runInContext(html.slice(html.indexOf('function intakeInstructions(){'),html.indexOf('function setScreen(')),c);
+ c.intakeVoice.armed=false;assert.ok(!c.intakeInstructions().includes('Say yes or no'));c.intakeVoice.armed=true;assert.ok(c.intakeInstructions().includes('Say yes or no'));
 });
