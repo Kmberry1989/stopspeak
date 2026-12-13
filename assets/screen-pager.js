@@ -86,7 +86,7 @@
     if(s.nav.hidden!==hide){s.nav.hidden=hide;s.count=pageCount(s.flow.scrollWidth,s.stride);}
     var destination=s.page;
     if(s.urgent){destination=columnFor(guidanceNode());s.urgent=false;}
-    else if(document.activeElement && s.flow.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))destination=columnFor(document.activeElement);
+    else if(document.activeElement && s.flow.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT|SUMMARY|BUTTON|A)$/.test(document.activeElement.tagName))destination=columnFor(document.activeElement);
     show(destination,false);
   }
   function show(index,focus){

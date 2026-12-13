@@ -30,3 +30,5 @@ footer:has(.screen-page-nav){flex-wrap:wrap}
 @media(min-width:1000px){.paged-flow .audio-switches{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .screen-jurisdiction{flex:none;margin:0;color:var(--amber-ink);background:var(--amber);border-radius:8px;padding:4px 8px;font-size:14px;font-weight:700}
+
+.paged-flow details.collapse{overflow:visible;break-inside:auto}
