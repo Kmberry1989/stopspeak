@@ -73,6 +73,7 @@ h1:focus{outline:none}
   box-shadow:inset 0 0 0 2px var(--teal-deep)}
 .menu-btn{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .menu-btn::after{content:"›";font-size:26px;color:var(--muted)}
+.interview-voice{padding:14px;margin-bottom:12px}.interview-voice p{margin:8px 0}.interview-voice summary{cursor:pointer;min-height:28px}
 .field{margin-top:12px}
 .field label{display:block;font-weight:700;margin-bottom:5px}
 .field input,.field textarea{width:100%;border:2px solid var(--line);border-radius:12px;
@@ -766,7 +767,7 @@ var profile = {
   recordQuality:"standard", recordingDisclosure:"yes",
   /* v12aq prototype: movable preview + pinned strip + encounter record.
      Private Setup toggle, default OFF until Kyle phone-tests it. */
-  movablePreview:"on", previewCorner:"top-right", repeatInterview:"auto", interviewSpeech:"on", interviewClicks:"on", tutorialSeen:"off",
+  movablePreview:"on", previewCorner:"top-right", repeatInterview:"auto", interviewSpeech:"on", interviewClicks:"on", interviewVoice:"off", tutorialSeen:"off",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
   contactName2:"", contactPhone2:"",
@@ -808,7 +809,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
-  "recordQuality","recordingDisclosure","movablePreview","previewCorner","repeatInterview","interviewSpeech","interviewClicks","tutorialSeen","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "recordQuality","recordingDisclosure","movablePreview","previewCorner","repeatInterview","interviewSpeech","interviewClicks","interviewVoice","tutorialSeen","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
   "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
   "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
@@ -936,6 +937,7 @@ function selectedVoiceLabel(){
 function settingsHtml(){
   var available = visibleSteps();
   var h = '<h1>Settings & interview</h1><p class="sub">Change any saved answer. Optional questions appear when their related choices are enabled.</p>' +
+    intakeVoiceControlsHtml() +
     drivingStatePickerHtml("settings") +
     '<div class="box"><h2>Voice & speaking</h2><p id="settingsVoice">' + esc(selectedVoiceLabel()) + '</p><p>Speed: ' + baseSpeechRate().toFixed(2) + '×</p>' +
     '<div class="menu"><button type="button" class="menu-btn" data-act="settings-step" data-step="voice">Change voice</button>' +
@@ -4516,6 +4518,105 @@ function stepIndex(id){
 // Intake audio is independent of encounter speech and never reads saved field values.
 var intakeAudioKey = "", intakeAudioUnlocked = false, intakeAudioTimer = null, intakeAudioContext = null;
 var intakePanelOpen=false, intakeAudioState="idle", intakeAudioMessage="Choose Read instructions to hear this screen.", intakeSpeechToken=0;
+/* BEGIN OPTIONAL INTERVIEW VOICE */
+// Session arming is deliberately separate from the saved preference.
+var intakeVoice={rec:null,token:0,timer:null,limit:null,active:false,armed:false,busy:false,answeredKey:"",message:"Voice answers On. Tap Listen for an answer to start on this visit."};
+function intakeVoiceTarget(){
+  if(view.name!=="setup")return null;
+  var buttons=Array.prototype.slice.call(document.querySelectorAll('#main .screen-content [data-act="opt"]'));
+  if(buttons.length!==2 || buttons[0].dataset.field!==buttons[1].dataset.field)return null;
+  var yes=buttons.filter(function(b){return b.dataset.value==="yes" || b.dataset.value==="on";})[0];
+  var no=buttons.filter(function(b){return b.dataset.value==="no" || b.dataset.value==="off";})[0];
+  if(!yes || !no)return null;
+  return {key:view.id,field:yes.dataset.field,yes:yes,no:no};
+}
+function intakeVoiceCommand(text){
+  var s=String(text||"").trim().toLowerCase().replace(/[.,!?¿¡]/g,"").replace(/\s+/g," ");
+  if(["yes","yes please","yep","sí","si"].indexOf(s)>=0)return "yes";
+  if(["no","no thanks","no thank you","nope"].indexOf(s)>=0)return "no";
+  if(["next","next question","siguiente"].indexOf(s)>=0)return "next";
+  return "";
+}
+function intakeVoiceControlsHtml(){
+  if(["interview","setup","settings"].indexOf(view.name)<0)return "";
+  var on=profile.interviewVoice==="on", supported=!!hfCtor();
+  return '<section class="box interview-voice" aria-label="Optional interview voice answers"><button type="button" class="audio-switch" style="width:100%" role="switch" aria-checked="'+on+'" data-act="intake-voice-toggle"'+(!supported?' disabled':'')+'><span>Answer by voice (optional)</span><span class="audio-state">'+(on?'On':'Off')+'</span></button><p id="intakeVoiceStatus" role="status" aria-live="polite">'+esc(supported?intakeVoice.message:'Voice answers are unavailable in this browser. You can still tap every answer.')+'</p>'+(!on?'':'<div class="audio-actions"><button type="button" data-act="intake-voice-listen"'+(!supported || !on?' disabled':'')+'>Listen for an answer</button><button type="button" data-act="intake-voice-pause" disabled>Pause listening</button></div>')+'<details><summary>How voice answers work</summary><p class="note">Off by default. For a single yes/no question, say “yes” or “no”, then “next” to continue. Questions with several choices or text still use tapping or typing. Your browser may process speech online. StopSpeak saves your selected answer, not interview audio or a transcript.</p></details></section>';
+}
+function updateIntakeVoiceUI(){
+  var status=$("intakeVoiceStatus");if(!status)return;
+  var t=intakeVoiceTarget(), on=profile.interviewVoice==="on";
+  if(!hfCtor())status.textContent="Voice answers are unavailable in this browser. You can still tap every answer.";
+  else if(!on)status.textContent="Voice answers Off. Tap or type to continue.";
+  else if(profile.microphoneInput==="off")status.textContent="Your dashboard microphone is Off. Turn it On there to use optional voice answers.";
+  else if(!t)status.textContent="Voice answers On. This screen needs tapping or typing. Listening is paused until a single yes/no question.";
+  else status.textContent=intakeVoice.message;
+  var start=document.querySelector('[data-act="intake-voice-listen"]'), pause=document.querySelector('[data-act="intake-voice-pause"]');
+  if(start)start.disabled=!hfCtor() || !on || !t || profile.microphoneInput==="off" || intakeVoice.active;
+  if(pause)pause.disabled=!intakeVoice.active && !intakeVoice.rec && !intakeVoice.armed;
+}
+function intakeVoiceStop(message){
+  clearTimeout(intakeVoice.timer);clearTimeout(intakeVoice.limit);intakeVoice.token++;
+  var rec=intakeVoice.rec;intakeVoice.rec=null;intakeVoice.active=false;
+  if(rec){try{rec.abort();}catch(e){}}
+  if(message)intakeVoice.message=message;
+  updateIntakeVoiceUI();
+}
+function intakeVoiceCanListen(){
+  return profile.interviewVoice==="on" && intakeVoice.armed && !intakeVoice.busy && profile.microphoneInput!=="off" && !document.hidden && !(stop && !stop.endedAt) && !!intakeVoiceTarget() && intakeAudioState!=="reading" && intakeAudioState!=="starting";
+}
+function intakeVoiceQueue(){
+  clearTimeout(intakeVoice.timer);
+  if(intakeVoiceCanListen())intakeVoice.timer=setTimeout(intakeVoiceListen,500);
+  updateIntakeVoiceUI();
+}
+function intakeVoiceListen(){
+  if(!intakeVoiceCanListen() || intakeVoice.rec)return;
+  var Ctor=hfCtor(), target=intakeVoiceTarget();if(!Ctor)return;
+  var token=++intakeVoice.token, rec;
+  function current(){return token===intakeVoice.token && intakeVoice.rec===rec && view.name==="setup" && view.id===target.key && !document.hidden;}
+  try{
+    rec=new Ctor();intakeVoice.rec=rec;rec.lang=profile.language==="es"?"es-ES":"en-US";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
+    intakeVoice.message="Starting microphone… You may be asked for permission.";updateIntakeVoiceUI();
+    rec.onstart=function(){if(!current())return;intakeVoice.active=true;intakeVoice.message='Listening… Say “yes” or “no”. Say “next” after answering to continue.';updateIntakeVoiceUI();};
+    rec.onresult=function(event){
+      if(!current() || !intakeVoiceCanListen())return;
+      var words=[];for(var i=event.resultIndex||0;i<event.results.length;i++)if(event.results[i].isFinal)words.push(event.results[i][0].transcript);
+      if(!words.length)return;
+      var command=intakeVoiceCommand(words.join(" "));
+      intakeVoiceStop();
+      if(!command){intakeVoice.message='No answer changed. Say only “yes” or “no”, or tap an answer.';intakeVoiceQueue();return;}
+      if(command==="next"){
+        if(intakeVoice.answeredKey!==target.key){intakeVoice.message='Please answer “yes” or “no” first, or tap Next yourself.';intakeVoiceQueue();return;}
+        var next=document.querySelector('[data-act="settings-done"]') || document.querySelector('#footer [data-act="next"]');
+        if(next && !next.disabled){next.click();intakeVoiceQueue();}return;
+      }
+      var button=command==="yes"?target.yes:target.no;
+      var label=button.textContent.trim();
+      intakeVoice.answeredKey=target.key;intakeVoice.busy=true;
+      button.click(); // share the same validation and permission flow as a tap
+      intakeVoice.busy=false;
+      var text=(command==="yes"?(profile.language==="es"?"Sí":"Yes"):"No")+" — "+label+". "+(profile.language==="es"?'Diga siguiente para continuar, o cambie su respuesta.':'Say next to continue, or say yes or no to change your answer.');
+      intakeVoice.message=text;updateIntakeVoiceUI();
+      if(view.name==="setup" && view.id===target.key && profile.interviewSpeech!=="off")intakeSay(text);
+      else intakeVoiceQueue();
+    };
+    rec.onerror=function(event){
+      if(!current())return;
+      intakeVoice.armed=false;
+      var reason=event.error;
+      intakeVoiceStop(reason==="not-allowed" || reason==="service-not-allowed" ? "Microphone or speech permission was denied. Tap answers, or allow microphone access and choose Listen for an answer." : reason==="no-speech" ? "No answer heard. Tap Listen for an answer to try again, or use the buttons." : "Voice recognition could not continue. Check your microphone/network, then tap Listen for an answer or use the buttons.");
+    };
+    rec.onend=function(){if(!current())return;intakeVoice.rec=null;intakeVoice.active=false;clearTimeout(intakeVoice.limit);intakeVoice.message="Listening ended. Tap Listen for an answer to try again, or use the buttons.";updateIntakeVoiceUI();};
+    rec.start();
+    intakeVoice.limit=setTimeout(function(){if(current()){intakeVoice.armed=false;intakeVoiceStop("Listening paused after 15 seconds. Tap Listen for an answer to try again.");}},15000);
+  }catch(e){intakeVoice.armed=false;intakeVoiceStop("Voice recognition could not start. You can still tap every answer.");}
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden){intakeVoice.armed=false;intakeVoiceStop("Listening paused when the app was hidden. Tap Listen for an answer to resume.");}
+});
+window.addEventListener("pagehide",function(){intakeVoice.armed=false;intakeVoiceStop();});
+/* END OPTIONAL INTERVIEW VOICE */
+
 function updateIntakeAudioUI(){
   var panel=$("intakeAudioPanel"); if(!panel) return;
   [["intake-narration","interviewSpeech"],["intake-clicks","interviewClicks"]].forEach(function(pair){
@@ -4527,6 +4628,7 @@ function updateIntakeAudioUI(){
   panel.querySelector('[data-act="intake-stop"]').disabled=intakeAudioState!=="reading" && intakeAudioState!=="starting";
 }
 function cancelIntakeAudio(message){
+  intakeVoiceStop();
   clearTimeout(intakeAudioTimer);intakeSpeechToken++;
   if(window.speechSynthesis) window.speechSynthesis.cancel();
   intakeAudioState="idle";
@@ -4552,8 +4654,8 @@ function intakeTone(welcome){
 }
 function intakeSay(text, officer, manual){
   cancelIntakeAudio();
-  if(profile.interviewSpeech === "off" && !manual){intakeAudioMessage="Spoken guidance is off. Read instructions is still available.";updateIntakeAudioUI();return;}
-  if(!window.speechSynthesis || !window.SpeechSynthesisUtterance){intakeAudioMessage="This browser cannot read aloud. The instructions remain on screen.";updateIntakeAudioUI();return;}
+  if(profile.interviewSpeech === "off" && !manual){intakeAudioMessage="Spoken guidance is off. Read instructions is still available.";updateIntakeAudioUI();intakeVoiceQueue();return;}
+  if(!window.speechSynthesis || !window.SpeechSynthesisUtterance){intakeAudioMessage="This browser cannot read aloud. The instructions remain on screen.";updateIntakeAudioUI();intakeVoiceQueue();return;}
   var token=intakeSpeechToken;
   try{
     var u=new SpeechSynthesisUtterance(text), v=chosenVoice();
@@ -4565,10 +4667,10 @@ function intakeSay(text, officer, manual){
     u.rate=baseSpeechRate();
     intakeAudioState="starting";intakeAudioMessage="Starting voice…";updateIntakeAudioUI();
     u.onstart=function(){if(token!==intakeSpeechToken)return;intakeAudioState="reading";intakeAudioMessage=officer?"Playing fictional officer example…":"Reading instructions…";updateIntakeAudioUI();};
-    u.onend=function(){if(token!==intakeSpeechToken)return;intakeAudioState="idle";intakeAudioMessage="Finished reading. You can replay whenever you like.";updateIntakeAudioUI();};
-    u.onerror=function(){if(token!==intakeSpeechToken)return;intakeAudioState="idle";intakeAudioMessage="Voice could not play. Check device volume and try Read instructions again.";updateIntakeAudioUI();};
+    u.onend=function(){if(token!==intakeSpeechToken)return;intakeAudioState="idle";intakeAudioMessage="Finished reading. You can replay whenever you like.";updateIntakeAudioUI();intakeVoiceQueue();};
+    u.onerror=function(){if(token!==intakeSpeechToken)return;intakeAudioState="idle";intakeAudioMessage="Voice could not play. Check device volume and try Read instructions again.";updateIntakeAudioUI();intakeVoiceQueue();};
     window.speechSynthesis.speak(u);
-  }catch(e){intakeAudioState="idle";intakeAudioMessage="Voice is unavailable. You can continue using the text.";updateIntakeAudioUI();}
+  }catch(e){intakeAudioState="idle";intakeAudioMessage="Voice is unavailable. You can continue using the text.";updateIntakeAudioUI();intakeVoiceQueue();}
 }
 function intakeAudioControls(){
   var summary="Guidance "+(profile.interviewSpeech==="off"?"Off":"On")+" · Clicks "+(profile.interviewClicks==="off"?"Off":"On");
@@ -4590,12 +4692,16 @@ function intakeInstructions(){
   if(view.name==="interview") return "Welcome to StopSpeak. A little preparation can make the next step feel familiar. Choose a short practice stop or start your guided interview. You can change every answer later.";
   if(view.name==="setup"){
     var st=visibleSteps()[stepIndex(view.id)];
+    var target=intakeVoiceTarget();
+    if(st && target && profile.interviewVoice==="on")return stepTitle(st)+". Yes: "+target.yes.textContent.trim()+". No: "+target.no.textContent.trim()+". Say yes or no, then say next to continue. You can also tap an answer.";
     return st ? stepTitle(st)+". Choose an option or enter your answer below. Optional questions can be left blank. Select Next when you are ready. You can edit your answers later in Settings and interview." : "";
   }
   if(view.name==="practice") return "Practice only. Choose an officer line to read aloud, or hear a fictional officer example. Then tap Hear StopSpeak reply. No microphone is used to listen to your reading.";
   return "";
 }
 function setScreen(where, pct, mainHtml, footerHtml){
+  intakeVoiceStop();
+  if(view.name!=="setup")intakeVoice.answeredKey="";
   if(leafletMap){ try{ leafletMap.remove(); }catch(e){} leafletMap = null;
     routeLine = null; posMarker = null; }
   scMapReset();
@@ -4604,7 +4710,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
   var guided = ["interview","setup","practice","checkin-intro"].indexOf(view.name)>=0;
   var previousAudioPanel=$("intakeAudioPanel");if(previousAudioPanel)intakePanelOpen=previousAudioPanel.open;
   var app=document.querySelector(".app");app.dataset.screen=view.name;app.classList.toggle("guided",guided);
-  $("main").innerHTML = guided ? intakeAudioControls()+'<div class="screen-content">'+mainHtml+'</div>' : mainHtml;
+  $("main").innerHTML = guided ? intakeAudioControls()+intakeVoiceControlsHtml()+'<div class="screen-content">'+mainHtml+'</div>' : mainHtml;
   if(guided){$("intakeAudioPanel").addEventListener("toggle",function(){if(this.isConnected)intakePanelOpen=this.open;});updateIntakeAudioUI();}
   var audioKey=guided ? view.name+":"+(view.id||"")+":"+(view.name==="practice"?practice.step:"") : "";
   if(audioKey!==intakeAudioKey){
@@ -4641,6 +4747,7 @@ function setScreen(where, pct, mainHtml, footerHtml){
       else authPassword = el.value;
     });
   });
+  intakeVoiceQueue();
   var h = $("main").querySelector("h1");
   if(h){ h.setAttribute("tabindex","-1"); h.focus({preventScroll:true}); }
 }
@@ -9522,6 +9629,19 @@ document.addEventListener("click", function(e){
   if(act==="checkin-choice"){var m=checkinChoices.filter(function(x){return x.field===b.dataset.field;})[0];if(m){profile[m.field]=profile[m.field]==="no"?"yes":"no";saveProfileNow(false);var top=$("main").scrollTop;render();$("main").scrollTop=top;var chosen=document.querySelector('[data-act="checkin-choice"][data-field="'+m.field+'"]');if(chosen)chosen.focus({preventScroll:true});}return;}
   if(act==="checkin-configure"){checkinConfigureFrom=true;setupEditing=true;go("setup",{id:"safeWords"});return;}
   if(act==="checkin-intro-done"){go(checkinIntroFrom==="ready"?"ready":"interview");return;}
+  if(act==="intake-voice-toggle"){
+    profile.interviewVoice=profile.interviewVoice==="on"?"off":"on";
+    intakeVoice.armed=profile.interviewVoice==="on";
+    intakeVoiceStop(profile.interviewVoice==="on"?"Voice answers On. Listening starts only on a single yes/no question.":"Voice answers Off. Tap or type to continue.");
+    saveProfileNow(false);render();return;
+  }
+  if(act==="intake-voice-listen"){
+    if(profile.interviewVoice!=="on")return;
+    intakeVoice.armed=true;cancelIntakeAudio("Instructions paused so you can answer.");intakeVoiceQueue();return;
+  }
+  if(act==="intake-voice-pause"){
+    intakeVoice.armed=false;intakeVoiceStop("Listening paused. Tap Listen for an answer to resume, or turn Answer by voice Off.");return;
+  }
   if(act==="intake-narration" || act==="intake-clicks"){
     var pref=act==="intake-narration"?"interviewSpeech":"interviewClicks";
     profile[pref]=profile[pref]==="off"?"on":"off";
