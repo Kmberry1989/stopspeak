@@ -1,11 +1,14 @@
-/* Computes short audio-window measurements locally. No samples leave this processor. */
+/* Local overlapping-window measurements. No samples leave this processor. */
 class StopSpeakImpulseMetrics extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.samples = 0;
+    this.window = new Float32Array(1024);
+    this.differences = new Float32Array(1024);
+    this.index = 0;
+    this.filled = 0;
+    this.hop = 0;
     this.energy = 0;
     this.differenceEnergy = 0;
-    this.peak = 0;
     this.previous = 0;
   }
   process(inputs, outputs) {
@@ -16,26 +19,30 @@ class StopSpeakImpulseMetrics extends AudioWorkletProcessor {
       const value = samples[i];
       const difference = value - this.previous;
       this.previous = value;
-      this.energy += value * value;
-      this.differenceEnergy += difference * difference;
-      this.peak = Math.max(this.peak, Math.abs(value));
-      this.samples++;
-      if (this.samples === 1024) {
-        const rms = Math.sqrt(this.energy / this.samples);
+      const old = this.window[this.index];
+      this.energy += value * value - old * old;
+      this.differenceEnergy += difference * difference - this.differences[this.index];
+      this.window[this.index] = value;
+      this.differences[this.index] = difference * difference;
+      this.index = (this.index + 1) % this.window.length;
+      this.filled = Math.min(this.filled + 1, this.window.length);
+      this.hop++;
+      // A 256-sample hop prevents a loud impulse straddling two windows
+      // from losing its peak/energy relationship due to window alignment.
+      if (this.filled === this.window.length && this.hop >= 256) {
+        let peak = 0;
+        for (let j = 0; j < this.window.length; j++) peak = Math.max(peak, Math.abs(this.window[j]));
+        const rms = Math.sqrt(Math.max(0, this.energy) / this.window.length);
         this.port.postMessage({
           time: (currentFrame + i + 1) / sampleRate * 1000,
           rms,
-          peak: this.peak,
-          broadband: Math.sqrt(this.differenceEnergy / this.samples) /
+          peak,
+          broadband: Math.sqrt(Math.max(0, this.differenceEnergy) / this.window.length) /
             Math.max(rms, 0.00001),
         });
-        this.samples = 0;
-        this.energy = 0;
-        this.differenceEnergy = 0;
-        this.peak = 0;
+        this.hop = 0;
       }
     }
-    // Outputs stay silent so this analysis never plays the microphone back.
     for (const output of outputs) for (const channel of output) channel.fill(0);
     return true;
   }

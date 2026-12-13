@@ -32,13 +32,14 @@
   .signin-logo,.about-logo{background:radial-gradient(ellipse at center,rgba(0,183,181,.30) 0%,rgba(0,183,181,0) 70%)}
 }
 *{box-sizing:border-box}
-html,body{height:100%}
+html,body{height:100%;width:100%;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--navy);color:var(--ink);overflow:hidden;
   font-family:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.4}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.app{max-width:680px;margin:0 auto;height:100vh;height:100dvh;height:100svh;background:var(--bg);
+.app{width:100%;max-width:1440px;margin:0 auto;height:100vh;height:100dvh;background:var(--bg);
   display:flex;flex-direction:column;box-shadow:0 0 60px rgba(0,0,0,.45)}
 /* v12f: no header bar at all — the header only showed the logo, which the
    sign-in screen already shows large, so it was redundant on every screen.
@@ -289,7 +290,8 @@ footer:has(>.live-strip){flex-wrap:wrap}
 .sc-thumb{font-size:40px;background:none;border:2px solid var(--line);border-radius:12px;width:84px;height:84px}
 .sc-thumb.sel{border-color:#1a7f37;background:#0f3d22}
 .sc-hold{border:2px dashed var(--teal);border-radius:12px;min-height:150px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;margin:10px 0;touch-action:none;user-select:none;-webkit-user-select:none;font-weight:700;font-size:19px}
-.sc-hold.holding{background:#0f3d22}
+.sc-hold.holding{background:var(--teal);color:#002b56;border-style:solid}
+.app[data-screen="walking"] .sc-hold{width:100%;min-height:220px}
 .sc-corner{position:fixed;right:0;bottom:0;width:64px;height:64px;z-index:5;opacity:.02}
 .sc-simmsg{background:#0b1620;border:1px dashed var(--muted);border-radius:8px;padding:8px;font-size:14px;margin:6px 0;white-space:pre-wrap}
 .sc-contactbox{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}
@@ -410,12 +412,68 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
   .menu.compact{grid-template-columns:1fr 1fr}
   .menu .saved-row{grid-column:1 / -1}
 }
+
+/* Responsive shell: no scaled phone column on a laptop, no forced zoom. */
+.app>*{min-width:0}
+main>*{flex-shrink:0}
+.screen-content{min-width:0}
+.app[data-screen="signin"] main{display:block}
+.app[data-screen="signin"] .menu{margin-top:18px;padding-top:0}
+.app[data-screen="signin"] .signin-logo{width:clamp(200px,55vw,300px);margin:0 auto 18px}
+.app[data-screen="signin"] .auth-switch{margin-top:16px}
+footer{flex-wrap:wrap}
+footer>.btn{min-width:0}
+.audio-panel{flex-shrink:0;background:var(--panel);border:2px solid var(--line);border-radius:16px;margin:0 0 18px;min-width:0}
+.audio-panel summary{cursor:pointer;list-style:none;padding:13px 15px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px}
+.audio-panel summary::-webkit-details-marker{display:none}
+.audio-panel summary::after{content:"+";font-size:24px}
+.audio-panel[open] summary::after{content:"−"}
+.audio-summary{display:block;font-size:14px;color:var(--muted);font-weight:400}
+.audio-content{padding:0 14px 14px}
+.audio-switches,.audio-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.audio-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--panel2);font-weight:700;text-align:left;min-height:60px;font-size:16px}
+.audio-switch[aria-checked="true"]{border-color:var(--teal-deep);background:var(--teal);color:#002b56}
+.audio-state{border:1px solid currentColor;border-radius:999px;padding:2px 8px;font-size:14px;white-space:nowrap}
+.audio-actions{margin-top:12px}
+.audio-actions button{min-height:48px;font-size:16px;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--panel2);font-weight:700}
+.audio-actions button:disabled{opacity:.5;cursor:default}
+.audio-status{min-height:22px;font-size:15px;line-height:1.4;margin:10px 0 0;overflow-wrap:anywhere;color:var(--muted)}
+@media(min-width:760px){
+ body{font-size:clamp(18px,1.5vw,24px)}
+ main{padding:28px 32px}
+ h1{font-size:36px}
+ .app[data-screen="signin"] main{padding:30px clamp(30px,8vw,140px)}
+ .app[data-screen="signin"] #authForm{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+ .app[data-screen="signin"] .or{margin:18px 0 8px}
+ .app[data-screen="signin"] .menu{grid-template-columns:1fr 1fr}
+ .app[data-screen="signin"] footer{padding-left:clamp(30px,8vw,140px);padding-right:clamp(30px,8vw,140px)}
+ .app[data-screen="ready"] .menu:not(.compact){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .opt,.menu-btn,.btn{font-size:19px;min-height:60px}
+ .note{font-size:16px}
+}
+.dashboard-controls{margin-bottom:16px}
+.dashboard-controls .audio-switches{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:1000px){
+ .dashboard-controls .audio-switches{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .app.guided main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:32px;align-content:start;align-items:start}
+ .app.guided .screen-content{grid-column:1;grid-row:1}
+ .app.guided .audio-panel{grid-column:2;grid-row:1;position:sticky;top:0}
+ .audio-switches{grid-template-columns:1fr}
+ .app[data-screen="settings"] main{padding-left:clamp(32px,6vw,90px);padding-right:clamp(32px,6vw,90px)}
+}
+@media(max-width:400px){
+ main{padding-left:16px;padding-right:16px}
+ .audio-switches{grid-template-columns:1fr}
+ .opts.two{grid-template-columns:1fr}
+ footer{gap:8px;padding-left:16px;padding-right:16px}
+ footer .btn{padding:10px 12px}
+}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="rec" id="rec"><i></i>REC <span id="recTime">00:00</span></div>
-   <div id="sirenOverlay" class="siren-overlay" hidden><div class="siren-box"><div class="siren-title" id="soundStartTitle">Siren heard</div><p class="siren-count" id="sirenCount">3</p><p>Starting a stop in <span id="sirenCountText">3</span> seconds — recording will begin.</p><p class="note" id="soundStartNote">Cancel if this is not your stop, or not a stop you want recorded.</p><button type="button" class="btn danger siren-cancel" data-act="siren-cancel">Cancel — do not start a stop</button><p class="note" id="sirenVoiceNote"></p></div></div>
+   <div id="sirenOverlay" class="siren-overlay" hidden><div class="siren-box"><div class="siren-title" id="soundStartTitle">Siren heard</div><p class="siren-count" id="sirenCount">5</p><p>Starting a stop in <span id="sirenCountText">5</span> seconds — recording will begin.</p><p class="note" id="soundStartNote">Cancel if this is not your stop, or not a stop you want recorded.</p><button type="button" class="btn danger siren-cancel" data-act="siren-cancel">Cancel — do not start a stop</button><p class="note" id="sirenVoiceNote"></p></div></div>
 
   <div class="progress" aria-hidden="true"><i id="bar"></i></div>
   <main id="main"></main>
@@ -681,7 +739,7 @@ function submitEmailAuth(){
 }
 
 var profile = {
-  jurisdiction:"Indiana", jurisdictionOther:"", audio:"Car speakers",
+  jurisdiction:"Indiana", jurisdictionOther:"", audio:"Car speakers", microphoneInput:"on",
   licenseStatus:"have", licenseLoc:"my wallet", licenseLocOther:"",
   regStatus:"in", regLoc:"the glove box", regLocOther:"",
   medicalShare:"opening", medicalWhat:"", medicalOther:"",
@@ -738,7 +796,7 @@ var PROFILE_KEY = "stopspeak-profile-v1";
 var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus",
   "licenseLoc","licenseLocOther","regStatus","regLoc","regLocOther","medicalShare",
   "medicalWhat","medicalOther","commStyle","contactName","contactPhone","alertWhen","quickText","confirmFreeLines","confirmEndStop","confirmMarkSafe","confirmDeleteRecording","speakCancelWindow",
-  "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo",
+  "locationPerm","shareLocation","storage","dashcamMode","dashcamLoop","recordVideo","microphoneInput",
   "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
   "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","gunshotAutoStart","customTriggers",
@@ -1828,6 +1886,7 @@ function liveGuidanceText(){
 function liveTranscriptText(){
   if(hf.lastHeard) return "\u201c" + hf.lastHeard + "\u201d";
   if(hf.lastInterim) return "\u201c" + hf.lastInterim + "\u2026\u201d";
+  if(profile.microphoneInput==="off") return protoText("Microphone is off.","El micrófono está apagado.");
   if(profile.handsFree !== "on")
     return protoText("Listening is off.", "La escucha está apagada.");
   if(hf.denied)
@@ -1855,6 +1914,7 @@ function updateLiveStripDom(){
   if(h) h.textContent = liveTranscriptText();
 }
 function hfLiveHtml(){
+  if(profile.microphoneInput==="off")return '<div class="hf-box off">Microphone is Off — tap controls still work.</div>';
   if(profile.handsFree !== "on") return "";
   if(!hfSupported())
     return '<div class="hf-box off"><div class="hf-state">LISTENING NOT SUPPORTED</div>' +
@@ -1920,6 +1980,7 @@ function hfScheduleRestart(ms){
   }, ms);
 }
 function hfStartListening(){
+  if(profile.microphoneInput==="off"){hfStopListening("microphone off");return false;}
   if(!hfSupported()){ hf.unsupported = true; hfUpdateDom(); return false; }
   if(!stop || stop.endedAt) return false;
   if(hf.rec && hf.active) return true;
@@ -2253,7 +2314,7 @@ window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
 
 /* ---------- siren auto-start (v12h) ----------
    Kyle, Dec 10, 2026: when emergency sirens of any kind are heard
-   through the microphone, start a 3-second countdown that begins
+   through the microphone, start a 5-second countdown that begins
    recording as though a stop has begun — but only in an active
    listening environment, toggle on/off by the user, and the countdown
    can be cancelled if it is not the driver's stop or not in their
@@ -2262,12 +2323,12 @@ window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
    detector, and it must never be described as one:
    - It listens for a strong narrowband tone sweeping in 600-1500 Hz
      (wail: slow sweep; yelp: fast sweep; hi-lo: two alternating
-     tones) sustained over ~2-3 seconds. That is the shape most
+     tones) repeating for at least 3 seconds. That is the shape most
      emergency sirens share, and it is also the shape music, a horn,
      a reversing alarm, or a passing ambulance can make.
    - It WILL miss some real sirens (quiet, distant, doppler-shifted,
      drowned out by road noise / the radio) and it WILL false-trigger
-     on other tonal sounds. The 3-second cancellable countdown is the
+     on other tonal sounds. The 5-second cancellable countdown is the
      safety net for false triggers — it never starts a stop silently.
    - It only runs while this app is open, on Ready (or after a stop
      ends), with the toggle on. It never runs in the background when
@@ -2277,39 +2338,49 @@ window.__hfTest = {handleTranscript:hfHandleTranscript, bestMatch:hfBestMatch,
    - It reuses the dashcam mic stream when the dashcam is already
      recording; otherwise it opens its own audio-only mic stream. */
 var SIREN_CONFIG = {minFreq:600, maxFreq:1500, bandLow:500, bandHigh:1800,
-  minPeak:170, minTonality:35, minFrames:15, minRangeHz:200, minSpanMs:1500,
+  minPeak:200, minTonality:55, minFrames:30, minRangeHz:250, minSpanMs:3000,
+  historyMs:5000, maxGapMs:180, minReversals:4, reversalHz:150,
   cooldownAfterCancelMs:15000, cooldownAfterStartMs:60000};
 var siren = {active:false, starting:false, denied:false, unsupported:false,
-  error:"", stream:null, ownedStream:false, audioCtx:null, analyser:null,
+  error:"", listenGeneration:0, stream:null, ownedStream:false, audioCtx:null, analyser:null,
   freqData:null, timerId:null, history:[], cooldownUntil:0,
   countdown:null, voiceRec:null, voiceRecTries:0};
 // Short broadband impulses can resemble gunfire, claps, fireworks or
 // impacts. This detector identifies a sound shape, never a firearm.
-var GUNSHOT_CONFIG = {minPeak:0.5, minCrest:3, minRise:6,
-  minBroadband:0.7, maxDurationMs:120, settleRatio:0.22};
+var GUNSHOT_CONFIG = {minPeak:0.92, minRms:0.18, minCrest:3.5, minRise:12,
+  minBroadband:1.0, maxDurationMs:90, settleRatio:0.18, quietFrames:2, warmupMs:500};
+var SOUND_START_COUNTDOWN_SECONDS=5;
 var gunshot = {node:null, source:null, sink:null, loading:false, generation:0,
-  error:"", baseline:0.004, candidate:null};
+  error:"", baseline:0.004, candidate:null, observedSince:null, lastTime:null};
 function soundAutoStartEnabled(){
+  if(profile.microphoneInput==="off")return false;
   return profile.sirenAutoStart === "on" || profile.gunshotAutoStart === "on";
 }
 function gunshotStatusText(){
+  if(profile.microphoneInput==="off")return "Gunshot-like auto-start is paused because Microphone is Off.";
   if(profile.gunshotAutoStart !== "on") return "Gunshot-like sound auto-start: Off.";
   if(siren.countdown && siren.countdown.kind === "gunshot")
     return "Possible gunshot-like sound — cancel the countdown to keep recording stopped.";
   if(siren.denied) return "Gunshot-like sound auto-start: microphone denied; listening is unavailable.";
   if(gunshot.error) return "Gunshot-like sound auto-start: unavailable (" + gunshot.error + ").";
-  if(gunshot.node) return "Listening for sharp, gunshot-like sounds while this page is open. Other sudden sounds can also match.";
+  if(gunshot.node) return "Listening for very loud, short, gunshot-like impulses on Ready. Quiet clicks are rejected; other loud impacts can still match.";
   return "Gunshot-like sound auto-start: On — waiting for microphone listening on Ready.";
 }
 function resetGunshotHistory(){
   gunshot.baseline = 0.004;
-  gunshot.candidate = null;
+  gunshot.candidate = null; gunshot.observedSince=null;gunshot.lastTime=null;
 }
+function soundDetectionContext(){return profile.microphoneInput!=="off" && view.name==="ready" && !document.hidden && !(stop && !stop.endedAt) && !speechActive && intakeAudioState!=="reading";}
 function observeGunshotFrame(frame){
-  if(profile.gunshotAutoStart !== "on" || (stop && !stop.endedAt)) return false;
+  if(profile.gunshotAutoStart !== "on" || !soundDetectionContext()){resetGunshotHistory();return false;}
   if(!frame || ![frame.time, frame.rms, frame.peak, frame.broadband].every(Number.isFinite))
     return false;
+  if(frame.rms<0 || frame.rms>1 || frame.peak<0 || frame.peak>1 || frame.broadband<0) return false;
+  if(gunshot.lastTime!==null && (frame.time<=gunshot.lastTime || frame.time-gunshot.lastTime>300)){resetGunshotHistory();}
+  gunshot.lastTime=frame.time;
+  if(gunshot.observedSince===null)gunshot.observedSince=frame.time;
   var baseline = Math.max(0.002, gunshot.baseline);
+  if(frame.time-gunshot.observedSince<GUNSHOT_CONFIG.warmupMs){gunshot.baseline=gunshot.baseline*0.96+frame.rms*0.04;return false;}
   if(gunshot.candidate){
     var event = gunshot.candidate;
     if(frame.time < event.time){ resetGunshotHistory(); return false; }
@@ -2317,6 +2388,8 @@ function observeGunshotFrame(frame){
     if(age > GUNSHOT_CONFIG.maxDurationMs){
       gunshot.candidate = null;
     } else if(age > 0 && frame.rms <= Math.max(baseline * 2, event.rms * GUNSHOT_CONFIG.settleRatio)){
+      event.settled=(event.settled||0)+1;
+      if(event.settled<GUNSHOT_CONFIG.quietFrames)return false;
       gunshot.candidate = null;
       sirenOnDetected("gunshot");
       return true;
@@ -2325,6 +2398,7 @@ function observeGunshotFrame(frame){
   }
   var crest = frame.peak / Math.max(frame.rms, 0.00001);
   if(frame.peak >= GUNSHOT_CONFIG.minPeak &&
+     frame.rms >= GUNSHOT_CONFIG.minRms &&
      crest >= GUNSHOT_CONFIG.minCrest &&
      frame.rms >= baseline * GUNSHOT_CONFIG.minRise &&
      frame.broadband >= GUNSHOT_CONFIG.minBroadband){
@@ -2379,17 +2453,19 @@ function sirenSupported(){
     (window.AudioContext || window.webkitAudioContext));
 }
 function sirenStatusText(){
+  if(profile.microphoneInput==="off")return "Siren auto-start is paused because Microphone is Off.";
   if(profile.sirenAutoStart !== "on") return "Siren auto-start: Off.";
   if(siren.countdown) return "Siren auto-start: On — countdown running. Cancel it if this is not your stop.";
   if(siren.denied) return "Siren auto-start: On — but the microphone was denied, so it is not listening. Allow the microphone in your browser settings and start again.";
   if(siren.unsupported) return "Siren auto-start: On — but siren listening is not supported in this browser.";
   if(siren.error) return "Siren auto-start: On — listening could not start (" + siren.error + ").";
-  if(siren.active) return "Siren auto-start: On — listening for sirens while this app is open. A siren starts a 3-second countdown you can cancel.";
+  if(siren.active) return "Siren auto-start: On — listening for sirens while this app is open. A repeating siren pattern lasting at least 3 seconds starts a 5-second countdown you can cancel.";
   return "Siren auto-start: On — listening will start on the Ready screen.";
 }
 function updateSirenDom(){
   var s = $("sirenStatus");
   if(s) s.textContent = sirenStatusText();
+  var dashboardStatus=$("dashboardMicStatus");if(dashboardStatus)dashboardStatus.textContent=dashboardMicrophoneStatus();
   var g = $("gunshotStatus");
   if(g) g.textContent = gunshotStatusText();
   var v = $("sirenVoiceNote");
@@ -2398,41 +2474,27 @@ function updateSirenDom(){
       ? "Or say “StopSpeak, cancel”." : "";
 }
 function sirenObservePeak(freq, mag, now){
-  /* One tonal frame: a strong peak in the siren band. Returns true if
-     the recent history now looks like a siren sweep. Test hook: a test
-     can feed synthetic peaks here without a real microphone. */
-  now = now || Date.now();
-  siren.history.push({freq:freq, mag:mag, t:now});
-  var cutoff = now - 3500;
-  while(siren.history.length && siren.history[0].t < cutoff) siren.history.shift();
-  var h = siren.history;
-  if(h.length < SIREN_CONFIG.minFrames) return false;
-  if(h[h.length - 1].t - h[0].t < SIREN_CONFIG.minSpanMs) return false;
-  var lo = Infinity, hi = -Infinity, move = 0, reversals = 0, prevSign = 0;
-  for(var i = 0; i < h.length; i++){
-    if(h[i].freq < lo) lo = h[i].freq;
-    if(h[i].freq > hi) hi = h[i].freq;
-    if(i){
-      var d = h[i].freq - h[i - 1].freq;
-      move += Math.abs(d);
-      if(Math.abs(d) >= 40){
-        var sign = d > 0 ? 1 : -1;
-        if(prevSign && sign !== prevSign) reversals++;
-        prevSign = sign;
-      }
-    }
+  now = Number.isFinite(now) ? now : Date.now();
+  if(profile.sirenAutoStart!=="on" || !soundDetectionContext() || !Number.isFinite(freq) || !Number.isFinite(mag) || mag<SIREN_CONFIG.minPeak || freq<SIREN_CONFIG.minFreq || freq>SIREN_CONFIG.maxFreq){siren.history=[];return false;}
+  var h=siren.history;
+  if(h.length && (now<=h[h.length-1].t || now-h[h.length-1].t>SIREN_CONFIG.maxGapMs))siren.history=[];
+  siren.history.push({freq:freq,mag:mag,t:now});
+  while(siren.history.length && siren.history[0].t<now-SIREN_CONFIG.historyMs)siren.history.shift();
+  h=siren.history;
+  if(h.length<SIREN_CONFIG.minFrames || now-h[0].t<SIREN_CONFIG.minSpanMs)return false;
+  var lo=Infinity,hi=-Infinity,extreme=h[0].freq,direction=0,reversals=0;
+  for(var i=0;i<h.length;i++){
+    var f=h[i].freq;lo=Math.min(lo,f);hi=Math.max(hi,f);
+    if(!direction){if(Math.abs(f-extreme)>=SIREN_CONFIG.reversalHz){direction=f>extreme?1:-1;extreme=f;}}
+    else if(direction>0){if(f>extreme)extreme=f;else if(extreme-f>=SIREN_CONFIG.reversalHz){reversals++;direction=-1;extreme=f;}}
+    else {if(f<extreme)extreme=f;else if(f-extreme>=SIREN_CONFIG.reversalHz){reversals++;direction=1;extreme=f;}}
   }
-  if(hi - lo < SIREN_CONFIG.minRangeHz) return false;
-  var detected = reversals >= 2 || move >= 800;
-  /* Detection fires the countdown here, not only in the analyser
-     loop — a test feeding synthetic peaks (or any other caller of
-     observe) must trigger the same path as a real mic frame. The
-     countdown itself is guarded against double-firing and cooldowns. */
-  if(detected) sirenOnDetected();
+  var detected=hi-lo>=SIREN_CONFIG.minRangeHz && reversals>=SIREN_CONFIG.minReversals;
+  if(detected)sirenOnDetected();
   return detected;
 }
 function sirenAnalyseFrame(){
-  if(profile.sirenAutoStart !== "on" || !siren.analyser || !siren.freqData) return;
+  if(profile.sirenAutoStart !== "on" || !soundDetectionContext() || !siren.analyser || !siren.freqData){siren.history=[];return;}
   try{ siren.analyser.getByteFrequencyData(siren.freqData); }catch(e){ return; }
   var ctx = siren.audioCtx, rate = ctx ? ctx.sampleRate : 48000;
   var binHz = rate / siren.analyser.fftSize;
@@ -2450,8 +2512,8 @@ function sirenAnalyseFrame(){
   if(peak >= SIREN_CONFIG.minPeak &&
      (peak - median) >= SIREN_CONFIG.minTonality &&
      freq >= SIREN_CONFIG.minFreq && freq <= SIREN_CONFIG.maxFreq){
-    if(sirenObservePeak(freq, peak, Date.now())) sirenOnDetected();
-  }
+    sirenObservePeak(freq, peak, Date.now());
+  } else siren.history=[];
 }
 function sirenAttachStream(stream, owned){
   var AC = window.AudioContext || window.webkitAudioContext;
@@ -2479,6 +2541,7 @@ function sirenAttachStream(stream, owned){
   return true;
 }
 function startSirenListening(){
+  if(profile.microphoneInput==="off")return false;
   if(!soundAutoStartEnabled()) return false;
   if(stop && !stop.endedAt) return false;
   if(siren.countdown) return false;
@@ -2496,13 +2559,15 @@ function startSirenListening(){
     return siren.active;
   }
   siren.starting = true;
-  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
-    if(!soundAutoStartEnabled() || (stop && !stop.endedAt)){
+  var listenGeneration=++siren.listenGeneration;
+  navigator.mediaDevices.getUserMedia({audio:{autoGainControl:false,noiseSuppression:false,echoCancellation:false}}).then(function(stream){
+    if(listenGeneration!==siren.listenGeneration || !soundAutoStartEnabled() || (stop && !stop.endedAt)){
       stream.getTracks().forEach(function(tr){ tr.stop(); });
-      siren.starting = false; return;
+      if(listenGeneration===siren.listenGeneration)siren.starting = false; return;
     }
     sirenAttachStream(stream, true);
   }).catch(function(err){
+    if(listenGeneration!==siren.listenGeneration)return;
     siren.starting = false;
     var name = err && err.name ? String(err.name) : "";
     if(name === "NotAllowedError" || name === "SecurityError"){
@@ -2516,6 +2581,7 @@ function startSirenListening(){
   return true;
 }
 function stopSirenListening(reason){
+  siren.listenGeneration++;
   stopGunshotAnalysis();
   if(siren.timerId){ clearInterval(siren.timerId); siren.timerId = null; }
   sirenStopVoiceCancel();
@@ -2529,6 +2595,7 @@ function stopSirenListening(reason){
   updateSirenDom();
 }
 function maybeStartSirenListening(){
+  if(typeof walking!=="undefined" && walking.active)return;
   if(soundAutoStartEnabled() && !(stop && !stop.endedAt))
     startSirenListening();
 }
@@ -2539,7 +2606,7 @@ function sirenShowCountdown(){
   var title = $("soundStartTitle"), note = $("soundStartNote");
   if(title) title.textContent = siren.countdown.kind === "gunshot" ? "Possible gunshot-like sound" : "Siren heard";
   if(note) note.textContent = siren.countdown.kind === "gunshot"
-    ? "A sharp sound matched. Claps, fireworks and impacts can also match. Cancel to keep recording stopped."
+    ? "A very loud impulse matched. Loud claps, fireworks and impacts can also match. Cancel to keep recording stopped."
     : "Cancel if this is not your stop, or not a stop you want recorded.";
   var c = $("sirenCount"), t = $("sirenCountText");
   if(c) c.textContent = String(siren.countdown.remaining);
@@ -2551,7 +2618,7 @@ function sirenHideCountdown(){
   if(ov) ov.hidden = true;
 }
 function sirenStartVoiceCancel(){
-  if(profile.handsFree !== "on" || !hfSupported()) return;
+  if(profile.microphoneInput==="off" || profile.handsFree !== "on" || !hfSupported()) return;
   siren.voiceRecTries = 0;
   var Ctor = hfCtor();
   try{
@@ -2588,9 +2655,9 @@ function sirenStopVoiceCancel(){
 function sirenOnDetected(kind){
   kind = kind === "gunshot" ? "gunshot" : "siren";
   var enabled = kind === "gunshot" ? profile.gunshotAutoStart === "on" : profile.sirenAutoStart === "on";
-  if(!siren.countdown && enabled &&
+  if(!siren.countdown && enabled && soundDetectionContext() &&
      !(stop && !stop.endedAt) && Date.now() >= siren.cooldownUntil){
-    siren.countdown = {remaining:3, timerId:null, kind:kind};
+    siren.countdown = {remaining:SOUND_START_COUNTDOWN_SECONDS, timerId:null, kind:kind};
     siren.history = [];
     sirenShowCountdown();
     sirenStartVoiceCancel();
@@ -3982,17 +4049,17 @@ var steps = [
  {id:"siren", title:"Siren auto-start?", body:function(){
     return opts("sirenAutoStart",[["off","Off"],["on","On — listen for sirens"]]) + lossWarnHtml("sirenAutoStart") +
       '<p class="note">Only while this app is open and listening, on the Ready screen. ' +
-      'When a siren is heard, a 3-second countdown starts — cancel it if it is not your stop. ' +
+      'When a siren is heard, a 5-second countdown starts — cancel it if it is not your stop. ' +
       'If you do not cancel, recording starts as if you tapped Start stop.</p>' +
       '<p class="note">This is a simple sound check, not a certified siren detector. ' +
-      'It can miss a real siren, and it can false-trigger on music, a horn, or another siren that is not stopping you. ' +
+      'It requires at least 3 seconds of continuous strong tone with repeated high/low sweeps. It can miss a real siren, and it can false-trigger on music, a horn, or another siren that is not stopping you. ' +
       'Turning it on uses the microphone and more battery.</p>' +
       (siren.denied ? '<p class="note">Siren listening unavailable — the microphone was denied. Allow it in your browser settings and try again.</p>' : "");
   }},
  {id:"gunshot", title:"Gunshot-like sound auto-start?", body:function(){
-    return opts("gunshotAutoStart",[["off","Off"],["on","On — listen for sharp sounds"]]) +
-      '<p class="note">While this page is open and listening, a short, sharp sound can start the same 3-second cancel countdown as a siren. Recording begins if you let the countdown finish.</p>' +
-      '<p class="note">This checks a sound shape. It cannot confirm gunfire or tell it apart from every clap, firework or impact. It can miss quiet or distant sounds. Uses the microphone while enabled. You can turn it off in Settings.</p>';
+    return opts("gunshotAutoStart",[["off","Off"],["on","On — listen for very loud impulses"]]) +
+      '<p class="note">While this page is open and listening, a very loud, short broadband impulse can start the same 5-second cancel countdown as a siren. Recording begins if you let the countdown finish.</p>' +
+      '<p class="note">This requires a near-full-scale microphone peak, substantial energy, a rapid rise and fall, and a short quiet tail. This is not a calibrated decibel measurement. It cannot confirm gunfire or tell it apart from every clap, firework or impact. It can miss quiet or distant sounds. Uses the microphone while enabled. You can turn it off in Settings.</p>';
   }},
  {id:"contact", title:"Emergency contact?", body:function(){
     return '<p class="sub">Optional. Leave blank for none.</p>' +
@@ -4132,9 +4199,9 @@ var steps = [
     return opts("safetyVideoPresence",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyVideoPresence") +
       '<p class="note">The front camera watches for presence and motion only — NO facial recognition, no face matching, no identity. If you go off-screen or motion stops for a while, it logs “possibly in danger” only — never confirmed danger, never auto-dispatch. Darkness, looking away, leaning out of frame, a covered camera, or the phone moving will all false-trigger.</p>';
   }},
- {id:"safetyHoldSafe", title:"Hold-to-show-safe button?", body:function(){
+ {id:"safetyHoldSafe", title:"Enable walking safety hold?", body:function(){
     return opts("safetyHoldSafe",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyHoldSafe") +
-      '<p class="note">A large area you keep a finger on to show you are safe; releasing it starts the not-confirmed-safe timer after a short grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
+      '<p class="note">A separate walking safety mode, opened from Ready. Hold the button while walking; releasing starts a 5-second grace to re-press. It does not mark a traffic stop safe or start a traffic recording. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>';
   }},
  {id:"safetyBluetooth", title:"Car Bluetooth disconnect log (simulation)?", body:function(){
     return opts("safetyBluetooth",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyBluetooth") +
@@ -4406,9 +4473,23 @@ function stepIndex(id){
 /* ---------- render ---------- */
 // Intake audio is independent of encounter speech and never reads saved field values.
 var intakeAudioKey = "", intakeAudioUnlocked = false, intakeAudioTimer = null, intakeAudioContext = null;
-function cancelIntakeAudio(){
-  clearTimeout(intakeAudioTimer);
+var intakePanelOpen=false, intakeAudioState="idle", intakeAudioMessage="Choose Read instructions to hear this screen.", intakeSpeechToken=0;
+function updateIntakeAudioUI(){
+  var panel=$("intakeAudioPanel"); if(!panel) return;
+  [["intake-narration","interviewSpeech"],["intake-clicks","interviewClicks"]].forEach(function(pair){
+    var el=panel.querySelector('[data-act="'+pair[0]+'"]');
+    if(el){var on=profile[pair[1]]!=="off";el.setAttribute("aria-checked",String(on));el.querySelector(".audio-state").textContent=on?"On":"Off";}
+  });
+  $("audioSummary").textContent="Guidance "+(profile.interviewSpeech==="off"?"Off":"On")+" · Clicks "+(profile.interviewClicks==="off"?"Off":"On");
+  $("intakeAudioStatus").textContent=intakeAudioMessage;
+  panel.querySelector('[data-act="intake-stop"]').disabled=intakeAudioState!=="reading" && intakeAudioState!=="starting";
+}
+function cancelIntakeAudio(message){
+  clearTimeout(intakeAudioTimer);intakeSpeechToken++;
   if(window.speechSynthesis) window.speechSynthesis.cancel();
+  intakeAudioState="idle";
+  intakeAudioMessage=message || "Audio stopped. Choose Read instructions to replay.";
+  updateIntakeAudioUI();
 }
 function intakeTone(welcome){
   if(profile.interviewClicks === "off") return;
@@ -4427,21 +4508,43 @@ function intakeTone(welcome){
     });
   } catch(e){}
 }
-function intakeSay(text, officer){
+function intakeSay(text, officer, manual){
   cancelIntakeAudio();
-  if(profile.interviewSpeech === "off" || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-  var u=new SpeechSynthesisUtterance(text), v=chosenVoice();
-  if(officer){
-    var alternatives=window.speechSynthesis.getVoices().filter(function(x){return x.lang.indexOf(profile.language==="es"?"es":"en")===0 && (!v || x.voiceURI!==v.voiceURI);});
-    if(alternatives.length) v=alternatives[0];
-  }
-  if(v){u.voice=v;u.lang=v.lang;} else u.lang=profile.language==="es"?"es-ES":"en-US";
-  u.rate=baseSpeechRate(); window.speechSynthesis.speak(u);
+  if(profile.interviewSpeech === "off" && !manual){intakeAudioMessage="Spoken guidance is off. Read instructions is still available.";updateIntakeAudioUI();return;}
+  if(!window.speechSynthesis || !window.SpeechSynthesisUtterance){intakeAudioMessage="This browser cannot read aloud. The instructions remain on screen.";updateIntakeAudioUI();return;}
+  var token=intakeSpeechToken;
+  try{
+    var u=new SpeechSynthesisUtterance(text), v=chosenVoice();
+    if(officer){
+      var alternatives=window.speechSynthesis.getVoices().filter(function(x){return x.lang.indexOf(profile.language==="es"?"es":"en")===0 && (!v || x.voiceURI!==v.voiceURI);});
+      if(alternatives.length) v=alternatives[0];
+    }
+    if(v){u.voice=v;u.lang=v.lang;} else u.lang=profile.language==="es"?"es-ES":"en-US";
+    u.rate=baseSpeechRate();
+    intakeAudioState="starting";intakeAudioMessage="Starting voice…";updateIntakeAudioUI();
+    u.onstart=function(){if(token!==intakeSpeechToken)return;intakeAudioState="reading";intakeAudioMessage=officer?"Playing fictional officer example…":"Reading instructions…";updateIntakeAudioUI();};
+    u.onend=function(){if(token!==intakeSpeechToken)return;intakeAudioState="idle";intakeAudioMessage="Finished reading. You can replay whenever you like.";updateIntakeAudioUI();};
+    u.onerror=function(){if(token!==intakeSpeechToken)return;intakeAudioState="idle";intakeAudioMessage="Voice could not play. Check device volume and try Read instructions again.";updateIntakeAudioUI();};
+    window.speechSynthesis.speak(u);
+  }catch(e){intakeAudioState="idle";intakeAudioMessage="Voice is unavailable. You can continue using the text.";updateIntakeAudioUI();}
 }
 function intakeAudioControls(){
-  return '<div class="box" aria-label="Guidance audio"><button type="button" class="menu-btn" data-act="intake-narration">Spoken guidance: '+(profile.interviewSpeech==="off"?'Off':'On')+'</button><button type="button" class="menu-btn" data-act="intake-clicks">Click sounds: '+(profile.interviewClicks==="off"?'Off':'On')+'</button><button type="button" class="menu-btn" data-act="intake-replay">Read instructions</button><button type="button" class="menu-btn" data-act="intake-stop">Stop audio</button>'+(!window.speechSynthesis?'<p>Spoken guidance is unavailable in this browser. All instructions remain on screen.</p>':'')+'</div>';
+  var summary="Guidance "+(profile.interviewSpeech==="off"?"Off":"On")+" · Clicks "+(profile.interviewClicks==="off"?"Off":"On");
+  return '<details class="audio-panel" id="intakeAudioPanel"'+(intakePanelOpen?' open':'')+'><summary><span>Audio options<span class="audio-summary" id="audioSummary">'+summary+'</span></span></summary><div class="audio-content"><div class="audio-switches"><button type="button" class="audio-switch" role="switch" aria-checked="'+(profile.interviewSpeech!=="off")+'" data-act="intake-narration"><span>Spoken guidance</span><span class="audio-state">'+(profile.interviewSpeech==="off"?'Off':'On')+'</span></button><button type="button" class="audio-switch" role="switch" aria-checked="'+(profile.interviewClicks!=="off")+'" data-act="intake-clicks"><span>Click sounds</span><span class="audio-state">'+(profile.interviewClicks==="off"?'Off':'On')+'</span></button></div><div class="audio-actions"><button type="button" data-act="intake-replay">▶ Read instructions</button><button type="button" data-act="intake-stop" disabled>■ Stop audio</button></div><p class="audio-status" id="intakeAudioStatus" role="status" aria-live="polite">'+esc(intakeAudioMessage)+'</p><p class="note">Guidance reads automatically when On. Read instructions also works when automatic guidance is Off. Device volume controls loudness.</p></div></details>';
+}
+function dashboardMicrophoneStatus(){
+  if(profile.microphoneInput==="off")return "Microphone Off: no voice listening, sound auto-start, or new audio recording. Video-only recording can still run if enabled.";
+  var tracks=dashcam.stream && dashcam.stream.getAudioTracks ? dashcam.stream.getAudioTracks() : [];
+  if(siren.active || hf.active || tracks.some(function(t){return t.readyState==="live";}))return "Microphone is in use. Sound detection and recordings share input when possible.";
+  if(siren.denied)return "Microphone permission was denied for sound detection. On is your preference; it does not mean access was granted.";
+  return "Microphone enabled. Input starts when an enabled listening or recording feature needs it.";
+}
+function dashboardControlsHtml(){
+  var controls=[["microphone-toggle","Microphone",profile.microphoneInput!=="off"],["dashboard-video","Video recording",profile.recordVideo==="on"],["handsfree-toggle","Voice listening",profile.handsFree==="on"],["siren-toggle","Siren auto-start",profile.sirenAutoStart==="on"],["gunshot-toggle","Gunshot-like auto-start",profile.gunshotAutoStart==="on"]];
+  return '<section class="box dashboard-controls" aria-label="Dashboard controls"><h2 style="margin:0 0 12px">Your controls</h2><div class="audio-switches">'+controls.map(function(c){return '<button type="button" class="audio-switch" role="switch" aria-checked="'+c[2]+'" data-act="'+c[0]+'"><span>'+c[1]+'</span><span class="audio-state">'+(c[2]?'On':'Off')+'</span></button>';}).join('')+'</div><p class="note" id="dashboardMicStatus" role="status">'+esc(dashboardMicrophoneStatus())+'</p><p class="note">Microphone Off pauses sound/voice features while keeping their choices. Changing microphone or video restarts the rolling dashcam buffer; saved recordings stay saved. Sound auto-start uses a five-second cancel countdown.</p></section>';
 }
 function intakeInstructions(){
+  if(view.name==="checkin-intro")return "Choose how you want to check in after a traffic stop. Turn each method on or off. Private words, PINs, patterns and questions need configuration before use. You can change these choices later. This preview does not mark you safe or send messages.";
   if(view.name==="interview") return "Welcome to StopSpeak. A little preparation can make the next step feel familiar. Choose a short practice stop or start your guided interview. You can change every answer later.";
   if(view.name==="setup"){
     var st=visibleSteps()[stepIndex(view.id)];
@@ -4456,8 +4559,11 @@ function setScreen(where, pct, mainHtml, footerHtml){
   scMapReset();
   /* v12f: no header / screen-name span any more — the <h1> is the title. */
   $("bar").style.width = pct + "%";
-  var guided = ["interview","setup","practice"].indexOf(view.name)>=0;
-  $("main").innerHTML = mainHtml + (guided ? intakeAudioControls() : "");
+  var guided = ["interview","setup","practice","checkin-intro"].indexOf(view.name)>=0;
+  var previousAudioPanel=$("intakeAudioPanel");if(previousAudioPanel)intakePanelOpen=previousAudioPanel.open;
+  var app=document.querySelector(".app");app.dataset.screen=view.name;app.classList.toggle("guided",guided);
+  $("main").innerHTML = guided ? intakeAudioControls()+'<div class="screen-content">'+mainHtml+'</div>' : mainHtml;
+  if(guided){$("intakeAudioPanel").addEventListener("toggle",function(){if(this.isConnected)intakePanelOpen=this.open;});updateIntakeAudioUI();}
   var audioKey=guided ? view.name+":"+(view.id||"")+":"+(view.name==="practice"?practice.step:"") : "";
   if(audioKey!==intakeAudioKey){
     if(intakeAudioKey) cancelIntakeAudio();
@@ -5181,7 +5287,9 @@ function vizStart(mode){
     viz.msg = "Microphone unavailable in this browser — sound levels need the microphone.";
     viz.mode = "off"; render(); return;
   }
+  if(profile.microphoneInput==="off")return;
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    if(profile.microphoneInput==="off"){stream.getTracks().forEach(function(t){t.stop();});return;}
     viz.stream = stream;
     viz.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     var src = viz.audioCtx.createMediaStreamSource(stream);
@@ -5391,8 +5499,14 @@ function render(){
       '<p>You can return to Settings & interview to change any answer, including the voice and speaking speed.</p>' +
       (profileComplete ? '<p>Your saved answers are prefilled.</p>' : '<p>Optional questions can be left blank. Microphone, camera and location access are requested when you turn on the features that need them.</p>') +
       (shouldRepeatInterview() ? '<p class="note">Interview testing is on for this account. This introduction will appear on each visit. Change this in Settings & interview.</p>' : "") +
-      '<div class="menu"><button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
+      '<div class="menu"><button type="button" class="menu-btn" data-act="checkin-intro-open">Choose how to mark yourself safe</button><button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
       '<button type="button" class="btn primary" data-act="interview-start">' + (profileComplete ? "Review interview" : "Start interview") + '</button>');
+  }
+  else if(view.name === "checkin-intro"){
+    setScreen("Your check-in choices",0,checkinIntroHtml(),'<button class="btn primary" type="button" data-act="checkin-intro-done">Done choosing</button>');
+  }
+  else if(view.name === "walking"){
+    setScreen("Walking safety",100,walkingHtml(),walking.active?'<button type="button" class="btn danger" data-act="walking-end">End walk</button>':'<button type="button" class="btn primary" data-act="go" data-view="ready">Back to Ready</button>');
   }
   else if(view.name === "settings"){
     setScreen("Settings", 100, settingsHtml(),
@@ -5413,17 +5527,16 @@ function render(){
       '<p class="sub">'+esc(readySub())+'<br>'+
         (currentUser ? tr("signedIn")+esc(accountLabel()) : tr("notSignedIn"))+
         '</p>' +
+      '<div class="menu compact" style="margin:0 0 16px;padding:0"><button type="button" class="menu-btn" data-act="walking-open">Walking safety — outside the car</button></div>' +
+      dashboardControlsHtml() +
       coreOnlyBannerHtml() +
       '<div class="box opening ready-opening"><span class="ready-quote">“'+esc(openingLine())+'”</span><button type="button" class="hear-btn" data-act="hear-opening" aria-label="'+esc(tr("hearItLabel"))+'" title="'+esc(tr("hearItLabel"))+'">'+ICO.speaker+'</button></div>' +
-      '<div class="menu compact"><button type="button" class="menu-btn" data-act="edit-voice">Voice & speaking — ' + esc(selectedVoiceLabel()) + '</button></div>' +
+      '<div class="menu compact"><button type="button" class="menu-btn" data-act="checkin-intro-open">Check-in method choices</button><button type="button" class="menu-btn" data-act="edit-voice">Voice & speaking — ' + esc(selectedVoiceLabel()) + '</button></div>' +
       '<div class="more-wrap">' +
       '<button type="button" class="menu-btn more-btn" data-act="ready-more-toggle" aria-expanded="'+readyMoreOpen+'"><span class="more-label">'+esc(tr("more"))+' '+(readyMoreOpen?"\u25b4":"\u25be")+'</span></button>' +
       (readyMoreOpen ?
         '<div class="more-rows">' +
         '<button type="button" class="menu-btn more-row" data-act="toggle-passenger" aria-pressed="'+passengerMode+'"><span class="more-row-label">'+ICO.person+'<span>'+esc(tr("passenger"))+'</span></span><span class="more-state">'+(passengerMode?"On":"Off")+'</span></button>' +
-        '<button type="button" class="menu-btn more-row" data-act="handsfree-toggle" aria-pressed="'+(profile.handsFree==="on")+'"><span class="more-row-label">'+ICO.mic+'<span>Hands-free</span></span><span class="more-state">'+(profile.handsFree==="on"?"On":"Off")+'</span></button>' +
-        '<button type="button" class="menu-btn more-row" data-act="siren-toggle" aria-pressed="'+(profile.sirenAutoStart==="on")+'"><span class="more-row-label">'+ICO.beacon+'<span>Siren auto-start</span></span><span class="more-state">'+(profile.sirenAutoStart==="on"?"On":"Off")+'</span></button>' +
-        '<button type="button" class="menu-btn more-row" data-act="gunshot-toggle" aria-pressed="'+(profile.gunshotAutoStart==="on")+'"><span class="more-row-label">Gunshot-like sound auto-start</span><span class="more-state">'+(profile.gunshotAutoStart==="on"?"On":"Off")+'</span></button>' +
         (currentUser
           ? '<button type="button" class="menu-btn more-row" data-act="sign-out"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signOut"))+'</span></span></button>'
           : '<button type="button" class="menu-btn more-row" data-act="sign-in-open"><span class="more-row-label">'+ICO.logout+'<span>'+esc(tr("signin"))+'</span></span></button>') +
@@ -5473,7 +5586,7 @@ function render(){
     var line = response.line, cls = line.length > 300 ? " xlong" : (line.length > 170 ? " long" : "");
     var proto = protoOn(), hasPreview = !!(stop.hasVideo && stop.stream);
     setScreen(tr("liveStop"), 100,
-      (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing is being recorded.</div>' : "") +
+      (stop.recMode === "off" ? '<div class="notrec-banner">RECORDING OFF — microphone and video are Off. The stop log still works.</div>' : stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — media access was unavailable or denied. Nothing is being recorded.</div>' : "") +
       coreOnlyBannerHtml() +
       '<div class="timer-row' + (proto ? " proto" : "") + '"><span class="timer-wrap"><span class="timer-label">Stopwatch</span><span class="timer" id="timer" aria-label="Stopwatch">'+fmtElapsed(elapsed())+'</span></span>' +
       (!proto && hasPreview
@@ -5673,7 +5786,7 @@ function render(){
   }
   else if(view.name === "log"){
     setScreen(tr("log"), 100,
-          "<h1>"+tr("log")+"</h1>" + safeMarkHtml() + silentCheckinHtml() + (stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — the microphone was denied. Nothing was recorded during this stop.</div>' : "") + "<details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
+          "<h1>"+tr("log")+"</h1>" + safeMarkHtml() + silentCheckinHtml() + (stop.recMode === "off" ? '<div class="notrec-banner">RECORDING WAS OFF — no media was recorded.</div>' : stop.recMode === "simulated" ? '<div class="notrec-banner">NOT RECORDING — media access was unavailable or denied. Nothing was recorded during this stop.</div>' : "") + "<details class=\"collapse\" open><summary>Stop details</summary><div class=\"collapse-body\"><div class='rows compact'>" +
       "<div><span>Status</span><b>"+(stop.interrupted ? "Interrupted" : "Ended normally")+"</b></div>" +
       (stop.safeMarked ? "<div><span>Safe mark</span><b>Marked safe " + esc(fmtWall(stop.safeMarkedAt)) + "</b></div>" : (stop.notSafeFlippedAt ? "<div><span>Safe mark</span><b>Not confirmed safe since " + esc(fmtWall(stop.notSafeFlippedAt)) + "</b></div>" : "")) +
       "<div><span>Role</span><b>"+(stop.passenger ? "Passenger" : "Driver")+"</b></div>" +
@@ -5911,7 +6024,7 @@ function render(){
       '<div><b>Early-stop watch (v12c)</b><span>Eberhardt et al.: the first 45 words / ~27 seconds of a stop predict escalation with over 70% accuracy \u2014 fast orders, no reason stated. If 2 order triggers fire in the first 30 seconds with no reason stated (A7), the app shows a suggested calm ask-reason line (A5) for the driver to tap. Never spoken automatically, logged as a watch event. A prompt, not a prediction.</span></div>' +
       '<div><b>Opening (v12c)</b><span>Fuller, calmer opening (\u201cOfficer, hello. Please give me a moment.\u201d) at a slower rate (0.88). Lines are now queued behind a line already speaking instead of cancelling it \u2014 the old 3-second firearm timer and instant hands-free start used to cut the opening off mid-sentence.</span></div>' +
       '<div><b>Speaking rate (v12d)</b><span>Your choice on a slider in Setup (0.5\u00d7\u20131.5\u00d7, default 0.88\u00d7 Calm), also changeable on Ready under Details. Saved with your profile, so it survives reload and sign-in. Applies to every spoken line. The de-escalation ladder still caps it at 0.82 on step 1.</span></div>' +
-      '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A siren starts a 3-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, 2–3 seconds), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
+      '<div><b>Siren auto-start (v12h)</b><span>Off by default. When on, the app listens for sirens while it is open on Ready. A repeating siren starts a 5-second countdown you can cancel; if you do not cancel, recording starts as if you tapped Start stop. Detection is a simple tonal-sweep check (600–1500 Hz, at least 3 seconds with repeated reversals), not a certified detector — it can miss sirens and false-trigger on music, horns, or passing sirens. Microphone only, while the app is open; never in the background.</span></div>' +
       '<div><b>Stopwatch (v12i)</b><span>The stop timer is called the Stopwatch. It counts up from Start stop, shows on the Live screen, and its final time is shown in the log, the share summary, and the downloaded log as “Stopwatch”. Stop Clock is a different feature — the mph speedometer, not this timer.</span></div>' +
       '<div><b>Stop Clock (v12j)</b><span>The mph speedometer on the Drive screen. It shows your current speed in miles per hour while you drive, and the top speed is kept in the stop log and report card. Not the stop timer — that is the Stopwatch.</span></div>' +
       '<div><b>Stop Score &amp; report card (v12j)</b><span>At the end of a stop, the app shows a Stop Score (0–100) from only what it logged — reason stated, early minutes, orders, search/tests, how it ended — and a report card with the reason, date/time, Stopwatch, location, route, speed, trigger log with timestamps and silences, and the early-stop watch. The score is NOT an official rating and NOT evidence of wrongdoing by anyone; it has no jurisdiction or grounds in court.</span></div>' +
@@ -5958,6 +6071,8 @@ function render(){
 
 /* ---------- actions ---------- */
 function go(name, extra){
+  if(typeof walking!=="undefined" && walking.active && name!=="walking")return;
+  if(checkinConfigureFrom && name!=="checkin-intro" && !(name==="setup" && extra && extra.id==="safeWords"))checkinConfigureFrom=false;
   view = {name:name};
   if(name === "ready") readyMoreOpen = false;
   if(extra) for(var k in extra) view[k] = extra[k];
@@ -6270,7 +6385,7 @@ function stopBytes(s){
   if(!s) return 0;
   return Math.max(0, (s.bytes || 0) - (s.preStopDiscarded ? 0 : (s.preStopBytes || 0)));
 }
-var dashcam = {active:false, mode:"off", videoActive:false, stream:null, recorder:null,
+var dashcam = {active:false, generation:0, mode:"off", videoActive:false, stream:null, recorder:null,
   mime:"", seq:0, chunks:[], bytes:0, startedAt:null, simTimer:null, fallbackChunks:[],
   persistFailed:false, locationText:"", locationState:"", recNote:"", inStop:false};
 var pendingVideo = false, permReturn = null;
@@ -6296,7 +6411,7 @@ function dashcamStatusHtml(){ return esc(dashcamStatusText()); }
 function updateRecPill(){
   var pill = $("rec"), t = $("recTime");
   if(!pill) return;
-  var stopOn = !!(stop && !stop.endedAt);
+  var stopOn = !!(stop && !stop.endedAt && stop.recMode!=="off");
   var dashOn = profile.dashcamMode === "on" && dashcam.active;
   pill.classList.toggle("on", stopOn || dashOn);
   if(t) t.textContent = stopOn ? fmtElapsed(elapsed())
@@ -7128,19 +7243,23 @@ function requestStream(wantVideo){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
      !window.MediaRecorder)
     return Promise.reject(new Error("Recording unavailable"));
-  var q = recQuality();
+  var q = recQuality(), wantAudio=profile.microphoneInput!=="off";
+  if(!wantAudio && !wantVideo)return Promise.reject(new Error("Media inputs are off"));
   var first = wantVideo
-    ? navigator.mediaDevices.getUserMedia({audio:true, video:{
+    ? navigator.mediaDevices.getUserMedia({audio:wantAudio, video:{
         width:{ideal:q.width, max:q.width}, height:{ideal:q.height, max:q.height},
         frameRate:{ideal:q.fps, max:30}}}).catch(function(){
-        return navigator.mediaDevices.getUserMedia({audio:true, video:true});
+        return navigator.mediaDevices.getUserMedia({audio:wantAudio, video:true});
       })
-    : navigator.mediaDevices.getUserMedia({audio:true});
+    : navigator.mediaDevices.getUserMedia({audio:wantAudio});
   return first.then(function(stream){
+    if((profile.microphoneInput==="off" && stream.getAudioTracks().length) || (profile.recordVideo!=="on" && stream.getVideoTracks().length)){
+      stream.getTracks().forEach(function(t){t.stop();});throw new Error("Media preference changed");
+    }
     return {stream:stream, video:!!(wantVideo && stream.getVideoTracks().length),
       note:""};
   }).catch(function(err){
-    if(!wantVideo) throw err;
+    if(!wantVideo || !wantAudio || profile.microphoneInput==="off") throw err;
     return navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
       return {stream:stream, video:false,
         note:"Camera unavailable \u2014 audio only."};
@@ -7148,6 +7267,7 @@ function requestStream(wantVideo){
   });
 }
 function startRecording(s){
+  if(profile.microphoneInput==="off" && !recWantVideo()){s.recMode="off";s.hasVideo=false;s.recNote="Microphone and video are Off. No media is being recorded.";refreshLiveMeta();if(view.name==="live")render();return;}
   requestStream(recWantVideo()).then(function(got){
     if(stop !== s || s.endedAt){
       got.stream.getTracks().forEach(function(tr){ tr.stop(); });
@@ -7219,15 +7339,17 @@ function addDashcamChunk(blob){
   updateDashcamDom();
 }
 function startDashcam(){
+  if(profile.microphoneInput==="off" && !recWantVideo()){dashcam.recNote="Microphone and video are Off.";return false;}
   if(dashcam.active || dashcam.mode === "asking") return;
+  var generation=++dashcam.generation;
   profile.dashcamMode = "on";
   dashcam.mode = "asking"; dashcam.inStop = false; dashcam.recNote = "";
   updateDashcamDom();
   requestDashcamLocation();
   requestStream(recWantVideo()).then(function(got){
-    if(profile.dashcamMode !== "on"){
+    if(generation!==dashcam.generation || profile.dashcamMode !== "on"){
       got.stream.getTracks().forEach(function(tr){ tr.stop(); });
-      dashcam.mode = "off";
+      if(generation===dashcam.generation)dashcam.mode = "off";
       return;
     }
     try{
@@ -7253,7 +7375,9 @@ function startDashcam(){
        (view.name === "setup" && view.id === "dashcam")) render();
     else updateDashcamDom();
   }).catch(function(){
-    if(profile.dashcamMode === "on") startSimulatedDashcam();
+    if(generation!==dashcam.generation)return;
+    if(profile.dashcamMode === "on" && (profile.microphoneInput!=="off" || recWantVideo())) startSimulatedDashcam();
+    else {dashcam.mode="off";dashcam.active=false;if(view.name==="ready")render();}
   });
 }
 function startSimulatedDashcam(){
@@ -7270,6 +7394,7 @@ function startSimulatedDashcam(){
   else updateDashcamDom();
 }
 function stopDashcam(clearLoop){
+  dashcam.generation++;
   if(dashcam.simTimer){ clearInterval(dashcam.simTimer); dashcam.simTimer = null; }
   var rec = dashcam.recorder, stream = dashcam.stream;
   dashcam.active = false; dashcam.mode = "off"; dashcam.videoActive = false;
@@ -7553,6 +7678,7 @@ function releaseWakeLock(){
   wakeLockState = "released";
 }
 function startStop(how){
+  if(walking.active){go("walking");return;}
   scResetForNewStop();
   if(stop && !stop.endedAt){ go("live"); return; }
   stopSirenListening("stop started");
@@ -8211,8 +8337,8 @@ function scHoldClearGrace(){
   sc.hold.graceLeft = 0;
 }
 function scHoldStart(){
-  if(profile.safetyHoldSafe !== "yes" || !stop || stop.safeMarked) return;
-  sc.hold.holding = true; scHoldClearGrace();
+  if(profile.safetyHoldSafe !== "yes" || !walking.active || view.name!=="walking") return;
+  sc.hold.holding = true; scHoldClearGrace();sc.hold.fired=false;
   sc.hold.statusText = "Holding — you are showing safe.";
   var a = $("scHoldArea"); if(a) a.classList.add("holding");
   var s = $("scHoldStatus"); if(s) s.textContent = sc.hold.statusText;
@@ -8223,7 +8349,7 @@ function scHoldRelease(){
   var a = $("scHoldArea"); if(a) a.classList.remove("holding");
   sc.hold.statusText = "Released — grace to re-press running.";
   var s = $("scHoldStatus"); if(s) s.textContent = sc.hold.statusText;
-  pushLogEntry({id:"HOLD", officer:"Hold-to-show-safe", line:"Finger released. 5-second grace to re-press. If not re-pressed, the not-confirmed-safe timer starts."});
+  walking.log.push("Hold released at "+fmtWall(Date.now())+". Five-second grace to re-press.");walking.releasedAt=Date.now();
   sc.hold.graceLeft = 5;
   var g = $("scHoldGrace"); if(g) g.textContent = "5 s";
   sc.hold.graceTick = setInterval(function(){
@@ -8234,12 +8360,45 @@ function scHoldRelease(){
     scHoldClearGrace();
     sc.hold.statusText = "Not confirmed safe — hold released, not re-pressed.";
     sc.hold.fired = true;
-    if(stop) stop.notSafeLastResponseAt = Date.now();
-    pushLogEntry({id:"HOLD", officer:"Hold-to-show-safe", line:"Finger released and not re-pressed within the 5-second grace. Status is now \u201cnot confirmed safe\u201d. This is NOT a danger claim — the driver may have put the phone down, or the screen may have gone to sleep. Last known location: " + safeMarkLocationText() + "."});
-    if(view.name === "log") render();
+    walking.log.push("Not confirmed safe: hold not re-pressed within five seconds. This is not confirmed danger.");
+    if(view.name === "walking") render();
   }, 5000);
 }
-function scHoldMessage(){ return "StopSpeak: I released the hold-to-show-safe button at " + fmtWall(Date.now()) + " and did not re-press it. Last known location: " + safeMarkLocationText(true) + ". This is NOT confirmed danger. Please try to reach me."; }
+function scHoldMessage(){return "StopSpeak walking check-in: my hold was released at "+fmtWall(walking.releasedAt||Date.now())+" and was not re-pressed within five seconds. My status is not confirmed safe, not confirmed danger. Please try to reach me. Location was not collected by this walking session.";}
+var walking={active:false,startedAt:null,releasedAt:null,log:[],resumeDashcam:false};
+function walkingStart(){
+  if(profile.safetyHoldSafe!=="yes" || (stop && !stop.endedAt))return;
+  walking.active=true;walking.startedAt=Date.now();walking.releasedAt=null;walking.log=[];
+  walking.resumeDashcam=dashcam.active;stopSirenListening("walking mode");if(dashcam.active)stopDashcam(false);
+  scHoldClearGrace();sc.hold.holding=false;sc.hold.fired=false;sc.hold.statusText="Walk started. Press and hold below.";render();
+}
+function walkingEnd(){
+  scHoldClearGrace();sc.hold.holding=false;sc.hold.fired=false;walking.active=false;
+  sc.hold.statusText="Walk ended by you.";walking.log.push("Walk ended at "+fmtWall(Date.now())+".");
+  if(walking.resumeDashcam){walking.resumeDashcam=false;resumeDashcam();}
+  render();
+}
+function walkingHtml(){
+  return '<h1>Walking safety</h1><p class="sub">A separate check-in for when you are out of the car.</p><div class="box"><p>No traffic stop is started or marked safe here. This walking session does not record audio/video or collect location. The car dashcam pauses during a walk.</p><p>Keep this page open and the screen awake. A locked screen, another app or a suspended browser can interrupt this check. This web feature does not automatically notify contacts or call emergency services.</p></div>'+
+  (profile.safetyHoldSafe!=="yes"?'<p>Walking hold is Off.</p><button class="menu-btn" type="button" data-act="walking-enable">Turn walking hold On</button>':
+  '<p><b>'+ (walking.active?'Walk in progress':'Ready to start a walk')+'</b></p>'+
+  (walking.active?'<button type="button" class="sc-hold'+(sc.hold.holding?' holding':'')+'" id="scHoldArea">PRESS AND HOLD WHILE WALKING</button><p role="status" aria-live="polite">Status: <b id="scHoldStatus">'+esc(sc.hold.statusText)+'</b></p><p>Time to re-press: <b id="scHoldGrace">'+(sc.hold.graceLeft?sc.hold.graceLeft+' s':'—')+'</b></p>':'<button type="button" class="menu-btn" data-act="walking-start">Start walking session</button>'))+
+  '<p class="note">A held finger is a check-in signal, not proof of safety. Release starts a five-second grace; re-press to clear it. You can end the walk explicitly at any time.</p>'+
+  (sc.hold.fired?'<div class="box"><h2>Not confirmed safe</h2><p>'+esc(scHoldMessage())+'</p>'+(profile.sendHoldSafe==="yes" && profile.contactPhone.trim()?'<a class="menu-btn" href="'+esc(smsHref(profile.contactPhone,scHoldMessage()))+'">Open message draft for '+esc(contactNameFor(1))+'</a><p>Review and tap Send in your messaging app. Nothing has been sent.</p>':'<p>No contact message was sent. You can configure a contact and hold-release drafts in Settings.</p>')+'</div>':'')+
+  (walking.log.length?'<details><summary>Walking session history</summary><ul>'+walking.log.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></details>':'');
+}
+var checkinChoices=[
+ {field:"safetyMarkSafe",name:"Traffic-stop check-ins",text:"Enable the Mark safe tools after a traffic stop. This overall switch controls whether they are offered."},
+ {field:"safetyWord",name:"Word",text:"Type a private safe or duress word. A duress word uses the same confirmation screen; agree its meaning with your contact."},
+ {field:"safetyPin",name:"PIN",text:"Enter a short private code. Use different safe and duress codes."},
+ {field:"safetyPattern",name:"Pattern",text:"Draw a saved sequence on the grid. Safe and duress sequences must differ."},
+ {field:"safetyQuestion",name:"Question",text:"Answer a saved question. Answers can be guessed or forced; this is a weak method."},
+ {field:"safetyPhoto",name:"Photo / thumbs-up",text:"Attach a picture yourself. A picture does not independently prove safety or identity."},
+ {field:"safetySilentDot",name:"Quiet button",text:"Use a small silent check-in button after the stop."},
+ {field:"safetyTripleTap",name:"Triple tap",text:"Tap the screen corner three times after the stop."}
+];
+function checkinIntroHtml(){return '<h1>Choose your check-in methods</h1><p>Decide now how you want to mark yourself safe after a traffic stop. You can change these choices later in Settings & interview. Only the selected method is shown at check-in.</p><div class="box"><h2>Quick check-in</h2><p>A regular Mark safe button remains available. It records your statement; it does not prove you are safe.</p></div><div class="opts">'+checkinChoices.map(function(m){var on=profile[m.field]!=="no";var configured=m.field==="safetyWord"?!!profile.safeWord:m.field==="safetyPin"?!!profile.safePin:m.field==="safetyPattern"?!!profile.safePattern:m.field==="safetyQuestion"?!!(profile.secQuestion&&profile.secAnswer):true;return '<div class="box"><button type="button" class="audio-switch" style="width:100%" role="switch" aria-checked="'+on+'" data-act="checkin-choice" data-field="'+m.field+'"><span>'+m.name+'</span><span class="audio-state">'+(on?'On':'Off')+'</span></button><p>'+esc(m.text)+'</p>'+(!configured&&on?'<p class="note">Setup needed: add your private word or code below before this method appears at check-in.</p>':'')+'</div>';}).join('')+'</div><div class="menu"><button type="button" class="menu-btn" data-act="checkin-configure">Set private words, PINs, patterns & question</button></div><p class="note">This is a preview and preference screen. Nothing here marks you safe or sends messages. Contact delivery currently uses drafts/simulations; do not assume a real contact was alerted.</p>';}
+
 
 /* ---------- video presence check: frame-difference motion only, NO facial recognition ---------- */
 function scVideoStopSilent(){
@@ -8745,7 +8904,7 @@ function scSignalRestore(){
 }
 
 /* ---------- the silent check-in box on the Log screen ---------- */
-var checkinMethod = "quick", safetyOpenSections = {};
+var checkinMethod = "quick", safetyOpenSections = {},checkinIntroFrom="interview",checkinConfigureFrom=false;
 function checkinMethodPickerHtml(){
   var methods = [{id:"quick", label:"Quick check-in"}];
   if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)) methods.push({id:"word",label:"Word"});
@@ -8833,17 +8992,6 @@ function silentCheckinHtml(){
       h += '<p class="note">Or triple-tap the bottom-right corner of the screen to mark safe.</p><div class="sc-corner" id="scCorner" aria-hidden="true"></div>';
     }
     if(sc.msg) h += '<p class="msg">' + esc(sc.msg) + '</p>';
-    h += '</div>';
-  }
-  if(profile.safetyHoldSafe === "yes" && !stop.safeMarked){
-    h += '<div class="safemark-box"><h2 style="margin-top:0">Hold-to-show-safe</h2>' +
-      '<p class="note">Keep a finger on the area below to show you are safe. Releasing it starts a 5-second grace to re-press. Only works while the app is open and the screen is on — and a finger can be forced onto a screen, so it is never proof of safety.</p>' +
-      '<div class="sc-hold' + (sc.hold.holding ? " holding" : "") + '" id="scHoldArea">KEEP YOUR FINGER HERE<br>TO SHOW YOU ARE SAFE</div>' +
-      '<p class="note">Status: <b id="scHoldStatus">' + esc(sc.hold.statusText) + '</b> Grace left to re-press: <b id="scHoldGrace">' + (sc.hold.graceLeft ? sc.hold.graceLeft + " s" : "—") + '</b></p>';
-    if(profile.sendHoldSafe === "yes" && profile.contactPhone.trim()){
-      h += '<p class="note">If you release and do not re-press, this is exactly what ' + esc(contactNameFor(1)) + ' would receive:</p><div class="box share-msg">' + esc(scHoldMessage()) + '</div>';
-      if(sc.hold.fired) h += '<div class="menu"><a class="menu-btn" href="' + esc(smsHref(profile.contactPhone, scHoldMessage())) + '">Text ' + esc(contactNameFor(1)) + ' — hold released</a></div>';
-    }
     h += '</div>';
   }
   if(profile.safetyVideoPresence === "yes" && !stop.safeMarked){
@@ -8989,7 +9137,7 @@ document.addEventListener("input", function(e){
 });
 document.addEventListener("pointerdown", function(e){
   var a = e.target && e.target.closest ? e.target.closest("#scHoldArea") : null;
-  if(a){ e.preventDefault(); scHoldStart(); }
+  if(a){ e.preventDefault(); if(e.pointerId!==undefined && a.setPointerCapture)try{a.setPointerCapture(e.pointerId);}catch(err){} scHoldStart(); }
 });
 ["pointerup","pointercancel"].forEach(function(ev){
   document.addEventListener(ev, function(){ if(sc.hold.holding) scHoldRelease(); });
@@ -8999,6 +9147,10 @@ document.addEventListener("keydown", function(e){
     e.preventDefault(); scMarkSafe("SAFE", "Hidden silent button");
   }
 });
+document.addEventListener("keydown",function(e){if(e.target && e.target.id==="scHoldArea" && (e.key===" " || e.key==="Enter")){e.preventDefault();if(!e.repeat)scHoldStart();}});
+document.addEventListener("keyup",function(e){if(e.target && e.target.id==="scHoldArea" && (e.key===" " || e.key==="Enter")){e.preventDefault();scHoldRelease();}});
+window.addEventListener("blur",function(){if(walking.active)scHoldRelease();});
+document.addEventListener("visibilitychange",function(){if(document.hidden && walking.active)scHoldRelease();});
 var scLastTap = 0, scTapRun = 0;
 document.addEventListener("click", function(e){
   var c = e.target && e.target.closest ? e.target.closest("#scCorner") : null;
@@ -9304,16 +9456,38 @@ document.addEventListener("click", function(e){
   var b = e.target.closest("[data-act]");
   if(!b) return;
   var act = b.dataset.act;
-  if(["interview","setup","practice"].indexOf(view.name)>=0){
+  if(["interview","setup","practice","checkin-intro"].indexOf(view.name)>=0){
     intakeAudioUnlocked=true;
-    if(act!=="intake-stop") intakeTone(act==="interview-start");
+    if(act!=="intake-stop" && act!=="intake-clicks") intakeTone(act==="interview-start");
   }
+  if(act==="microphone-toggle" || act==="dashboard-video"){
+    if(view.name!=="ready")return;
+    var field=act==="microphone-toggle"?"microphoneInput":"recordVideo";
+    profile[field]=profile[field]==="off"?"on":"off";
+    if(field==="recordVideo" && profile.recordVideo==="on" && profile.recordQuality==="audio")profile.recordQuality="standard";
+    var restart=profile.dashcamMode==="on";if(siren.countdown)sirenCancelCountdown("media switch");stopSirenListening("media switch");hfStopListening("media switch");if(profile.microphoneInput==="off")vizStop();
+    if(dashcam.stream)dashcam.stream.getTracks().forEach(function(t){t.stop();});
+    if(dashcam.active || dashcam.mode==="asking")stopDashcam(true);
+    if(restart)startDashcam();
+    saveProfileNow(false);render();maybeStartSirenListening();return;
+  }
+  if(act==="walking-open"){go("walking");return;}
+  if(act==="walking-enable"){profile.safetyHoldSafe="yes";saveProfileNow(false);render();return;}
+  if(act==="walking-start"){walkingStart();return;}
+  if(act==="walking-end"){walkingEnd();return;}
+  if(act==="checkin-intro-open"){checkinIntroFrom=view.name;go("checkin-intro");return;}
+  if(act==="checkin-choice"){var m=checkinChoices.filter(function(x){return x.field===b.dataset.field;})[0];if(m){profile[m.field]=profile[m.field]==="no"?"yes":"no";saveProfileNow(false);var top=$("main").scrollTop;render();$("main").scrollTop=top;var chosen=document.querySelector('[data-act="checkin-choice"][data-field="'+m.field+'"]');if(chosen)chosen.focus({preventScroll:true});}return;}
+  if(act==="checkin-configure"){checkinConfigureFrom=true;setupEditing=true;go("setup",{id:"safeWords"});return;}
+  if(act==="checkin-intro-done"){go(checkinIntroFrom==="ready"?"ready":"interview");return;}
   if(act==="intake-narration" || act==="intake-clicks"){
     var pref=act==="intake-narration"?"interviewSpeech":"interviewClicks";
-    profile[pref]=profile[pref]==="off"?"on":"off"; cancelIntakeAudio(); saveProfileNow(false); render(); return;
+    profile[pref]=profile[pref]==="off"?"on":"off";
+    if(pref==="interviewSpeech") cancelIntakeAudio(profile[pref]==="off"?"Automatic spoken guidance is off. Read instructions still works.":"Spoken guidance is on. Choose Read instructions to preview.");
+    else {intakeAudioMessage=profile[pref]==="off"?"Click sounds are off.":"Click sounds are on.";if(profile[pref]==="on")intakeTone(false);}
+    saveProfileNow(false);updateIntakeAudioUI();return;
   }
   if(act==="intake-stop"){cancelIntakeAudio();return;}
-  if(act==="intake-replay"){intakeSay(intakeInstructions());return;}
+  if(act==="intake-replay"){intakeSay(intakeInstructions(),false,true);return;}
 
   if(act === "opt"){
     var field = b.dataset.field, value = b.dataset.value;
@@ -9479,7 +9653,7 @@ document.addEventListener("click", function(e){
     if(editError){ $("msg").textContent = editError; return; }
     if(view.id === "contact") clearDependentContact();
     saveProfileNow(false); setupEditing = false;
-    settingsMessage = "Changes saved."; go("settings");
+    settingsMessage = "Changes saved."; if(checkinConfigureFrom){checkinConfigureFrom=false;go("checkin-intro");}else go("settings");
   }
   else if(act === "settings-close"){ saveProfileNow(false); go("ready"); }
   else if(act === "interview-start" || act === "interview-restart"){
