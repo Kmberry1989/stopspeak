@@ -35,7 +35,7 @@
       (options.screen==='live'?'<button type="button" class="page-guidance" data-act="screen-page-guidance" aria-label="'+(es?'Instrucciones actuales':'Current guidance')+'" title="'+(es?'Instrucciones actuales':'Current guidance')+'">↺</button>':'')+
       '<button type="button" data-act="screen-page-next">'+(es?'Siguiente':'Next')+'</button>';
     footer.insertBefore(nav,footer.firstChild);
-    var s=current={main:main,footer:footer,viewport:viewport,flow:flow,nav:nav,key:options.key,screen:options.screen,language:options.language,page:remembered.page,count:1,stride:1,signature:options.signature||'',urgent:options.screen==='live' && remembered.signature!==(options.signature||''),raf:0};
+    var s=current={main:main,footer:footer,viewport:viewport,flow:flow,nav:nav,key:options.key,screen:options.screen,language:options.language,page:remembered.page,count:1,stride:1,signature:options.signature||'',revealMsg:false,urgent:options.screen==='live' && remembered.signature!==(options.signature||''),raf:0};
     // Navigation never replaces End stop, Alert contact, or a pending speech cancel.
     if(options.context){var context=document.createElement('p');context.className='screen-jurisdiction';context.textContent=options.context;main.insertBefore(context,viewport);}
     if(options.screen==='live'){
@@ -61,7 +61,20 @@
     });
     flow.addEventListener('toggle',queue,true);
     if(typeof ResizeObserver!=='undefined'){s.resize=new ResizeObserver(queue);s.resize.observe(main);s.resize.observe(footer);}
-    if(typeof MutationObserver!=='undefined'){s.mutations=new MutationObserver(queue);s.mutations.observe(flow,{childList:true,characterData:true,subtree:true});}
+    if(typeof MutationObserver!=='undefined'){
+      s.mutations=new MutationObserver(function(records){
+        // A validation error written to #msg may sit on an earlier page
+        // than the Next button that was pressed; reveal it (setup only).
+        if(s.screen==='setup'){
+          var msg=s.flow.querySelector('#msg');
+          if(msg && msg.textContent.trim()){
+            for(var i=0;i<records.length;i++)if(msg.contains(records[i].target)){s.revealMsg=true;break;}
+          }
+        }
+        queue();
+      });
+      s.mutations.observe(flow,{childList:true,characterData:true,subtree:true});
+    }
     measure();
     if(document.fonts && document.fonts.ready)document.fonts.ready.then(function(){if(current===s)queue();});
   }
@@ -84,14 +97,30 @@
     s.count=pageCount(s.flow.scrollWidth,s.stride);
     var hide=s.count===1 && s.screen!=='live';
     if(s.nav.hidden!==hide){s.nav.hidden=hide;s.count=pageCount(s.flow.scrollWidth,s.stride);}
-    var destination=s.page;
+    var destination=s.page,reveal=false;
     if(s.urgent){destination=columnFor(guidanceNode());s.urgent=false;}
+    else if(s.revealMsg){var msg=s.flow.querySelector('#msg');if(msg){destination=columnFor(msg);reveal=true;}s.revealMsg=false;}
     else if(document.activeElement && s.flow.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT|SUMMARY|BUTTON|A)$/.test(document.activeElement.tagName))destination=columnFor(document.activeElement);
     show(destination,false);
+    if(reveal){
+      // The error can also sit below the fold inside its own column.
+      var err=s.flow.querySelector('#msg');
+      if(err){
+        var r=err.getBoundingClientRect(),v=s.viewport.getBoundingClientRect();
+        if(r.bottom>v.bottom)s.viewport.scrollTop+=r.bottom-v.bottom;
+        else if(r.top<v.top)s.viewport.scrollTop-=v.top-r.top;
+      }
+    }
   }
   function show(index,focus){
     var s=current;if(!s)return;
-    s.page=clampPage(index,s.count);s.viewport.scrollLeft=s.page*s.stride;s.viewport.scrollTop=0;
+    var page=clampPage(index,s.count);
+    // Background remeasurement (stopwatch every second, speech countdown
+    // every 100 ms) must not snap an overflowing page back to the top.
+    // Only an actual page change or explicit navigation resets the
+    // vertical offset.
+    if(page!==s.page || focus)s.viewport.scrollTop=0;
+    s.page=page;s.viewport.scrollLeft=s.page*s.stride;
     memory[s.key]={page:s.page,signature:s.signature};
     var prev=s.nav.querySelector('[data-act="screen-page-prev"]'),next=s.nav.querySelector('[data-act="screen-page-next"]');
     prev.disabled=s.page===0;next.disabled=s.page===s.count-1;
