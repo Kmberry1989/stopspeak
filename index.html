@@ -419,10 +419,15 @@ details.collapse .note,details.collapse .dash-status{margin:6px 0 0}
 .app>*{min-width:0}
 main>*{flex-shrink:0}
 .screen-content{min-width:0}
-.app[data-screen="signin"] main{display:block}
-.app[data-screen="signin"] .menu{margin-top:18px;padding-top:0}
-.app[data-screen="signin"] .signin-logo{width:clamp(200px,55vw,300px);margin:0 auto 18px}
-.app[data-screen="signin"] .auth-switch{margin-top:16px}
+.app[data-screen="signin"] main{display:block;padding-top:12px}
+.app[data-screen="signin"] .menu{margin-top:10px;padding-top:0}
+.app[data-screen="signin"] .signin-logo{width:clamp(160px,44vw,260px);margin:0 auto 6px}
+.app[data-screen="signin"] .auth-switch{margin-top:6px}
+.app[data-screen="signin"] h1{margin-bottom:8px}
+.app[data-screen="signin"] .or{margin-top:8px}
+.app[data-screen="signin"] #authForm .field{margin-top:8px}
+.app[data-screen="signin"] #authForm .field input{min-height:48px}
+.app[data-screen="signin"] .msg{margin:8px 0 0}
 footer{flex-wrap:wrap}
 footer>.btn{min-width:0}
 .audio-panel{flex-shrink:0;background:var(--panel);border:2px solid var(--line);border-radius:16px;margin:0 0 18px;min-width:0}
@@ -445,6 +450,7 @@ footer>.btn{min-width:0}
  main{padding:28px 32px}
  h1{font-size:36px}
  .app[data-screen="signin"] main{padding:30px clamp(30px,8vw,140px)}
+ .app[data-screen="signin"] .signin-logo{width:clamp(200px,55vw,300px);margin:0 auto 18px}
  .app[data-screen="signin"] #authForm{display:grid;grid-template-columns:1fr 1fr;gap:20px}
  .app[data-screen="signin"] .or{margin:18px 0 8px}
  .app[data-screen="signin"] .menu{grid-template-columns:1fr 1fr}
