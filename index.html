@@ -5407,8 +5407,21 @@ function resourcesHtml(){
    (CC0, CORS-open, verified live Dec 10, 2026: 701 features). INDOT
    closures/crashes/cameras have no usable direct feed for this page, so
    those link out to INDOT TrafficWise instead of showing faked data. */
+/* Camera pins carry their source and the date they were checked, so an
+   archive or a stale fetch never reads as live coverage (the Flock map
+   lesson, Dec 15, 2026). Sources are tried in order; if the primary
+   Overpass instance is down or taken away, the next mirror serves the
+   same OpenStreetMap data and the pin label names the one that did.
+   A future static snapshot slots in as {kind:"archive", ...} and its
+   pins will say so. */
+var CAMERA_SOURCES = [
+  {kind:"live", host:"overpass-api.de", label:"OpenStreetMap via Overpass (overpass-api.de)"},
+  {kind:"live", host:"overpass.kumi.systems", label:"OpenStreetMap via Overpass mirror (overpass.kumi.systems)"},
+  {kind:"live", host:"overpass.private.coffee", label:"OpenStreetMap via Overpass mirror (overpass.private.coffee)"}
+];
 var mapLayers = {alpr:false, cameras:false, indot:false,
   alprData:null, camData:null, indotData:null, indotUpdated:"",
+  alprSource:null, camSource:null,
   alprLayer:null, camLayer:null, indotLayer:null, loading:{}, msg:""};
 var KOKOMO = [40.4864, -86.1336];
 function mapCenter(){
@@ -5423,20 +5436,56 @@ function clearMapLayer(kind){
   }
   mapLayers[key] = null;
 }
-function overpassQuery(q){
-  return fetch("https://overpass-api.de/api/interpreter", {
+function overpassFetch(src, q){
+  var ctl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 35000) : null;
+  return fetch("https://" + src.host + "/api/interpreter", {
     method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"},
-    body:"data=" + encodeURIComponent(q)
-  }).then(function(r){ if(!r.ok) throw new Error("overpass " + r.status); return r.json(); });
+    body:"data=" + encodeURIComponent(q),
+    signal: ctl ? ctl.signal : undefined
+  }).then(function(r){
+    if(timer) clearTimeout(timer);
+    if(!r.ok) throw new Error(src.host + " " + r.status);
+    return r.json();
+  }, function(e){ if(timer) clearTimeout(timer); throw e; });
 }
-function alprPopup(tags){
+/* Try each camera source in order. Resolves {json, source}, where source
+   records which mirror actually served the data and when it was checked,
+   so every pin can be labelled with both. */
+function overpassQuery(q){
+  var attempt = function(i){
+    if(i >= CAMERA_SOURCES.length)
+      return Promise.reject(new Error("all camera sources failed"));
+    var src = CAMERA_SOURCES[i];
+    return overpassFetch(src, q).then(function(j){
+      return {json:j, source:{kind:src.kind, host:src.host, label:src.label, checkedAt:Date.now()}};
+    }, function(){ return attempt(i + 1); });
+  };
+  return attempt(0);
+}
+function fmtCheckedAt(ts){
+  var d = new Date(ts);
+  return d.toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"}) +
+    ", " + d.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"});
+}
+function sourceLine(source){
+  if(!source) return "";
+  var when = source.checkedAt ? " · Checked " + fmtCheckedAt(source.checkedAt) : "";
+  var kind = source.kind === "archive" ? "Archive snapshot — not live coverage. " : "";
+  return "<br><small>" + kind + "Source: " + source.label + when + ".</small>";
+}
+function cameraSourceHosts(){
+  return CAMERA_SOURCES.map(function(s){ return s.host; }).join(", ");
+}
+function alprPopup(tags, source){
   var bits = [];
   if(tags.operator) bits.push("Operator: " + tags.operator);
   if(tags["surveillance:type"]) bits.push("Type: " + tags["surveillance:type"]);
   if(tags.direction) bits.push("Facing: " + tags.direction);
   if(tags["surveillance:zone"]) bits.push("Zone: " + tags["surveillance:zone"]);
   return "<b>ALPR camera</b><br>" + (bits.length ? bits.join("<br>") : "Community-reported ALPR camera.") +
-    "<br><small>OpenStreetMap community data — incomplete. No plate reads, no tracking.</small>";
+    "<br><small>OpenStreetMap community data — incomplete. No plate reads, no tracking.</small>" +
+    sourceLine(source);
 }
 function loadAlprLayer(){
   if(!window.L){ mapLayers.loading.alpr = false; mapLayers.msg = "Map couldn't load — layers need the map."; updateLayerStatus(); return; }
@@ -5444,9 +5493,11 @@ function loadAlprLayer(){
   var q = '[out:json][timeout:25];(node["surveillance:type"="ALPR"](around:25000,' + c[0] + ',' + c[1] + ');' +
     'way["surveillance:type"="ALPR"](around:25000,' + c[0] + ',' + c[1] + '););out center tags;';
   mapLayers.loading.alpr = true; mapLayers.msg = "Loading ALPR cameras…"; updateLayerStatus();
-  overpassQuery(q).then(function(j){
+  overpassQuery(q).then(function(res){
+    var j = res.json;
     mapLayers.loading.alpr = false;
     mapLayers.alprData = j;
+    mapLayers.alprSource = res.source;
     var els = (j.elements || []);
     var group = L.layerGroup();
     els.forEach(function(el){
@@ -5455,7 +5506,7 @@ function loadAlprLayer(){
       if(lat == null) return;
       var tags = el.tags || {};
       var m = L.circleMarker([lat, lon], {radius:7, color:"#7c3aed", weight:2, fillColor:"#a78bfa", fillOpacity:.9})
-        .bindPopup(alprPopup(tags));
+        .bindPopup(alprPopup(tags, res.source));
       group.addLayer(m);
       /* Facing / view cone where the community recorded a direction. */
       var dir = parseFloat(tags.direction || tags["surveillance:direction"]);
@@ -5469,12 +5520,12 @@ function loadAlprLayer(){
     });
     mapLayers.alprLayer = group;
     if(mapLayers.alpr && leafletMap) group.addTo(leafletMap);
-    mapLayers.msg = els.length ? els.length + " ALPR camera(s) within 25 km (OpenStreetMap — community data, incomplete)." :
-      "No ALPR cameras found within 25 km in OpenStreetMap — that means none are mapped here, not that none exist.";
+    mapLayers.msg = els.length ? els.length + " ALPR camera(s) within 25 km (OpenStreetMap — community data, incomplete). Source: " + res.source.host + ", checked " + fmtCheckedAt(res.source.checkedAt) + "." :
+      "No ALPR cameras found within 25 km in OpenStreetMap (source: " + res.source.host + ", checked " + fmtCheckedAt(res.source.checkedAt) + ") — that means none are mapped here, not that none exist.";
     updateLayerStatus();
   }).catch(function(){
     mapLayers.loading.alpr = false;
-    mapLayers.msg = "Could not load ALPR data (Overpass is a donated public service — try again later).";
+    mapLayers.msg = "Could not load ALPR data — tried " + cameraSourceHosts() + " (donated public services). Try again later.";
     updateLayerStatus();
   });
 }
@@ -5484,8 +5535,10 @@ function loadCameraLayer(){
   var q = '[out:json][timeout:25];(node["highway"="speed_camera"](around:25000,' + c[0] + ',' + c[1] + ');' +
     'node["enforcement"~"maxspeed|red_light"](around:25000,' + c[0] + ',' + c[1] + '););out tags;';
   mapLayers.loading.cameras = true; mapLayers.msg = "Loading speed / red-light cameras…"; updateLayerStatus();
-  overpassQuery(q).then(function(j){
+  overpassQuery(q).then(function(res){
+    var j = res.json;
     mapLayers.loading.cameras = false;
+    mapLayers.camSource = res.source;
     var els = (j.elements || []);
     var group = L.layerGroup();
     els.forEach(function(el){
@@ -5495,17 +5548,17 @@ function loadCameraLayer(){
         (String(tags.enforcement || "").indexOf("red_light") >= 0 ? "Red-light camera" : "Enforcement camera");
       var m = L.circleMarker([el.lat, el.lon], {radius:7, color:"#b45309", weight:2, fillColor:"#f59e0b", fillOpacity:.9})
         .bindPopup("<b>" + kind + "</b><br><small>OpenStreetMap community data — incomplete. " +
-          "For live camera alerts, use Waze or Radarbot (links below).</small>");
+          "For live camera alerts, use Waze or Radarbot (links below).</small>" + sourceLine(res.source));
       group.addLayer(m);
     });
     mapLayers.camLayer = group;
     if(mapLayers.cameras && leafletMap) group.addTo(leafletMap);
-    mapLayers.msg = els.length ? els.length + " speed / red-light camera(s) within 25 km (OpenStreetMap — community data, incomplete)." :
-      "No speed / red-light cameras found within 25 km in OpenStreetMap — that means none are mapped here, not that none exist.";
+    mapLayers.msg = els.length ? els.length + " speed / red-light camera(s) within 25 km (OpenStreetMap — community data, incomplete). Source: " + res.source.host + ", checked " + fmtCheckedAt(res.source.checkedAt) + "." :
+      "No speed / red-light cameras found within 25 km in OpenStreetMap (source: " + res.source.host + ", checked " + fmtCheckedAt(res.source.checkedAt) + ") — that means none are mapped here, not that none exist.";
     updateLayerStatus();
   }).catch(function(){
     mapLayers.loading.cameras = false;
-    mapLayers.msg = "Could not load camera data (Overpass is a donated public service — try again later).";
+    mapLayers.msg = "Could not load camera data — tried " + cameraSourceHosts() + " (donated public services). Try again later.";
     updateLayerStatus();
   });
 }
