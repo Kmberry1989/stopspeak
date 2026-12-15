@@ -549,9 +549,10 @@ function readAuthInputs(){
 function afterSignIn(){
   authMsg = ""; authPassword = "";
   setupEditing = false;
-  if(shouldRepeatInterview() || !(authReturn === "ready" || savedRecording || (profileLoaded && profileComplete)))
-    openInterviewWelcome();
-  else go("ready");
+  /* Kyle, Dec 15, 2026: logging in loads the Ready dashboard immediately,
+     so the app is ready for a stop. The interview stays available from
+     Settings & interview; it never gates a signed-in driver. */
+  go("ready");
 }
 function initAuth(){
   try{
@@ -755,8 +756,11 @@ var profile = {
   language:"en", voiceURI:"", voiceName:"", voiceLang:"", speechRate:0.88, handsFree:"on", sirenAutoStart:"on", gunshotAutoStart:"on", customTriggers:[],
   /* v12l safety & quiet sharing — every one defaults to Yes (on) since v12am (was No). */
   safetyLowBattery:"yes", safetyLocationHold:"yes", safetyDrafts:"yes", safetyMarkSafe:"yes",
+  /* Kyle, Dec 15, 2026: exactly one way to mark safe per user. The regular
+     button is the default; choosing another way turns every other way off. */
+  markSafeMethod:"quick",
   notSafeGrace:"5", safetyAudioCheck:"yes", safetyScreenCheck:"yes", checkinFreq:"5",
-  safeWord:"", duressWord:"", safetyWord:"yes", safetyPin:"yes", safetyPattern:"yes", safetyQuestion:"yes", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
+  safeWord:"", duressWord:"", safetyWord:"no", safetyPin:"no", safetyPattern:"no", safetyQuestion:"no", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
   safetyBluetooth:"yes", safetyMotion:"yes", safetyDriveExport:"yes",
   sendLowBattery:"yes", sendNotSafe:"yes", sendAudioCheck:"yes", sendScreenCheck:"yes",
   sendVideoPresence:"yes", sendHoldSafe:"yes", sendBluetooth:"yes", sendMotion:"yes",
@@ -771,7 +775,7 @@ var profile = {
      Private Setup toggle, default OFF until Kyle phone-tests it. */
   movablePreview:"on", previewCorner:"top-right", repeatInterview:"auto", interviewSpeech:"on", interviewClicks:"on", interviewVoice:"off", tutorialSeen:"off",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
-  safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
+  safetySilentDot:"no", safetyTripleTap:"no", safetyPhoto:"no",
   contactName2:"", contactPhone2:"",
   contactChannel:"", contactChannel2:"", contactEmail:"", contactEmail2:"",
   contactMessenger:"", contactMessenger2:"",
@@ -803,7 +807,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
   "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","gunshotAutoStart","customTriggers",
-  "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","notSafeGrace",
+  "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","markSafeMethod","notSafeGrace",
   "safetyAudioCheck","safetyScreenCheck","checkinFreq","safeWord","duressWord","safetyWord","safetyPin","safetyPattern","safetyQuestion",
   "safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","safetyDriveExport",
   "sendLowBattery","sendNotSafe","sendAudioCheck","sendScreenCheck",
@@ -823,7 +827,40 @@ var setupEditing = false;
 var settingsMessage = "";
 var interviewPromptedFor = "";
 var firestoreDb = null, profileSyncState = "local"; /* local | cloud | cloud-unavailable | cloud-error */
+/* One mark-safe way per user. markSafeMethod is the source of truth; the
+   older per-method yes/no fields are kept in sync for saved profiles and
+   any code that still reads them, with at most one of them "yes". */
+var MARK_SAFE_METHODS = ["quick","word","pin","pattern","question","photo","dot","triple","none"];
+function markSafeMethod(){
+  return MARK_SAFE_METHODS.indexOf(profile.markSafeMethod) >= 0 ? profile.markSafeMethod : "quick";
+}
+function syncMarkSafeMethodFields(){
+  var method = markSafeMethod();
+  profile.markSafeMethod = method;
+  profile.safetyMarkSafe = method === "none" ? "no" : "yes";
+  profile.safetyWord = method === "word" ? "yes" : "no";
+  profile.safetyPin = method === "pin" ? "yes" : "no";
+  profile.safetyPattern = method === "pattern" ? "yes" : "no";
+  profile.safetyQuestion = method === "question" ? "yes" : "no";
+  profile.safetyPhoto = method === "photo" ? "yes" : "no";
+  profile.safetySilentDot = method === "dot" ? "yes" : "no";
+  profile.safetyTripleTap = method === "triple" ? "yes" : "no";
+  return method;
+}
+function setMarkSafeMethod(method){
+  profile.markSafeMethod = MARK_SAFE_METHODS.indexOf(method) >= 0 ? method : "quick";
+  return syncMarkSafeMethodFields();
+}
+function canMarkSafeWith(method){
+  return markSafeMethod() === method;
+}
+function markSafeMethodLabel(method){
+  return {quick:"regular Mark safe button", word:"word", pin:"PIN", pattern:"pattern",
+    question:"security question", photo:"photo / thumbs-up", dot:"quiet button",
+    triple:"triple-tap corner", none:"no way to mark safe"}[method || markSafeMethod()] || "regular Mark safe button";
+}
 function profileSnapshot(){
+  syncMarkSafeMethodFields();
   var o = {complete: profileComplete, savedAt: Date.now()};
   PROFILE_FIELDS.forEach(function(k){ o[k] = profile[k]; });
   return o;
@@ -837,6 +874,9 @@ function applyProfileData(d){
   if(!profile.shareSel || typeof profile.shareSel !== "object") profile.shareSel = {score:false,reason:false,duration:false,datetime:false,location:false,route:false,speed:false,recording:false,silence:false,watch:false,officer:false,outcome:false,battery:false};
   if(!profile.shareC1 || typeof profile.shareC1 !== "object") profile.shareC1 = {score:true,location:true,reason:false,duration:false};
   if(!profile.shareC2 || typeof profile.shareC2 !== "object") profile.shareC2 = {score:false,location:false,reason:false,duration:false};
+  /* Older profiles could have several mark-safe methods on. They migrate
+     to the regular button until the user picks their one way. */
+  syncMarkSafeMethodFields();
   return changed;
 }
 function saveProfileLocal(){
@@ -908,12 +948,10 @@ function markProfileDirty(){
   }, 600);
 }
 function shouldRepeatInterview(){
-  if(profile.repeatInterview === "on") return true;
-  if(profile.repeatInterview === "off") return false;
-  // This is the existing OAuth test account named in docs/oauth-setup.md.
-  // The preference can be disabled in Settings after testing.
-  return !!(currentUser && String(currentUser.email || "").trim().toLowerCase() ===
-    "kylematthewberry@gmail.com");
+  /* Only an explicit Settings choice repeats the interview, and only on
+     the continue-without-signing-in path. Signing in always goes straight
+     to the Ready dashboard (see afterSignIn). */
+  return profile.repeatInterview === "on";
 }
 function openInterviewWelcome(){
   setupEditing = false;
@@ -925,7 +963,7 @@ var INTERVIEW_SECTIONS = [
   {title:"Documents and personal instructions", ids:["license","licenseLoc","reg","regLoc","firearm","firearmLoc","note","noteWhen","custom","opening"]},
   {title:"Hands-free and automatic recording", ids:["handsfree","siren","gunshot","confirmations"]},
   {title:"Contacts and sharing", ids:["contact","alert","quickText","contact2","contactChannel","socials","share","safetyDrafts","safetySend","shareLists"]},
-  {title:"Safety and check-ins", ids:["location","safetyLowBattery","batteryThreshold","safetyLocationHold","safetyMarkSafe","notSafeGrace","safetyAudioCheck","checkinFreq","safetyScreenCheck","safeWords","silentDot","silentTripleTap","silentPhoto","safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","tripSetup"]},
+  {title:"Safety and check-ins", ids:["location","safetyLowBattery","batteryThreshold","safetyLocationHold","safetyMarkSafe","notSafeGrace","safetyAudioCheck","checkinFreq","safetyScreenCheck","safeWords","safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","tripSetup"]},
   {title:"Recording and storage", ids:["storage","recLimit","dashcam","dashcamLoop","safetyDriveExport","driveUpload","recordingDisclosure","sheetsIndex","driveShareAdvance","sharingChecklist","sendSharedLink","video","recordQuality","movablePreview"]}
 ];
 function interviewSection(id){
@@ -946,8 +984,8 @@ function settingsHtml(){
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="rate">Change speaking speed</button>' +
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="audio">Change audio output</button></div></div>' +
     '<div class="box"><h2>Interview testing</h2><label><input type="checkbox" data-repeat-interview' +
-    (shouldRepeatInterview() ? " checked" : "") + '> Show the interview each time I open StopSpeak</label>' +
-    '<p class="note">Saved answers are prefilled when you repeat the interview.</p>' +
+    (shouldRepeatInterview() ? " checked" : "") + '> Show the interview when I continue without signing in</label>' +
+    '<p class="note">Signing in goes straight to Ready. Saved answers are prefilled when you repeat the interview.</p>' +
     '<button type="button" class="menu-btn" data-act="interview-restart">Restart interview now</button></div>' +
     (settingsMessage ? '<p class="msg" role="status">' + esc(settingsMessage) + '</p>' : "");
   INTERVIEW_SECTIONS.forEach(function(section){
@@ -966,7 +1004,7 @@ document.addEventListener("change", function(e){
   if(e.target && e.target.matches("[data-repeat-interview]")){
     profile.repeatInterview = e.target.checked ? "on" : "off";
     saveProfileNow(false);
-    settingsMessage = e.target.checked ? "The interview will open on your next visit." : "Future visits will use your saved settings.";
+    settingsMessage = e.target.checked ? "The interview will open when you continue without signing in. Signing in goes straight to Ready." : "Future visits will use your saved settings.";
     render();
   }
 });
@@ -1000,9 +1038,9 @@ function onAuthUserChanged(){
           saveProfileLocal();
         }
         profileSyncState = "cloud";
-        if(view.name === "ready" && shouldRepeatInterview() && interviewPromptedFor !== currentUser.uid)
-          openInterviewWelcome();
-        else if(["signin","interview","setup","ready","settings"].indexOf(view.name) >= 0) render();
+        /* A late cloud-profile load refreshes the dashboard in place;
+           it never pulls a signed-in driver off Ready into the interview. */
+        if(["signin","interview","setup","ready","settings"].indexOf(view.name) >= 0) render();
       } else {
         if(profileLoaded) saveProfileCloud();
         profileSyncState = "cloud";
@@ -4193,9 +4231,20 @@ var steps = [
     return opts("safetyDrafts",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyDrafts") +
       '<p class="note">Yes writes drafts for you to review — safe, not-confirmed-safe, and an awareness note. They are never sent on their own; you tap Send on each one.</p>';
   }},
- {id:"safetyMarkSafe", title:"Mark yourself safe after a stop?", body:function(){
-    return opts("safetyMarkSafe",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyMarkSafe") +
-      '<p class="note">Yes adds a big button on the log after the stop ends — only then, never during, never automatic. Tapping it records: “I am marking myself safe — I am not in custody and not incarcerated, as of [date and time], at [exact location].” If you do not mark safe, after a grace period your contact gets a “not confirmed safe” heads-up — never a claim of danger, never to the police, never public.</p>';
+ {id:"safetyMarkSafe", title:"How will you mark yourself safe after a stop?", body:function(){
+    return '<p class="note">Pick one way. Only that way can mark you safe — every other way stays off. You can change your one way later in Settings & interview.</p>' +
+      opts("markSafeMethod",[
+        ["quick","Regular Mark safe button"],
+        ["word","Word — type your safe or duress word"],
+        ["pin","PIN — enter your safe or duress PIN"],
+        ["pattern","Pattern — draw your safe or duress pattern"],
+        ["question","Security question — answer your saved question"],
+        ["photo","Photo / thumbs-up"],
+        ["dot","Quiet button — tap a small ordinary dot"],
+        ["triple","Triple-tap the corner"],
+        ["none","No way to mark safe"]
+      ]) + lossWarnHtml("safetyMarkSafe") +
+      '<p class="note">Marking safe is only available after the stop ends — never during, never automatic. It records: “I am marking myself safe — I am not in custody and not incarcerated, as of [date and time], at [exact location].” If you picked a way and do not mark safe, after a grace period your contact gets a “not confirmed safe” heads-up — never a claim of danger, never to the police, never public. Word, PIN, pattern, and question codes are set in a later step.</p>';
   }},
  {id:"notSafeGrace", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"How long before your contact is told you have not marked safe?", body:function(){
     return opts("notSafeGrace",[["5","5 minutes"],["15","15 minutes"],["30","30 minutes"]]) + lossWarnHtml("notSafeGrace") +
@@ -4213,33 +4262,21 @@ var steps = [
     return opts("safetyScreenCheck",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyScreenCheck") +
       '<p class="note">Same interval as audio check-ins. A small, quiet prompt you can dismiss — no flashing, no full-screen takeover, never blocking the Live screen. Audio check-ins stay at the interval you choose, calm voice, one question.</p>';
   }},
- {id:"safeWords", title:"Set a safe word and a duress word?", body:function(){
-    return '<p class="note">Each method can be turned off while keeping its saved words or codes.</p>' +
-      '<h2>Word check-in</h2>' + opts("safetyWord",[["yes","On"],["no","Off"]]) +
+ {id:"safeWords", title:"Set your private safe and duress codes", body:function(){
+    return '<p class="note">Your one way to mark safe is the <b>' + esc(markSafeMethodLabel()) + '</b>. Only that way works. Codes saved for other ways stay inactive unless you choose that way instead.</p>' +
+      '<h2>Word</h2>' +
       textField("safeWord","Safe word — means “I really am safe”","e.g. heading home") +
       textField("duressWord","Duress word — shows the identical safe screen, but alerts your contact differently","e.g. all good here") +
       '<p class="note">Leave blank for none. Agree them with your contact in advance, out loud, never in a message. Never use a published example — a published code is a compromised code. In real use they are never shown on the check-in screen and never written in the log.</p>' +
-      '<h2>PIN check-in</h2>' + opts("safetyPin",[["yes","On"],["no","Off"]]) +
+      '<h2>PIN</h2>' +
       textField("safePin","Safe PIN","e.g. 4821","password") +
       textField("duressPin","Duress PIN — shows the identical safe screen, but alerts your contact differently","e.g. 7395","password") +
-      '<h2>Pattern check-in</h2>' + opts("safetyPattern",[["yes","On"],["no","Off"]]) +
+      '<h2>Pattern</h2>' +
       textField("safePattern","Safe pattern (numbers 1–9 in order, e.g. 1-2-3-6)","e.g. 1-2-3-6") +
       textField("duressPattern","Duress pattern","e.g. 1-4-7-8-9") +
-      '<h2>Question check-in</h2>' + opts("safetyQuestion",[["yes","On"],["no","Off"]]) +
+      '<h2>Security question</h2>' +
       textField("secQuestion","Security question (weak method — answers can be guessed or forced)","e.g. What street did you grow up on?") +
       textField("secAnswer","Answer to the security question","e.g. Maple");
-  }},
- {id:"silentDot", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"A hidden silent button to mark safe?", body:function(){
-    return opts("safetySilentDot",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetySilentDot") +
-      '<p class="note">Yes adds a small, ordinary-looking dot on the log screen after a stop — tap it and you are marked safe, with no banner, no sound, no vibration. Like a bank-robbery button: it looks like nothing.</p>';
-  }},
- {id:"silentTripleTap", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"Triple-tap the corner to mark safe?", body:function(){
-    return opts("safetyTripleTap",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyTripleTap") +
-      '<p class="note">Yes turns the bottom-right corner of the log screen into a silent check-in: three quick taps there mark you safe. A stand-in for a double-blink check, which needs a native app and a front camera that watches your eyes.</p>';
-  }},
- {id:"silentPhoto", when:function(){ return profile.safetyMarkSafe==="yes"; }, title:"Photo or thumbs-up check-in?", body:function(){
-    return opts("safetyPhoto",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyPhoto") +
-      '<p class="note">Yes lets you check in with a thumbs-up tap or a photo after a stop. Weak method, said plainly: a photo proves presence, not freedom — it can be forced. The photo stays on this phone; it is never sent.</p>';
   }},
  {id:"safetyVideoPresence", title:"Video presence check?", body:function(){
     return opts("safetyVideoPresence",[["no","No"],["yes","Yes"]]) + lossWarnHtml("safetyVideoPresence") +
@@ -5655,12 +5692,12 @@ function render(){
       '<p class="sub">A guided interview sets your voice, communication needs, recording preferences, contacts and check-ins.</p>' +
       '<p>You can return to Settings & interview to change any answer, including the voice and speaking speed.</p>' +
       (profileComplete ? '<p>Your saved answers are prefilled.</p>' : '<p>Optional questions can be left blank. Microphone, camera and location access are requested when you turn on the features that need them.</p>') +
-      (shouldRepeatInterview() ? '<p class="note">Interview testing is on for this account. This introduction will appear on each visit. Change this in Settings & interview.</p>' : "") +
+      (shouldRepeatInterview() ? '<p class="note">Interview testing is on. This introduction will appear when you continue without signing in; signing in goes straight to Ready. Change this in Settings & interview.</p>' : "") +
       '<div class="menu"><button type="button" class="menu-btn" data-act="checkin-intro-open">Choose how to mark yourself safe</button><button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
       '<button type="button" class="btn primary" data-act="interview-start">' + (profileComplete ? "Review interview" : "Start interview") + '</button>');
   }
   else if(view.name === "checkin-intro"){
-    setScreen("Your check-in choices",0,checkinIntroHtml(),'<button class="btn primary" type="button" data-act="checkin-intro-done">Done choosing</button>');
+    setScreen("Your one way to mark safe",0,checkinIntroHtml(),'<button class="btn primary" type="button" data-act="checkin-intro-done">Done choosing</button>');
   }
   else if(view.name === "walking"){
     setScreen("Walking safety",100,walkingHtml(),walking.active?'<button type="button" class="btn danger" data-act="walking-end">End walk</button>':'<button type="button" class="btn primary" data-act="go" data-view="ready">Back to Ready</button>');
@@ -5689,7 +5726,7 @@ function render(){
       drivingStatePickerHtml("dashboard") +
       coreOnlyBannerHtml() +
       '<div class="box opening ready-opening"><span class="ready-quote">“'+esc(openingLine())+'”</span><button type="button" class="hear-btn" data-act="hear-opening" aria-label="'+esc(tr("hearItLabel"))+'" title="'+esc(tr("hearItLabel"))+'">'+ICO.speaker+'</button></div>' +
-      '<div class="menu compact"><button type="button" class="menu-btn" data-act="checkin-intro-open">Check-in method choices</button><button type="button" class="menu-btn" data-act="edit-voice">Voice & speaking — ' + esc(selectedVoiceLabel()) + '</button></div>' +
+      '<div class="menu compact"><button type="button" class="menu-btn" data-act="checkin-intro-open">Your one way to mark safe — ' + esc(markSafeMethodLabel()) + '</button><button type="button" class="menu-btn" data-act="edit-voice">Voice & speaking — ' + esc(selectedVoiceLabel()) + '</button></div>' +
       '<div class="more-wrap">' +
       '<button type="button" class="menu-btn more-btn" data-act="ready-more-toggle" aria-expanded="'+readyMoreOpen+'"><span class="more-label">'+esc(tr("more"))+' '+(readyMoreOpen?"\u25b4":"\u25be")+'</span></button>' +
       (readyMoreOpen ?
@@ -6191,7 +6228,7 @@ function render(){
       '<div><b>Size-based recording limit, correctable reason &amp; E3 crash check (v12ab)</b><span>Dec 10, 2026. (1) Recordings are now kept by total size, not by count: the phone keeps the newest recordings until they add up to the size limit you set in Setup (default 1 GB, any size you want, no app maximum), then drops the oldest whole recording \u2014 never half a recording. Each recording is labelled by stop date/time with its own Download and Delete, and the Ready screen shows how much of the limit is used. Recordings live on this phone only \u2014 local storage costs nothing. If one recording alone is bigger than the limit it is kept anyway, and the app says so; if the phone runs out of storage the app says so instead of silently dropping anything. (2) The reason for the stop can be corrected after the stop, on the Log and Report card screens \u2014 the correction is logged with the time and the original as-heard words stay in the log; the corrected reason flows to the log, report card, Drive/Sheet export and share summary, as does the stop outcome (citation, warning, arrest, no action, or not recorded), which you add after the stop with the officer name/badge fields. (3) Before the E3 roadside breath-test decline plays in Indiana, the app asks whether there was a crash \u2014 tap or say \u201cStopSpeak, crash\u201d / \u201cStopSpeak, no crash\u201d. If there was a crash the decline is NOT played; the crash-exception line plays instead (IC 9-30-7-2, -3, -5), and the answer and the line actually played are logged. Outside Indiana the generic decline plays as before (Core-Only).</span></div>' +
       '<div><b>Safety &amp; quiet sharing (v12l)</b><span>Setup now asks a set of safety questions, all default Yes since v12am (No before): quiet low-battery location logging, keeping the last known location, draft messages after a stop (never auto-sent), mark-yourself-safe with a not-confirmed-safe heads-up, audio and on-screen check-ins at an interval you pick (1–30 min, default 1 since v12am), safe and duress words, a video presence check, hold-to-show-safe, and driving / motion signals — each with the option to send that status to your contact. The check-in, video, hold-to-show-safe, and motion options are now live in the app. Sending in this web app is always a draft you tap Send on — true automatic sending needs a server. Screen Wake Lock keeps the phone awake during a stop. A loud NOT RECORDING banner shows if the microphone was denied. Ending a stop by voice now needs the full phrase “yes, end stop” — a bare “yes” no longer ends it. The Stop Score factors now say honestly that they score the app’s spoken line, not a confirmed driver action.</span></div>' +
       (PRIVATE_OPTIONS ? '<div><b>Comprehensive sharing (v12m)</b><span>Setup now asks, all default Yes since v12am (No before): upload stop files to Google Drive as well as Firebase (same files, timestamped names), a Sheet row per stop as the index pointing at the Drive folder, and sharing the Drive folder viewer-only with your contact in advance (never editor, never anyone-with-the-link, never public). A sharing checklist tracks Firebase, Drive, the folder, whether it is shared, whether the Sheet index is created, and whether the test link was opened — with a step-by-step share walkthrough and a “Send the shared link” action that shows the exact message first and records when it was shared. If you do not mark safe, the heads-up to your contact includes the Drive link and last known location. Drive needs Google sign-in + the drive.file scope — connect it in the sharing checklist (Client ID wired Dec 10, 2026); Sheets needs the Apps Script / Cloud Function route and queues offline; the web app cannot change Drive sharing silently. Test the full flow first in the silent check-in test page (simulated).</span></div>' : "") +
-      '<div><b>Silent check-in (v12n)</b><span>All opt-in, default on since v12am, asked in Setup: silent check-in methods (hidden dot, safe/duress words, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, photo/thumbs-up), hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
+      '<div><b>Silent check-in (v12n)</b><span>Each user picks exactly one way to mark safe — regular button, hidden dot, safe/duress word, safe/duress PIN, lock-screen pattern, triple-tap corner, security question, or photo/thumbs-up — and only that way works. Also asked in Setup: hold-to-show-safe with a 5-second re-press grace, front-camera presence check (frame-difference motion only — NO facial recognition), audio and on-screen check-ins at the interval you pick, driving/motion signals with line graphs (measured events only, never proof of a struggle or a fall), real battery reading on Android Chrome with honest “unavailable” on iPhone Safari, trip/arrival check-in with ETA + grace, stop pins on the map, per-contact share lists with an exact preview of what each contact would receive, and a duress stand-down that only your contacts can do after a voice/video check. A duress check-in looks identical to a safe mark on the phone; a later safe mark cannot cancel a duress alarm. Nothing is ever auto-sent, auto-posted, or sent to police or the public — every message is a draft you tap Send on.</span></div>' +
       '<div><b>Facebook (v12p)</b><span>Sign in with Facebook is live in Development mode (Dec 10, 2026): Meta app \u201cStopSpeak\u201d (App ID 1144001545000723, unpublished) + the Facebook provider enabled in Firebase (docs/facebook-setup.md). It works for app admins/testers only until App Review / Live \u2014 anyone else will be refused by Meta, not by the app. Sharing is the Facebook Share Dialog on the Share screen: it opens Facebook with a link to StopSpeak, you pick the audience and add your own words — no app can post to a personal profile by API (removed 2018), so nothing is ever auto-posted. Setup also asks each contact’s preferred channel (SMS, WhatsApp, Signal, Telegram, Facebook Messenger, email) and your optional social handles (Facebook, Instagram, Threads, X, WhatsApp, Telegram) — all blank by default, private in your profile, only used to open the right app with a preview first.</span></div>' +
       '<div><b>Google / Facebook sign-in fix (v12s)</b><span>Dec 10, 2026: Google sign-in used to fail on iPhone after the chooser — the code came back but the app stayed signed out, with no error. Root cause: the redirect round trip reads the result through a hidden cross-origin iframe from the auth domain, and browsers that partition third-party storage (Safari 16.1+, Chrome 115+, Firefox 109+) block that read when the app is served from another domain (stopspeak.netlify.app vs just-genius-423911-r8.firebaseapp.com). Fix: pop-up sign-in first for Google and Facebook everywhere; the pop-up posts the result back directly and does not depend on that iframe read. A full-page redirect is kept only if the pop-up cannot open at all, and a redirect that comes back empty now says why instead of a bare “didn’t complete”. Still to prove on a real phone: tap Sign in with Google on iPhone and confirm it lands signed in.</span></div>' +
       '<div><b>Logo &amp; colours (v12y)</b><span>New logo supplied by Kyle Dec 10, 2026 — teal road-loop speech bubble with a dashed light-teal centre line, dark navy sound-wave arcs, a dark navy location pin, and a dark navy StopSpeak wordmark (assets/stopspeak-logo.svg, the transparent SVG Kyle sent). App palette matches it: teal #00b7b5 + dark navy #002b56 + light teal #ace1df — teal primary buttons with dark-navy text, navy spoken-line bubble and page surround, teal progress/pressed states and focus rings. The logo now sits on a soft teal glow with no white backing or frame (v12ak); in dark mode a light-wordmark variant is used so it still reads. The v12r interim logo is kept as assets/stopspeak-logo-v12r.png and the v12e logo as assets/stopspeak-logo-v12e.png.</span></div>' +
@@ -8076,7 +8113,11 @@ function safeMarkHtml(){
   } else {
     h += '<p class="note">Confirm that you are safe now. Your statement is saved with the time and location.</p>';
   }
-  h += '<div class="menu"><button type="button" class="menu-btn" data-act="mark-safe">' + (stop.safeConfirmArmed ? "Tap again to confirm — I am safe" : "Mark yourself safe") + '</button>';
+  if(canMarkSafeWith("quick")){
+    h += '<div class="menu"><button type="button" class="menu-btn" data-act="mark-safe">' + (stop.safeConfirmArmed ? "Tap again to confirm — I am safe" : "Mark yourself safe") + '</button>';
+  } else {
+    h += '<p class="note">Your one way to mark safe is the <b>' + esc(markSafeMethodLabel()) + '</b>, below. The regular button is off for you.</p><div class="menu">';
+  }
   if(stop.notSafePromptShown && !stop.notSafeFlippedAt)
     h += '<button type="button" class="menu-btn" data-act="notsafe-dismiss">I’m OK — dismiss this prompt</button>';
   h += '</div>';
@@ -8395,7 +8436,7 @@ function scMarkSafe(kind, method){
   markSafeNow();
 }
 function scWordCheck(word, via){
-  if(profile.safetyWord === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
+  if(!canMarkSafeWith("word")){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var safe = (profile.safeWord||"").trim().toLowerCase();
   var dur = (profile.duressWord||"").trim().toLowerCase();
   var w = (word||"").trim().toLowerCase();
@@ -8407,7 +8448,7 @@ function scWordCheck(word, via){
   if(view.name === "log") render();
 }
 function scPinCheck(pin){
-  if(profile.safetyPin === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
+  if(!canMarkSafeWith("pin")){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var p = (pin||"").trim();
   if(!p){ sc.msg = "Enter a PIN first."; if(view.name==="log") render(); return; }
   if(p === (profile.duressPin||"").trim() && p){ scMarkSafe("DURESS", "Duress PIN"); return; }
@@ -8416,7 +8457,7 @@ function scPinCheck(pin){
   if(view.name === "log") render();
 }
 function scPatternCheck(){
-  if(profile.safetyPattern === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
+  if(!canMarkSafeWith("pattern")){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var p = sc.pattern.join("-");
   sc.pattern = [];
   if(!p){ sc.msg = "Draw a pattern first."; if(view.name==="log") render(); return; }
@@ -8426,7 +8467,7 @@ function scPatternCheck(){
   if(view.name === "log") render();
 }
 function scQuestionCheck(a){
-  if(profile.safetyQuestion === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
+  if(!canMarkSafeWith("question")){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var want = (profile.secAnswer||"").trim().toLowerCase();
   var x = (a||"").trim().toLowerCase();
   var q = $("scQInput"); if(q) q.value = "";
@@ -8439,12 +8480,13 @@ function scQuestionCheck(a){
   }
 }
 function scPhotoCheck(){
+  if(!canMarkSafeWith("photo")){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   if(!sc.thumb && !sc.photo){ sc.msg = "Tap the thumbs-up or attach a photo first."; if(view.name==="log") render(); return; }
   pushLogEntry({id:"SAFE", officer:"Photo / thumbs-up", line:"Checked in with " + (sc.photo ? "a photo" : "") + (sc.photo && sc.thumb ? " and " : "") + (sc.thumb ? "a thumbs-up" : "") + ". WEAK method: a photo proves presence, not freedom — it can be forced."});
   scMarkSafe("SAFE", "Photo / thumbs-up");
 }
 function scCheckWord(w){
-  if(profile.safetyWord === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
+  if(!canMarkSafeWith("word")){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var safe = (profile.safeWord||"").trim().toLowerCase();
   var dur = (profile.duressWord||"").trim().toLowerCase();
   var x = (w||"").trim().toLowerCase();
@@ -8546,16 +8588,38 @@ function walkingHtml(){
   (walking.log.length?'<details><summary>Walking session history</summary><ul>'+walking.log.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></details>':'');
 }
 var checkinChoices=[
- {field:"safetyMarkSafe",name:"Traffic-stop check-ins",text:"Enable the Mark safe tools after a traffic stop. This overall switch controls whether they are offered."},
- {field:"safetyWord",name:"Word",text:"Type a private safe or duress word. A duress word uses the same confirmation screen; agree its meaning with your contact."},
- {field:"safetyPin",name:"PIN",text:"Enter a short private code. Use different safe and duress codes."},
- {field:"safetyPattern",name:"Pattern",text:"Draw a saved sequence on the grid. Safe and duress sequences must differ."},
- {field:"safetyQuestion",name:"Question",text:"Answer a saved question. Answers can be guessed or forced; this is a weak method."},
- {field:"safetyPhoto",name:"Photo / thumbs-up",text:"Attach a picture yourself. A picture does not independently prove safety or identity."},
- {field:"safetySilentDot",name:"Quiet button",text:"Use a small silent check-in button after the stop."},
- {field:"safetyTripleTap",name:"Triple tap",text:"Tap the screen corner three times after the stop."}
+ {id:"quick",name:"Regular Mark safe button",text:"Tap the regular Mark safe button after the stop. It records your statement; it does not prove you are safe."},
+ {id:"word",name:"Word",text:"Type a private safe or duress word. A duress word uses the same confirmation screen; agree its meaning with your contact."},
+ {id:"pin",name:"PIN",text:"Enter a short private code. Use different safe and duress codes."},
+ {id:"pattern",name:"Pattern",text:"Draw a saved sequence on the grid. Safe and duress sequences must differ."},
+ {id:"question",name:"Security question",text:"Answer a saved question. Answers can be guessed or forced; this is a weak method."},
+ {id:"photo",name:"Photo / thumbs-up",text:"Attach a picture yourself. A picture does not independently prove safety or identity."},
+ {id:"dot",name:"Quiet button",text:"Tap a small, ordinary-looking dot after the stop. No banner, no sound, no vibration."},
+ {id:"triple",name:"Triple-tap corner",text:"Tap the bottom-right corner of the screen three times after the stop."},
+ {id:"none",name:"No way to mark safe",text:"No mark-safe tool and no not-confirmed-safe heads-up for your contact."}
 ];
-function checkinIntroHtml(){return '<h1>Choose your check-in methods</h1><p>Decide now how you want to mark yourself safe after a traffic stop. You can change these choices later in Settings & interview. Only the selected method is shown at check-in.</p><div class="box"><h2>Quick check-in</h2><p>A regular Mark safe button remains available. It records your statement; it does not prove you are safe.</p></div><div class="opts">'+checkinChoices.map(function(m){var on=profile[m.field]!=="no";var configured=m.field==="safetyWord"?!!profile.safeWord:m.field==="safetyPin"?!!profile.safePin:m.field==="safetyPattern"?!!profile.safePattern:m.field==="safetyQuestion"?!!(profile.secQuestion&&profile.secAnswer):true;return '<div class="box"><button type="button" class="audio-switch" style="width:100%" role="switch" aria-checked="'+on+'" data-act="checkin-choice" data-field="'+m.field+'"><span>'+m.name+'</span><span class="audio-state">'+(on?'On':'Off')+'</span></button><p>'+esc(m.text)+'</p>'+(!configured&&on?'<p class="note">Setup needed: add your private word or code below before this method appears at check-in.</p>':'')+'</div>';}).join('')+'</div><div class="menu"><button type="button" class="menu-btn" data-act="checkin-configure">Set private words, PINs, patterns & question</button></div><p class="note">This is a preview and preference screen. Nothing here marks you safe or sends messages. Contact delivery currently uses drafts/simulations; do not assume a real contact was alerted.</p>';}
+function checkinChoiceConfigured(id){
+  if(id === "word") return !!profile.safeWord;
+  if(id === "pin") return !!profile.safePin;
+  if(id === "pattern") return !!profile.safePattern;
+  if(id === "question") return !!(profile.secQuestion && profile.secAnswer);
+  return true;
+}
+function checkinIntroHtml(){
+  var selected = markSafeMethod();
+  var needsCode = ["word","pin","pattern","question"].indexOf(selected) >= 0;
+  return '<h1>Choose your one way to mark safe</h1>' +
+    '<p>Pick one way to mark yourself safe after a traffic stop. Only that way will work — every other way stays off. You can change your one way later in Settings & interview.</p>' +
+    '<div class="opts" role="radiogroup" aria-label="One way to mark safe">' +
+    checkinChoices.map(function(m){
+      var on = selected === m.id;
+      return '<div class="box"><button type="button" class="audio-switch" style="width:100%" role="radio" aria-checked="' + on + '" data-act="checkin-choice" data-method="' + m.id + '"><span>' + m.name + '</span><span class="audio-state">' + (on ? 'Selected' : 'Choose') + '</span></button><p>' + esc(m.text) + '</p>' +
+        (on && !checkinChoiceConfigured(m.id) ? '<p class="note">Setup needed: set your private word or code below before this way can mark you safe.</p>' : '') +
+        '</div>';
+    }).join('') + '</div>' +
+    (needsCode ? '<div class="menu"><button type="button" class="menu-btn" data-act="checkin-configure">Set private words, PINs, patterns & question</button></div>' : '') +
+    '<p class="note">Nothing here marks you safe or sends messages. Contact delivery currently uses drafts/simulations; do not assume a real contact was alerted.</p>';
+}
 
 
 /* ---------- video presence check: frame-difference motion only, NO facial recognition ---------- */
@@ -8959,7 +9023,6 @@ function scTripArrive(kind, via){
   render();
 }
 function scTripArrivalWord(w){
-  if(profile.safetyWord === "no"){ sc.msg = "This check-in method is off. Change it in Settings & interview."; render(); return; }
   var safe = (profile.safeWord||"").trim().toLowerCase();
   var dur = (profile.duressWord||"").trim().toLowerCase();
   var x = (w||"").trim().toLowerCase();
@@ -8999,7 +9062,7 @@ function tripHtml(){
     h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-start">Start trip</button></div>';
   } else if(!sc.trip.arrived){
     h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-arrived">Mark arrived</button></div>';
-    if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)){
+    if(profile.safeWord || profile.duressWord){
       h += '<div class="field"><label for="scArrivalWord">Or check in arrival with your word</label><input id="scArrivalWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
       h += '<div class="menu"><button type="button" class="menu-btn" data-act="trip-arrival-word">Check in arrival with this word</button></div>';
     }
@@ -9062,20 +9125,7 @@ function scSignalRestore(){
 }
 
 /* ---------- the silent check-in box on the Log screen ---------- */
-var checkinMethod = "quick", safetyOpenSections = {},checkinIntroFrom="interview",checkinConfigureFrom=false;
-function checkinMethodPickerHtml(){
-  var methods = [{id:"quick", label:"Quick check-in"}];
-  if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)) methods.push({id:"word",label:"Word"});
-  if(profile.safetyPin !== "no" && (profile.safePin || profile.duressPin)) methods.push({id:"pin",label:"PIN"});
-  if(profile.safetyPattern !== "no" && (profile.safePattern || profile.duressPattern)) methods.push({id:"pattern",label:"Pattern"});
-  if(profile.safetyQuestion !== "no" && profile.secQuestion && profile.secAnswer) methods.push({id:"question",label:"Question"});
-  if(profile.safetyPhoto === "yes") methods.push({id:"photo",label:"Photo / thumbs-up"});
-  if(!methods.some(function(method){ return method.id === checkinMethod; })) checkinMethod = "quick";
-  return '<div class="field"><label for="checkinMethod">Check in using</label><select id="checkinMethod">' +
-    methods.map(function(method){return '<option value="' + method.id + '"' +
-      (checkinMethod === method.id ? " selected" : "") + '>' + method.label + '</option>';}).join("") +
-    '</select></div><p class="note">Change your enabled methods in Settings & interview → Safety and check-ins.</p>';
-}
+var safetyOpenSections = {},checkinIntroFrom="interview",checkinConfigureFrom=false;
 function contactVerificationLink(){
   return '<div class="menu"><button type="button" class="menu-btn" data-act="contact-verification">Contact verification (simulation)</button></div>';
 }
@@ -9100,12 +9150,6 @@ function compactSafetyTools(html){
   });
   return holder.innerHTML;
 }
-document.addEventListener("change", function(e){
-  if(e.target && e.target.id === "checkinMethod"){
-    checkinMethod = e.target.value; sc.pattern = [];
-    render();
-  }
-});
 document.addEventListener("toggle", function(e){
   var panel = e.target;
   if(panel && panel.matches && panel.matches(".safety-panel"))
@@ -9115,42 +9159,69 @@ function silentCheckinHtml(){
   if(!stop) return "";
   var h = "";
   if(profile.safetyMarkSafe === "yes" && stop.endedAt && !stop.safeMarked){
-    h += '<div class="safemark-box"><h2 style="margin-top:0">Silent check-in</h2>';
-    h += checkinMethodPickerHtml();
-    if(checkinMethod === "quick" && profile.safetySilentDot === "yes"){
-      h += '<p><span class="sc-dot" data-act="sc-dot" role="button" tabindex="0" aria-label="Ordinary dot"></span> <span class="note">An ordinary dot. Tap it to mark safe.</span></p>';
+    var method = markSafeMethod();
+    if(method === "quick"){
+      /* On the log the regular button is in safeMarkHtml above; on the
+         Safety tools screen this box carries that same one button. */
+      if(view.name === "safety"){
+        h += '<div class="safemark-box"><h2 style="margin-top:0">Mark yourself safe</h2>' +
+          '<p class="note">Your one way to mark safe is the regular button. Other ways are off.</p>' +
+          '<div class="menu"><button type="button" class="menu-btn" data-act="mark-safe">' + (stop.safeConfirmArmed ? "Tap again to confirm — I am safe" : "Mark yourself safe") + '</button></div></div>';
+      }
+    } else {
+      h += '<div class="safemark-box"><h2 style="margin-top:0">Silent check-in</h2>';
+      h += '<p class="note">Your one way to mark safe: <b>' + esc(markSafeMethodLabel(method)) + '</b>. Other ways are off. Change it in Settings & interview.</p>';
+      if(method === "dot"){
+        h += '<p><span class="sc-dot" data-act="sc-dot" role="button" tabindex="0" aria-label="Ordinary dot"></span> <span class="note">An ordinary dot. Tap it to mark safe.</span></p>';
+      }
+      if(method === "word"){
+        if(profile.safeWord || profile.duressWord){
+          h += '<div class="field"><label for="scWordInput">Type a word</label><input id="scWordInput" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
+          h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-word">Check in with this word</button></div>';
+          h += '<details class="collapse"><summary>Word shortcuts</summary><div class="collapse-body menu">' + SC_DECOYS.map(function(w){ return '<button type="button" class="menu-btn" data-act="sc-word-decoy" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join("") + '</div></details>';
+        } else {
+          h += '<p class="note">Setup needed: set your safe word in Settings & interview before this way can mark you safe.</p>';
+        }
+      }
+      if(method === "pin"){
+        if(profile.safePin || profile.duressPin){
+          h += '<div class="field"><label for="scPinInput">Enter PIN</label><input id="scPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div>';
+          h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pin">Check in with this PIN</button></div>';
+        } else {
+          h += '<p class="note">Setup needed: set your safe PIN in Settings & interview before this way can mark you safe.</p>';
+        }
+      }
+      if(method === "pattern"){
+        if(profile.safePattern || profile.duressPattern){
+          h += '<div class="sc-grid3">' + [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-act="sc-pattern" data-n="' + n + '"' + (sc.pattern.indexOf(n)>=0 ? ' class="on"' : "") + '>' + n + '</button>'; }).join("") + '</div>';
+          h += '<p class="note">Your pattern so far: <b>' + (sc.pattern.length ? esc(sc.pattern.join("-")) : "—") + '</b></p>';
+          h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pattern-clear">Clear</button><button type="button" class="menu-btn" data-act="sc-pattern-submit">Check in with this pattern</button></div>';
+        } else {
+          h += '<p class="note">Setup needed: set your safe pattern in Settings & interview before this way can mark you safe.</p>';
+        }
+      }
+      if(method === "question"){
+        if(profile.secQuestion && profile.secAnswer){
+          h += '<p><b>' + esc(profile.secQuestion) + '</b></p>';
+          h += '<div class="field"><label for="scQInput">Your answer</label><input id="scQInput" autocomplete="off" placeholder="Answer"></div>';
+          h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-question">Check in with this answer</button></div>';
+          h += '<p class="note">Weak method: answers can be guessed, looked up, or forced.</p>';
+        } else {
+          h += '<p class="note">Setup needed: set your security question and answer in Settings & interview before this way can mark you safe.</p>';
+        }
+      }
+      if(method === "photo"){
+        h += '<div class="menu"><button type="button" class="sc-thumb' + (sc.thumb ? " sel" : "") + '" data-act="sc-thumb" aria-label="Thumbs up">👍</button></div>';
+        h += '<div class="field"><label for="scPhotoFile">Or attach a photo (stays on this phone, never sent)</label><input id="scPhotoFile" type="file" accept="image/*"></div>';
+        h += '<p class="note" id="scPhotoNote">' + (sc.photo ? "Photo attached: " + esc(sc.photoName) + " (stays on this device)" : "No photo attached.") + '</p>';
+        h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-photo">Check in with photo / thumbs-up</button></div>';
+      }
+      if(method === "triple"){
+        h += '<p class="note">Triple-tap the bottom-right corner of the screen to mark safe.</p><div class="sc-corner" id="scCorner" aria-hidden="true"></div>';
+      }
+      if(sc.msg) h += '<p class="msg">' + esc(sc.msg) + '</p>';
+      h += '</div>';
     }
-    if(checkinMethod === "word" && (profile.safeWord || profile.duressWord)){
-      h += '<div class="field"><label for="scWordInput">Type a word</label><input id="scWordInput" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div>';
-      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-word">Check in with this word</button></div>';
-      h += '<details class="collapse"><summary>Word shortcuts</summary><div class="collapse-body menu">' + SC_DECOYS.map(function(w){ return '<button type="button" class="menu-btn" data-act="sc-word-decoy" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join("") + '</div></details>';
-    }
-    if(checkinMethod === "pin" && (profile.safePin || profile.duressPin)){
-      h += '<div class="field"><label for="scPinInput">Enter PIN</label><input id="scPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div>';
-      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pin">Check in with this PIN</button></div>';
-    }
-    if(checkinMethod === "pattern" && (profile.safePattern || profile.duressPattern)){
-      h += '<div class="sc-grid3">' + [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-act="sc-pattern" data-n="' + n + '"' + (sc.pattern.indexOf(n)>=0 ? ' class="on"' : "") + '>' + n + '</button>'; }).join("") + '</div>';
-      h += '<p class="note">Your pattern so far: <b>' + (sc.pattern.length ? esc(sc.pattern.join("-")) : "—") + '</b></p>';
-      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-pattern-clear">Clear</button><button type="button" class="menu-btn" data-act="sc-pattern-submit">Check in with this pattern</button></div>';
-    }
-    if(checkinMethod === "question" && profile.secQuestion && profile.secAnswer){
-      h += '<p><b>' + esc(profile.secQuestion) + '</b></p>';
-      h += '<div class="field"><label for="scQInput">Your answer</label><input id="scQInput" autocomplete="off" placeholder="Answer"></div>';
-      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-question">Check in with this answer</button></div>';
-      h += '<p class="note">Weak method: answers can be guessed, looked up, or forced.</p>';
-    }
-    if(checkinMethod === "photo" && profile.safetyPhoto === "yes"){
-      h += '<div class="menu"><button type="button" class="sc-thumb' + (sc.thumb ? " sel" : "") + '" data-act="sc-thumb" aria-label="Thumbs up">👍</button></div>';
-      h += '<div class="field"><label for="scPhotoFile">Or attach a photo (stays on this phone, never sent)</label><input id="scPhotoFile" type="file" accept="image/*"></div>';
-      h += '<p class="note" id="scPhotoNote">' + (sc.photo ? "Photo attached: " + esc(sc.photoName) + " (stays on this device)" : "No photo attached.") + '</p>';
-      h += '<div class="menu"><button type="button" class="menu-btn" data-act="sc-photo">Check in with photo / thumbs-up</button></div>';
-    }
-    if(profile.safetyTripleTap === "yes"){
-      h += '<p class="note">Or triple-tap the bottom-right corner of the screen to mark safe.</p><div class="sc-corner" id="scCorner" aria-hidden="true"></div>';
-    }
-    if(sc.msg) h += '<p class="msg">' + esc(sc.msg) + '</p>';
-    h += '</div>';
   }
   if(profile.safetyVideoPresence === "yes" && !stop.safeMarked){
     h += '<div class="safemark-box"><h2 style="margin-top:0">Video presence check</h2>' +
@@ -9171,7 +9242,7 @@ function silentCheckinHtml(){
       '<p class="note">A calm voice asks “Are you okay?” and a small, quiet prompt appears — every ' + esc(profile.checkinFreq || "5") + ' minutes, only while the app is open. A spoken answer never proves safety on its own.</p>';
     if(sc.check.awaiting){
       h += '<div class="box"><p><b>Are you okay?</b></p><div class="menu"><button type="button" class="menu-btn" data-act="sc-check-ok">I’m OK</button><button type="button" class="menu-btn" data-act="sc-check-dismiss">Dismiss</button></div>';
-      if(profile.safetyWord !== "no" && (profile.safeWord || profile.duressWord)){
+      if(canMarkSafeWith("word") && (profile.safeWord || profile.duressWord)){
         h += '<div class="field"><label for="scCheckWord">Or answer with your word</label><input id="scCheckWord" type="password" autocomplete="off" placeholder="Type your safe or duress word"></div><div class="menu"><button type="button" class="menu-btn" data-act="sc-check-word">Answer with this word</button></div>';
       }
       h += '</div>';
@@ -9244,7 +9315,7 @@ function scResetForNewStop(){
   scVideoStopSilent();
   if(sc.motion.running) scMotionStopSilent();
   sc.pattern = []; sc.thumb = false; sc.photo = false; sc.photoName = "";
-  checkinMethod = "quick"; safetyOpenSections = {};
+  safetyOpenSections = {};
   sc.hold.holding = false; scHoldClearGrace(); sc.hold.fired = false; sc.hold.statusText = "Not holding.";
   sc.confirm = {1:false, 2:false};
   sc.msg = "";
@@ -9302,7 +9373,7 @@ document.addEventListener("pointerdown", function(e){
 });
 document.addEventListener("keydown", function(e){
   if(e.target && e.target.matches('[data-act="sc-dot"]') && (e.key === "Enter" || e.key === " ")){
-    e.preventDefault(); scMarkSafe("SAFE", "Hidden silent button");
+    e.preventDefault(); if(canMarkSafeWith("dot")) scMarkSafe("SAFE", "Hidden silent button");
   }
 });
 document.addEventListener("keydown",function(e){if(e.target && e.target.id==="scHoldArea" && (e.key===" " || e.key==="Enter")){e.preventDefault();if(!e.repeat)scHoldStart();}});
@@ -9316,7 +9387,7 @@ document.addEventListener("click", function(e){
   var t = Date.now();
   scTapRun = (t - scLastTap < 600) ? scTapRun + 1 : 1;
   scLastTap = t;
-  if(scTapRun >= 3){ scTapRun = 0; scMarkSafe("SAFE", "Triple-tap corner"); }
+  if(scTapRun >= 3){ scTapRun = 0; if(canMarkSafeWith("triple")) scMarkSafe("SAFE", "Triple-tap corner"); }
 });
 /* 1-second tick: trip countdown + check-in countdown + stop-pin status. */
 setInterval(function(){
@@ -9567,6 +9638,14 @@ function setupStepErrorFor(id){
         return vmsg("Tap “I understand this choice” first.", "Toque «Entiendo esta elección» primero.");
       return "";
     case "safeWords":
+      if(markSafeMethod() === "word" && !has(p.safeWord))
+        return vmsg("Add your safe word — it is your one way to mark safe.", "Agregue su palabra de seguridad: es su única forma de marcarse a salvo.");
+      if(markSafeMethod() === "pin" && !has(p.safePin))
+        return vmsg("Add your safe PIN — it is your one way to mark safe.", "Agregue su PIN de seguridad: es su única forma de marcarse a salvo.");
+      if(markSafeMethod() === "pattern" && !has(p.safePattern))
+        return vmsg("Add your safe pattern — it is your one way to mark safe.", "Agregue su patrón de seguridad: es su única forma de marcarse a salvo.");
+      if(markSafeMethod() === "question" && !(has(p.secQuestion) && has(p.secAnswer)))
+        return vmsg("Add your security question and answer — they are your one way to mark safe.", "Agregue su pregunta de seguridad y su respuesta: son su única forma de marcarse a salvo.");
       if(has(p.safeWord) && has(p.duressWord) &&
          p.safeWord.trim().toLowerCase() === p.duressWord.trim().toLowerCase())
         return vmsg("Use different safe and duress words.", "Use palabras distintas para seguridad y coacción.");
@@ -9634,7 +9713,7 @@ document.addEventListener("click", function(e){
   if(act==="walking-start"){walkingStart();return;}
   if(act==="walking-end"){walkingEnd();return;}
   if(act==="checkin-intro-open"){checkinIntroFrom=view.name;go("checkin-intro");return;}
-  if(act==="checkin-choice"){var m=checkinChoices.filter(function(x){return x.field===b.dataset.field;})[0];if(m){profile[m.field]=profile[m.field]==="no"?"yes":"no";saveProfileNow(false);var top=$("main").scrollTop;render();$("main").scrollTop=top;var chosen=document.querySelector('[data-act="checkin-choice"][data-field="'+m.field+'"]');if(chosen)chosen.focus({preventScroll:true});}return;}
+  if(act==="checkin-choice"){var method=b.dataset.method;if(checkinChoices.some(function(x){return x.id===method;})){setMarkSafeMethod(method);saveProfileNow(false);var top=$("main").scrollTop;render();$("main").scrollTop=top;var chosen=document.querySelector('[data-act="checkin-choice"][data-method="'+method+'"]');if(chosen)chosen.focus({preventScroll:true});}return;}
   if(act==="checkin-configure"){checkinConfigureFrom=true;setupEditing=true;go("setup",{id:"safeWords"});return;}
   if(act==="checkin-intro-done"){go(checkinIntroFrom==="ready"?"ready":"interview");return;}
   if(act==="intake-voice-toggle"){
@@ -9685,6 +9764,7 @@ document.addEventListener("click", function(e){
       return;
     }
     if(field === "language") setLanguage(value);
+    else if(field === "markSafeMethod") setMarkSafeMethod(value);
     else profile[field] = value;
     if(field === "dashcamLoop") pruneDashcam();
     if(field === "recLimitUnit") pruneSavedRecordings();
@@ -9992,7 +10072,7 @@ document.addEventListener("click", function(e){
     render();
   }
   else if(act === "mark-safe"){
-    if(stop && !stop.safeMarked){
+    if(stop && !stop.safeMarked && canMarkSafeWith("quick")){
       if(profile.confirmMarkSafe === "no" || stop.safeConfirmArmed) markSafeNow();
       else { stop.safeConfirmArmed = true; render(); }
     }
@@ -10027,7 +10107,7 @@ document.addEventListener("click", function(e){
     markProfileDirty();
     shareText(driveLinkMessage(), "StopSpeak Drive folder");
   }
-  else if(act === "sc-dot"){ scMarkSafe("SAFE", "Hidden silent button"); }
+  else if(act === "sc-dot"){ if(canMarkSafeWith("dot")) scMarkSafe("SAFE", "Hidden silent button"); }
   else if(act === "sc-word"){ var w = $("scWordInput"); scWordCheck(w ? w.value : "", "Typed"); }
   else if(act === "sc-word-decoy"){ scWordCheck(b.dataset.w || "", "Decoy list"); }
   else if(act === "sc-pin"){ var p = $("scPinInput"); scPinCheck(p ? p.value : ""); var pi = $("scPinInput"); if(pi) pi.value = ""; }
