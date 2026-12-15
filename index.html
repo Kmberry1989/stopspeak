@@ -470,7 +470,7 @@ footer>.btn{min-width:0}
  footer .btn{padding:10px 12px}
 }
 </style>
-<link rel="stylesheet" href="assets/screen-pager.css">
+<link rel="stylesheet" href="assets/screen-pager.css?v=20261215">
 </head>
 <body>
 <div class="app">
@@ -8613,7 +8613,7 @@ function checkinIntroHtml(){
     '<div class="opts" role="radiogroup" aria-label="One way to mark safe">' +
     checkinChoices.map(function(m){
       var on = selected === m.id;
-      return '<div class="box"><button type="button" class="audio-switch" style="width:100%" role="radio" aria-checked="' + on + '" data-act="checkin-choice" data-method="' + m.id + '"><span>' + m.name + '</span><span class="audio-state">' + (on ? 'Selected' : 'Choose') + '</span></button><p>' + esc(m.text) + '</p>' +
+      return '<div class="box mark-safe-choice"><button type="button" class="audio-switch" style="width:100%" role="radio" aria-checked="' + on + '" data-act="checkin-choice" data-method="' + m.id + '"><span>' + m.name + '</span><span class="audio-state">' + (on ? 'Selected' : 'Choose') + '</span></button><p>' + esc(m.text) + '</p>' +
         (on && !checkinChoiceConfigured(m.id) ? '<p class="note">Setup needed: set your private word or code below before this way can mark you safe.</p>' : '') +
         '</div>';
     }).join('') + '</div>' +
