@@ -202,6 +202,18 @@ A note on scope: a native app is a separate build (Swift for iOS, Kotlin for And
 
 ---
 
+## 20. System quiet mode — Do Not Disturb, brightness, volume, other apps' audio (F219)
+
+**What it would do:** on stop start, silence the whole phone the way Robert Petersen's "I'm being pulled over" Siri Shortcut does (Engadget, Dec 12, 2026): pause music/podcasts, lower screen brightness and volume, turn on Do Not Disturb before recording — then restore everything when the stop ends.
+
+**Why the web can't do it:** a web page has no API for system Focus/Do Not Disturb, screen brightness, system volume, or pausing another app's audio. `speechSynthesis` volume is per-utterance and only affects the app's own voice, which must stay audible to the officer — quieting it would defeat the product.
+
+**Workaround (web, honest label):** F219 quiet mode (TEST, private Setup toggle, default off) dims the app screen itself during the stop and restores it at stop end. The app makes no other sounds and sends no notifications during a stop, so there is nothing else in-app to mute. The system-level pieces are bridged today by a companion Siri Shortcut the driver builds once — recipe in `docs/siri-shortcut-quiet-mode.md`. The web app never claims to have set Do Not Disturb or brightness.
+
+**Native phase needs:** iOS Focus/DND is still not settable by third-party apps (Focus filters and App Intents can react to Focus, not switch it) — even natively this stays a Shortcut/App Intent handoff on iOS. Brightness (`UIScreen.brightness`) and audio-session ducking/pausing other audio (`AVAudioSession`) are native-settable. Android: notification-policy access for DND, window brightness, audio focus. Restore-on-stop-end must be as reliable as apply-on-start, including after a crash.
+
+---
+
 ## Summary table
 
 | Feature | Web can do it? | Honest web substitute | Needs native? |
@@ -225,6 +237,7 @@ A note on scope: a native app is a separate build (Swift for iOS, Kotlin for And
 | Background siren listening | No (AnalyserNode stops on lock/background) | Siren auto-start while page open only | Yes (microphone background mode + on-device classifier) |
 | Notification actions ("I'm safe" / "Send alert") | No (iOS web has no notification actions) | Tap notification to open the app | Yes (UNNotificationAction / Android actions wired to check-in functions) |
 | Other facial-expression triggers (F170) | No (no expression API; camera dies on lock) | Manual photo check-in; triple-tap stand-in | Yes (ARKit / ML Kit expression classifiers) |
+| System quiet mode — DND / brightness / volume (F219) | No (no system-settings API) | In-app screen dim during stop (TEST) + companion Siri Shortcut recipe | Partial — brightness/audio-session yes; iOS Focus stays Shortcut-only even natively |
 
 ## What a native phase would need (checklist, not a plan)
 

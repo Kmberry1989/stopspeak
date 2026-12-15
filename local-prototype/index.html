@@ -306,6 +306,7 @@ footer:has(>.live-strip){flex-wrap:wrap}
 .score-factor b{white-space:nowrap}
 .score-disclaimer{font-size:12px;line-height:1.45;color:var(--muted);margin:10px 0 0}
 .siren-overlay{position:fixed;inset:0;z-index:50;background:rgba(10,10,20,.92);display:flex;align-items:center;justify-content:center;padding:20px}
+.quiet-dim{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.45);pointer-events:none}
 .siren-overlay[hidden]{display:none}
 .siren-box{background:#2a1a08;border:3px solid #b45309;border-radius:18px;padding:22px 18px;max-width:420px;width:100%;text-align:center;color:#fff}
 .siren-title{font-size:26px;font-weight:700;letter-spacing:.04em}
@@ -708,7 +709,7 @@ var profile = {
   recordQuality:"standard", recordingDisclosure:"yes",
   /* v12aq prototype: movable preview + pinned strip + encounter record.
      Private Setup toggle, default OFF until Kyle phone-tests it. */
-  movablePreview:"off", previewCorner:"top-right",
+  movablePreview:"off", previewCorner:"top-right", quietMode:"off",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"yes", safetyTripleTap:"yes", safetyPhoto:"yes",
   contactName2:"", contactPhone2:"",
@@ -750,7 +751,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
-  "recordQuality","recordingDisclosure","movablePreview","previewCorner","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "recordQuality","recordingDisclosure","movablePreview","previewCorner","quietMode","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
   "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
   "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
@@ -1021,7 +1022,7 @@ var STEP_ES = {
   firearm:"¿Mencionar un arma de fuego en su auto?",
   firearmLoc:"¿Decir dónde está?",
   note:"¿Algo más que el oficial deba saber?", noteWhen:"¿Cuándo debe decirlo la aplicación?",
-  opening:"Su frase inicial", movablePreview:"Vista previa móvil de la cámara (prueba)?"
+  opening:"Su frase inicial", movablePreview:"Vista previa móvil de la cámara (prueba)?", quietMode:"Modo silencioso (prueba)?"
 };
 function stepTitle(s){
   return profile.language === "es" && STEP_ES[s.id] ? STEP_ES[s.id] : s.title;
@@ -1742,6 +1743,29 @@ function hfBestMatch(text){
    transcript so neither scrolls away while recording; the in-page
    hands-free box and "You do:" line are not rendered as duplicates. */
 function protoOn(){ return profile.movablePreview === "on"; }
+
+/* Quiet mode prototype (private Setup toggle, default off; Kyle approved
+   the Siri-shortcut Feed item Dec 15, 2026). Web-honest scope: dim the
+   app screen while a stop runs and restore it when the stop ends. The
+   speaking voice is never quieted — that is the point of the app. The
+   app makes no other sounds and sends no notifications during a stop,
+   so there is nothing else in-app to mute. System Do Not Disturb,
+   screen brightness, system volume and other apps' audio are beyond a
+   web page: Siri Shortcut today (docs/siri-shortcut-quiet-mode.md),
+   native app later. */
+function quietModeOn(){ return profile.quietMode === "on"; }
+function applyQuietMode(){
+  if(!quietModeOn() || document.getElementById("quiet-dim")) return;
+  var d = document.createElement("div");
+  d.id = "quiet-dim"; d.className = "quiet-dim"; d.setAttribute("aria-hidden", "true");
+  document.body.appendChild(d);
+  pushLogEntry({id:"QUIET-MODE", officer:"Quiet mode (test)",
+    line:"App screen dimmed for the stop; restored when the stop ends."});
+}
+function restoreQuietMode(){
+  var d = document.getElementById("quiet-dim");
+  if(d) d.remove();
+}
 function protoText(en, es){ return profile.language === "es" ? es : en; }
 function liveGuidanceText(){
   if(response && response.does) return response.does;
@@ -3987,6 +4011,14 @@ var steps = [
       '<p class="note">' + (es
         ? "Prueba: durante una detención con video, la vista previa de la cámara flota sobre la pantalla. Arrástrela a una esquina; se ajusta a la esquina más cercana y recuerda esa esquina. La guía actual y lo último escuchado quedan fijos sobre los botones inferiores, y la tarjeta del informe muestra un solo registro del encuentro. Apagado restaura la pantalla en vivo actual."
         : "Test: during a stop with video, the camera preview floats over the screen. Drag it to a corner; it snaps to the nearest corner and remembers that corner. The current guidance and the latest heard words stay pinned above the bottom buttons, and the report card shows one encounter record. Off restores today's live screen exactly.") + '</p>';
+  }},
+ {id:"quietMode", when:function(){ return PRIVATE_OPTIONS; }, title:"Quiet mode?", body:function(){
+    var es = profile.language === "es";
+    return opts("quietMode",[["off", es ? "Apagado" : "Off"],
+      ["on", es ? "Encendido — atenuar la pantalla durante la detención" : "On — dim the screen during the stop"]]) +
+      '<p class="note">' + (es
+        ? "Prueba: cuando empieza una detención, la pantalla de la app se atenúa para que el teléfono no ilumine el auto, y vuelve a brillar cuando la detención termina. La voz de la app sigue a volumen completo. Esta app web no puede activar No molestar, cambiar el brillo del teléfono ni pausar la música de otras apps; eso requiere un atajo de Siri o la app nativa. Apagado restaura la pantalla en vivo actual."
+        : "Test: when a stop starts, the app screen dims so the phone does not light up the car, and it brightens again when the stop ends. The app's speaking voice stays at full volume. This web app cannot turn on Do Not Disturb, change the phone's brightness, or pause music in other apps — that takes a Siri Shortcut or the native app. Off restores today's live screen exactly.") + '</p>';
   }},
  {id:"firearm", title:"Mention a firearm in your car?", body:function(){
     return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
@@ -7373,6 +7405,7 @@ function startStop(how){
       if(view.name === "live") render();
     }
   }, 1000);
+  applyQuietMode();
   requestWakeLock();
   go("live");
   if(fromDashcam && !preSimulated && preCount){
@@ -8664,6 +8697,7 @@ setInterval(function(){
 scBatteryInit();
 
 function endStop(interrupted){
+  restoreQuietMode();
   if(stop && stop.quickTextTimerId){ clearTimeout(stop.quickTextTimerId); stop.quickTextTimerId = null; }
   pendingOwn = null;
   hfStopListening("ended");
