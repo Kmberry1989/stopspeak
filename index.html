@@ -2511,6 +2511,7 @@ function updateSirenDom(){
   var dashboardStatus=$("dashboardMicStatus");if(dashboardStatus)dashboardStatus.textContent=dashboardMicrophoneStatus();
   var g = $("gunshotStatus");
   if(g) g.textContent = gunshotStatusText();
+  updateReadyArmDom();
   var v = $("sirenVoiceNote");
   if(v && siren.countdown)
     v.textContent = (profile.handsFree === "on" && hfSupported())
@@ -2748,7 +2749,9 @@ window.__sirenTest = {siren:siren, config:SIREN_CONFIG,
 window.__gunshotTest = {observe:observeGunshotFrame, reset:resetGunshotHistory,
   state:gunshot, config:GUNSHOT_CONFIG, status:gunshotStatusText};
 document.addEventListener("visibilitychange", function(){
-  if(!document.hidden) maybeStartSirenListening();
+  if(document.hidden) return;
+  if(view.name === "ready") armEverything(false);
+  else maybeStartSirenListening();
 });
 
 var TRIGGERS = [
@@ -4727,6 +4730,156 @@ function dashboardControlsHtml(){
   var controls=[["microphone-toggle","Microphone",profile.microphoneInput!=="off"],["dashboard-video","Video recording",profile.recordVideo==="on"],["handsfree-toggle","Voice listening",profile.handsFree==="on"],["siren-toggle","Siren auto-start",profile.sirenAutoStart==="on"],["gunshot-toggle","Gunshot-like auto-start",profile.gunshotAutoStart==="on"]];
   return '<section class="box dashboard-controls" aria-label="Dashboard controls"><h2 style="margin:0 0 12px">Your controls</h2><div class="audio-switches">'+controls.map(function(c){return '<button type="button" class="audio-switch" role="switch" aria-checked="'+c[2]+'" data-act="'+c[0]+'"><span>'+c[1]+'</span><span class="audio-state">'+(c[2]?'On':'Off')+'</span></button>';}).join('')+'</div><p class="note" id="dashboardMicStatus" role="status">'+esc(dashboardMicrophoneStatus())+'</p><p class="note">Microphone Off pauses sound/voice features while keeping their choices. Changing microphone or video restarts the rolling dashcam buffer; saved recordings stay saved. Sound auto-start uses a five-second cancel countdown.</p></section>';
 }
+/* Kyle, Dec 15, 2026: ask for permissions immediately at startup and be
+   ready for anything when the app opens — siren, gunshot-like sound,
+   Ready, Start stop, all of it. Reaching Ready arms every enabled
+   feature: dashcam loop (microphone + camera), siren/gunshot listening
+   on that same stream, location/route tracking, screen wake lock, and
+   persistent storage. Features the driver turned Off stay off. If the
+   browser will not prompt without a tap (iOS motion, some media), the
+   Ready panel keeps one "Allow permissions" button that retries all. */
+var readyArm = {attempted:false, mediaPrimed:false, mediaAsking:false, mediaAttempted:false, motion:"", html:""};
+function readyReadiness(){
+  var rows = [], needsArm = false, asking = false;
+  function row(label, state, ok, enabled){
+    rows.push({label:label, state:state, ok:!!ok});
+    if(enabled && !ok){
+      if(/asking|finding|loading|starting/i.test(state)) asking = true;
+      else needsArm = true;
+    }
+  }
+  var micOn = profile.microphoneInput !== "off";
+  if(profile.dashcamMode !== "on")
+    row("Dashcam loop", "Off", false, false);
+  else if(dashcam.mode === "asking")
+    row("Dashcam loop", "Asking for microphone" + (recWantVideo() ? " + camera" : "") + "…", false, true);
+  else if(dashcam.active && dashcam.mode === "real")
+    row("Dashcam loop", "Recording " + (dashcam.videoActive ? "video + audio" : "audio only"), true, true);
+  else if(dashcam.active && dashcam.mode === "simulated")
+    row("Dashcam loop", "Not allowed — simulated only", false, true);
+  else
+    row("Dashcam loop", "Not started", false, true);
+  if(!micOn || profile.sirenAutoStart !== "on")
+    row("Siren auto-start", "Off", false, false);
+  else if(siren.active)
+    row("Siren auto-start", "Listening", true, true);
+  else if(siren.starting)
+    row("Siren auto-start", "Asking for microphone…", false, true);
+  else if(siren.denied)
+    row("Siren auto-start", "Microphone not allowed", false, true);
+  else
+    row("Siren auto-start", "Waiting to listen", false, true);
+  if(!micOn || profile.gunshotAutoStart !== "on")
+    row("Gunshot-like auto-start", "Off", false, false);
+  else if(gunshot.node)
+    row("Gunshot-like auto-start", "Listening", true, true);
+  else if(gunshot.loading || siren.starting || dashcam.mode === "asking")
+    row("Gunshot-like auto-start", "Loading…", false, true);
+  else if(siren.denied)
+    row("Gunshot-like auto-start", "Microphone not allowed", false, true);
+  else if(gunshot.error)
+    row("Gunshot-like auto-start", "Unavailable here", false, true);
+  else
+    row("Gunshot-like auto-start", "Waiting to listen", false, true);
+  if(!micOn || profile.handsFree !== "on")
+    row("Voice listening", "Off", false, false);
+  else if(siren.active || (dashcam.stream && dashcam.stream.getAudioTracks && dashcam.stream.getAudioTracks().some(function(t){ return t.readyState === "live"; })) || readyArm.mediaPrimed)
+    row("Voice listening", "Microphone ready for the stop", true, true);
+  else
+    row("Voice listening", "Waiting for microphone", false, true);
+  if(profile.locationPerm === "off")
+    row("Location", "Off", false, false);
+  else if(route.active && route.fixes)
+    row("Location", "Tracking", true, true);
+  else if(route.active)
+    row("Location", "Finding GPS…", false, true);
+  else if(route.status === "denied")
+    row("Location", "Not allowed", false, true);
+  else
+    row("Location", "Not started", false, true);
+  if(typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission && profile.safetyMotion === "yes")
+    row("Motion sensors", readyArm.motion === "granted" ? "Allowed" : readyArm.motion === "denied" ? "Not allowed" : "Tap Allow permissions", readyArm.motion === "granted", true);
+  row("Screen awake", wakeLockState === "held" ? "Kept awake" : wakeLockState === "unsupported" ? "Not supported here" : "Not held yet", wakeLockState === "held", false);
+  return {rows:rows, needsArm:needsArm, asking:asking,
+    allReady:!needsArm && !asking};
+}
+function readyArmInnerHtml(){
+  var r = readyReadiness();
+  return '<h2 style="margin:0 0 8px">' + (r.allReady ? "Ready for anything" : "Arming StopSpeak") + '</h2>' +
+    '<div class="rows compact">' + r.rows.map(function(x){
+      return '<div><span>' + esc(x.label) + '</span><b>' + esc(x.state) + '</b></div>';
+    }).join('') + '</div>' +
+    (r.asking
+      ? '<div class="menu compact" style="margin-top:10px"><button type="button" class="menu-btn" disabled>Asking for permissions…</button></div>'
+      : r.needsArm
+        ? '<div class="menu compact" style="margin-top:10px"><button type="button" class="menu-btn" data-act="arm-ready">Allow permissions — arm everything</button></div>'
+        : '');
+}
+function readyArmHtml(){
+  readyArm.html = readyArmInnerHtml();
+  return '<section class="box" id="readyArm" aria-label="Readiness">' + readyArm.html + '</section>';
+}
+function updateReadyArmDom(){
+  var el = $("readyArm");
+  if(!el || view.name !== "ready") return;
+  var html = readyArmInnerHtml();
+  if(html !== readyArm.html){ readyArm.html = html; el.innerHTML = html; }
+}
+function primeMediaPermission(){
+  /* Dashcam loop off: still ask microphone/camera up front so Start
+     stop never waits on a permission prompt. Tracks stop at once —
+     permission is granted, nothing records. */
+  if(readyArm.mediaPrimed || readyArm.mediaAsking) return;
+  if(profile.microphoneInput === "off" && !recWantVideo()) return;
+  readyArm.mediaAsking = true;
+  requestStream(recWantVideo()).then(function(got){
+    got.stream.getTracks().forEach(function(t){ t.stop(); });
+    readyArm.mediaPrimed = true; readyArm.mediaAsking = false;
+    updateReadyArmDom();
+  }).catch(function(){
+    readyArm.mediaAsking = false;
+    updateReadyArmDom();
+  });
+}
+function requestMotionPermission(){
+  if(profile.safetyMotion !== "yes") return;
+  if(typeof DeviceMotionEvent === "undefined" || !DeviceMotionEvent.requestPermission) return;
+  DeviceMotionEvent.requestPermission().then(function(res){
+    readyArm.motion = res === "granted" ? "granted" : "denied";
+    updateReadyArmDom();
+  }).catch(function(){
+    readyArm.motion = "denied";
+    updateReadyArmDom();
+  });
+}
+function armEverything(userGesture){
+  if(view.name !== "ready" || (stop && !stop.endedAt)) return;
+  if(typeof walking !== "undefined" && walking.active) return;
+  readyArm.attempted = true;
+  requestWakeLock();
+  if(navigator.storage && navigator.storage.persist){
+    try{ navigator.storage.persist().catch(function(){}); }catch(e){}
+  }
+  if(profile.locationPerm !== "off" && (userGesture || (!route.userStopped && route.status !== "denied")))
+    startRouteTracking();
+  if(userGesture){
+    siren.denied = false;
+    requestMotionPermission();
+    if(dashcam.active && dashcam.mode === "simulated") stopDashcam(true);
+  }
+  var dashcamWanted = profile.dashcamMode === "on" &&
+    !(profile.microphoneInput === "off" && !recWantVideo());
+  if(dashcamWanted){
+    if(!dashcam.active && dashcam.mode !== "asking") startDashcam();
+    if(dashcam.active && dashcam.mode === "real" && !siren.denied) maybeStartSirenListening();
+    /* Siren/gunshot attach when the dashcam stream settles (startDashcam). */
+  } else {
+    if(profile.microphoneInput !== "off" && !siren.denied) maybeStartSirenListening();
+    if((profile.microphoneInput !== "off" || recWantVideo()) &&
+       (userGesture || !readyArm.mediaAttempted)){ readyArm.mediaAttempted = true; primeMediaPermission(); }
+  }
+  updateReadyArmDom();
+}
 function intakeInstructions(){
   if(view.name==="checkin-intro")return "Choose how you want to check in after a traffic stop. Turn each method on or off. Private words, PINs, patterns and questions need configuration before use. You can change these choices later. This preview does not mark you safe or send messages.";
   if(view.name==="interview") return "Welcome to StopSpeak. A little preparation can make the next step feel familiar. Choose a short practice stop or start your guided interview. You can change every answer later.";
@@ -5722,6 +5875,7 @@ function render(){
         (currentUser ? tr("signedIn")+esc(accountLabel()) : tr("notSignedIn"))+
         '</p>' +
       '<div class="menu compact" style="margin:0 0 16px;padding:0"><button type="button" class="menu-btn" data-act="walking-open">Walking safety — outside the car</button></div>' +
+      readyArmHtml() +
       dashboardControlsHtml() +
       drivingStatePickerHtml("dashboard") +
       coreOnlyBannerHtml() +
@@ -6272,9 +6426,10 @@ function go(name, extra){
   if(name === "ready") readyMoreOpen = false;
   if(extra) for(var k in extra) view[k] = extra[k];
   render();
-  /* v12h: siren listening is an active-listening feature — it starts
-     when the driver reaches Ready with the toggle on, and only then. */
-  if(name === "ready") maybeStartSirenListening();
+  /* Kyle, Dec 15, 2026: reaching Ready asks for permissions and arms
+     everything enabled right away — dashcam, siren/gunshot listening,
+     location, wake lock — so the app is ready before any stop. */
+  if(name === "ready") armEverything(false);
 }
 function applyLine(id, officer, line, does){
   response = {line:line || "", does:does || ""};
@@ -6741,6 +6896,7 @@ function attachPreview(){
 }
 function updateDashcamDom(){
   updateRecPill();
+  updateReadyArmDom();
   var s = $("dashStatus"); if(s) s.innerHTML = dashcamStatusHtml();
   var st = $("dashStorage"); if(st) st.textContent = fmtBytes(dashcam.bytes);
 }
@@ -7569,6 +7725,7 @@ function startDashcam(){
     if(view.name === "dashcam" || view.name === "ready" || view.name === "log" ||
        (view.name === "setup" && view.id === "dashcam")) render();
     else updateDashcamDom();
+    if(view.name === "ready" && !siren.denied) maybeStartSirenListening();
   }).catch(function(){
     if(generation!==dashcam.generation)return;
     if(profile.dashcamMode === "on" && (profile.microphoneInput!=="off" || recWantVideo())) startSimulatedDashcam();
@@ -7587,6 +7744,7 @@ function startSimulatedDashcam(){
   if(view.name === "dashcam" || view.name === "ready" || view.name === "log" ||
      (view.name === "setup" && view.id === "dashcam")) render();
   else updateDashcamDom();
+  if(view.name === "ready" && !siren.denied) maybeStartSirenListening();
 }
 function stopDashcam(clearLoop){
   dashcam.generation++;
@@ -7865,6 +8023,7 @@ function requestWakeLock(){
       wakeLockSentinel = s; wakeLockState = "held";
       s.addEventListener("release", function(){ wakeLockSentinel = null; if(wakeLockState === "held") wakeLockState = "released"; });
       if(view.name === "live") refreshLiveMeta();
+      updateReadyArmDom();
     }).catch(function(){ wakeLockState = "denied"; });
   }catch(e){ wakeLockState = "unsupported"; }
 }
@@ -9708,6 +9867,7 @@ document.addEventListener("click", function(e){
     if(restart)startDashcam();
     saveProfileNow(false);render();maybeStartSirenListening();return;
   }
+  if(act==="arm-ready"){armEverything(true);render();return;}
   if(act==="walking-open"){go("walking");return;}
   if(act==="walking-enable"){profile.safetyHoldSafe="yes";saveProfileNow(false);render();return;}
   if(act==="walking-start"){walkingStart();return;}
