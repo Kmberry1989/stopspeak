@@ -10,6 +10,8 @@ main.paged-main{display:flex!important;flex-direction:column;gap:8px;overflow:hi
 .paged-flow .box,.paged-flow .says-box,.paged-flow .watch-box,.paged-flow .amb-box{break-inside:auto;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 /* One-way-to-mark-safe choices stay whole on one page. */
 .paged-flow .mark-safe-choice{break-inside:avoid-column}
+/* Preset Get-ready checks stay whole on one page. */
+.paged-flow .preset-check{break-inside:avoid-column}
 .paged-flow .opts,.paged-flow .menu,.paged-flow .toggles,.paged-flow .chips,.paged-flow .audio-switches{display:block!important}
 .paged-flow .opts>*,.paged-flow .menu>*,.paged-flow .toggles>*,.paged-flow .chips>*,.paged-flow .audio-switches>*{margin-bottom:8px}
 .paged-flow .toggles>button,.paged-flow .chips>button{width:100%}

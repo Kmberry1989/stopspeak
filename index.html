@@ -93,6 +93,14 @@ footer{flex:none;display:flex;gap:10px;padding:10px max(18px,env(safe-area-inset
 .btn.danger{border-color:var(--rec);color:var(--rec);flex:1}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.preset-check{margin-bottom:12px}
+.preset-check h2{margin:0 0 10px;font-size:20px}
+.preset-check .opts{gap:8px}
+.preset-check .opt{min-height:50px;padding:10px 14px;font-size:16px}
+.preset-check select{width:100%;border:2px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--panel);min-height:52px;font-size:16px}
+.preset-done{color:var(--teal-deep);font-weight:700}
+.setup-choice{text-align:left}
+.setup-choice small{display:block;font-weight:400;color:var(--muted);margin-top:4px;font-size:15px}
 .opening{font-size:19px;line-height:1.4}
 .box.opening{padding:13px 15px}
 .ready-opening{font-size:17.5px}
@@ -496,7 +504,7 @@ footer>.btn{min-width:0}
  footer .btn{padding:10px 12px}
 }
 </style>
-<link rel="stylesheet" href="assets/screen-pager.css?v=20261215">
+<link rel="stylesheet" href="assets/screen-pager.css?v=20261215b">
 </head>
 <body>
 <div class="app">
@@ -784,7 +792,7 @@ var profile = {
   safetyLowBattery:"yes", safetyLocationHold:"yes", safetyDrafts:"yes", safetyMarkSafe:"yes",
   /* Kyle, Dec 15, 2026: exactly one way to mark safe per user. The regular
      button is the default; choosing another way turns every other way off. */
-  markSafeMethod:"quick",
+  markSafeMethod:"quick", setupPath:"",
   notSafeGrace:"5", safetyAudioCheck:"yes", safetyScreenCheck:"yes", checkinFreq:"5",
   safeWord:"", duressWord:"", safetyWord:"no", safetyPin:"no", safetyPattern:"no", safetyQuestion:"no", safetyVideoPresence:"yes", safetyHoldSafe:"yes",
   safetyBluetooth:"yes", safetyMotion:"yes", safetyDriveExport:"yes",
@@ -833,7 +841,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "recLimitNum","recLimitUnit",
   "firearm","firearmLoc","firearmLocOther","firearmConfirmed","officerNote",
   "officerNoteTiming","language","voiceURI","voiceName","voiceLang","speechRate",  "handsFree","sirenAutoStart","gunshotAutoStart","customTriggers",
-  "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","markSafeMethod","notSafeGrace",
+  "safetyLowBattery","safetyLocationHold","safetyDrafts","safetyMarkSafe","markSafeMethod","setupPath","notSafeGrace",
   "safetyAudioCheck","safetyScreenCheck","checkinFreq","safeWord","duressWord","safetyWord","safetyPin","safetyPattern","safetyQuestion",
   "safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","safetyDriveExport",
   "sendLowBattery","sendNotSafe","sendAudioCheck","sendScreenCheck",
@@ -1009,6 +1017,11 @@ function settingsHtml(){
     '<div class="menu"><button type="button" class="menu-btn" data-act="settings-step" data-step="voice">Change voice</button>' +
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="rate">Change speaking speed</button>' +
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="audio">Change audio output</button></div></div>' +
+    '<div class="box"><h2>Setup path</h2><p>' +
+    (profile.setupPath === "preset" ? "Get ready — four checks" : profile.setupPath === "custom" ? "Custom — full interview" : "Not chosen yet") +
+    '</p><div class="menu"><button type="button" class="menu-btn" data-act="preset-open">Get ready — four checks</button>' +
+    '<button type="button" class="menu-btn" data-act="interview-restart">Custom — full interview</button></div>' +
+    '<p class="note">Switching paths keeps every saved answer.</p></div>' +
     '<div class="box"><h2>Interview testing</h2><label><input type="checkbox" data-repeat-interview' +
     (shouldRepeatInterview() ? " checked" : "") + '> Show the interview when I continue without signing in</label>' +
     '<p class="note">Signing in goes straight to Ready. Saved answers are prefilled when you repeat the interview.</p>' +
@@ -4606,6 +4619,74 @@ function sendSharedLinkHtml(){
   }
   return h;
 }
+
+/* ---------- preset setup: four-check Get ready (Kyle, Dec 15, 2026) ----------
+   Kyle tapped "This" on the Pullover Prep Feed item: the preset path is a
+   short Get ready checklist — state, registration/insurance, someone to
+   text, camera + microphone permission — and everything else keeps the
+   settled defaults already in `profile`. Custom keeps the full interview.
+   Invariants hold on both paths: firearm disclosure is never auto-answered
+   (default "never mention it"), the certified-test gate is untouched, all
+   four confirmations and the 2-second cancel window stay ON, check-ins
+   every 5 minutes, nothing auto-sends (draft-until-tap), one mark-safe way
+   (button default). Choosing a path only records profile.setupPath; it
+   never resets saved answers. */
+var presetPerm = {state:"", asking:false};
+var presetFrom = "interview";
+function presetStateHtml(){
+  var state = selectedDrivingState(), pack = statePackFor();
+  return '<div class="field" style="margin-top:0"><label for="driving-state-preset">State where you are driving</label>' +
+    '<select id="driving-state-preset" data-driving-state aria-describedby="preset-state-status">' +
+    US_STATES.map(function(st){ return '<option value="'+st[0]+'"'+(state && state.code===st[0]?' selected':'')+'>'+st[1]+' ('+st[0]+')</option>'; }).join('') +
+    '<option value="OTHER"'+(!state?' selected':'')+'>Outside these 50 states / other jurisdiction</option></select></div>' +
+    (!state ? textField("jurisdictionOther","Jurisdiction name","e.g. District of Columbia") : '') +
+    '<p class="note" id="preset-state-status" role="status">' +
+    (pack ? esc(pack.name)+' traffic-stop pack.' : esc(drivingStateLabel())+' — Core-Only guidance. No state-specific pack; Indiana-specific advice is off.') + '</p>';
+}
+function presetPermHtml(){
+  var micOff = profile.microphoneInput === "off", camOff = !recWantVideo();
+  if(micOff && camOff)
+    return '<p class="note">Camera and microphone are off in your settings. They stay off.</p>';
+  var what = micOff ? "camera" : camOff ? "microphone" : "camera and microphone";
+  var status = presetPerm.asking ? "Asking…"
+    : presetPerm.state === "granted" ? '<span class="preset-done">Allowed.</span> Ready will arm everything enabled.'
+    : presetPerm.state === "denied" ? "Not allowed. You can allow it later on Ready, or in your browser settings."
+    : "StopSpeak asks now so a stop never waits on a prompt. Nothing records yet.";
+  return '<p class="note" role="status">' + status + '</p>' +
+    '<div class="menu compact" style="margin-top:10px"><button type="button" class="menu-btn" data-act="preset-permissions"' +
+    (presetPerm.asking ? ' disabled' : '') + '>Allow ' + what + '</button></div>';
+}
+function presetHtml(){
+  return '<h1>Get ready</h1>' +
+    '<p class="sub">Four checks. Everything else uses the recommended settings — change any of it later in Settings &amp; interview.</p>' +
+    '<section class="box preset-check" aria-label="Check 1: your state"><h2>1. Your state</h2>' +
+      presetStateHtml() + '</section>' +
+    '<section class="box preset-check" aria-label="Check 2: registration and insurance"><h2>2. Registration and insurance</h2>' +
+      opts("regStatus",[["in","In the vehicle"],["not","Not with me"],["borrowed","Not my vehicle"]]) +
+      (profile.regStatus === "in"
+        ? '<p class="sub" style="margin-top:12px">Where is the registration?</p>' +
+          opts("regLoc",[["the glove box","Glove box"],["the center console","Center console"],
+            ["my wallet","Wallet"],["the sun visor","Sun visor"],["other","Somewhere else"]], true) +
+          (profile.regLoc === "other" ? textField("regLocOther","Where?","e.g. a folder under the seat") : "")
+        : '') + '</section>' +
+    '<section class="box preset-check" aria-label="Check 3: someone to text"><h2>3. Someone to text</h2>' +
+      '<p class="note">Optional. Messages are drafts you tap to send — nothing sends on its own.</p>' +
+      textField("contactName","Name","") + textField("contactPhone","Mobile","","tel") + '</section>' +
+    '<section class="box preset-check" aria-label="Check 4: camera and microphone"><h2>4. Camera and microphone</h2>' +
+      presetPermHtml() + '</section>' +
+    '<p class="msg" id="msg" role="alert"></p>';
+}
+function presetError(){
+  return setupStepErrorFor("state") || setupStepErrorFor("regLoc") || setupStepErrorFor("contact");
+}
+function finishPreset(){
+  var err = presetError();
+  if(err){ var m = $("msg"); if(m) m.textContent = err; return; }
+  profile.setupPath = "preset";
+  clearDependentContact();
+  finishSetup();
+}
+
 function visibleSteps(){ return steps.filter(function(s){ return !s.when || s.when(); }); }
 function stepIndex(id){
   var list = visibleSteps();
@@ -4939,7 +5020,8 @@ function armEverything(userGesture){
 }
 function intakeInstructions(){
   if(view.name==="checkin-intro")return "Choose how you want to check in after a traffic stop. Turn each method on or off. Private words, PINs, patterns and questions need configuration before use. You can change these choices later. This preview does not mark you safe or send messages.";
-  if(view.name==="interview") return "Welcome to StopSpeak. A little preparation can make the next step feel familiar. Choose a short practice stop or start your guided interview. You can change every answer later.";
+  if(view.name==="interview") return "Welcome to StopSpeak. Choose Get ready for four checks, or Custom for the full interview. You can change every answer later.";
+  if(view.name==="preset") return "Get ready. Four checks: your state, registration and insurance, someone to text, and camera and microphone permission. Everything else uses the recommended settings.";
   if(view.name==="setup"){
     var st=visibleSteps()[stepIndex(view.id)];
     var target=intakeVoiceTarget();
@@ -5949,15 +6031,23 @@ function render(){
         (authBusy ? "Signing in…" : creating ? "Create account" : "Sign in with email")+'</button>');
   }
   else if(view.name === "interview"){
-    setScreen("Your interview", 0,
+    setScreen("Set up StopSpeak", 0,
       '<h1>' + (profileComplete ? "Review your stop assistant" : "Set up your stop assistant") + '</h1>' +
-      '<p class="sub">✦ A calmer start, one step at a time.</p><div class="menu"><button type="button" class="menu-btn" data-act="practice-open">Try a practice stop first</button></div>' +
-      '<p class="sub">A guided interview sets your voice, communication needs, recording preferences, contacts and check-ins.</p>' +
-      '<p>You can return to Settings & interview to change any answer, including the voice and speaking speed.</p>' +
-      (profileComplete ? '<p>Your saved answers are prefilled.</p>' : '<p>Optional questions can be left blank. Microphone, camera and location access are requested when you turn on the features that need them.</p>') +
+      '<div class="menu">' +
+      '<button type="button" class="menu-btn setup-choice" data-act="preset-open"><span>Get ready — four checks<small>Your state, registration and insurance, someone to text, camera and microphone. Everything else uses the recommended settings.</small></span></button>' +
+      '<button type="button" class="menu-btn setup-choice" data-act="interview-start"><span>Custom — full interview<small>Every setting up front: voice, communication needs, recording, contacts and check-ins.</small></span></button>' +
+      '</div>' +
+      (profileComplete ? '<p class="note">Your saved answers are prefilled on both paths.</p>' : "") +
       (shouldRepeatInterview() ? '<p class="note">Interview testing is on. This introduction will appear when you continue without signing in; signing in goes straight to Ready. Change this in Settings & interview.</p>' : "") +
-      '<div class="menu"><button type="button" class="menu-btn" data-act="checkin-intro-open">Choose how to mark yourself safe</button><button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
-      '<button type="button" class="btn primary" data-act="interview-start">' + (profileComplete ? "Review interview" : "Start interview") + '</button>');
+      '<div class="menu compact"><button type="button" class="menu-btn" data-act="practice-open">Try a practice stop first</button>' +
+      '<button type="button" class="menu-btn" data-act="checkin-intro-open">Choose how to mark yourself safe</button>' +
+      '<button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
+      '');
+  }
+  else if(view.name === "preset"){
+    setScreen("Get ready", 50, presetHtml(),
+      '<button type="button" class="btn" data-act="preset-back">Back</button>' +
+      '<button type="button" class="btn primary" data-act="preset-finish">Done — go to Ready</button>');
   }
   else if(view.name === "checkin-intro"){
     setScreen("Your one way to mark safe",0,checkinIntroHtml(),'<button class="btn primary" type="button" data-act="checkin-intro-done">Done choosing</button>');
@@ -10180,7 +10270,24 @@ document.addEventListener("click", function(e){
   }
   else if(act === "settings-close"){ saveProfileNow(false); go("ready"); }
   else if(act === "interview-start" || act === "interview-restart"){
+    profile.setupPath = "custom"; markProfileDirty();
     setupEditing = false; go("setup", {id:"state"});
+  }
+  else if(act === "preset-open"){ presetFrom = view.name === "settings" ? "settings" : "interview"; setupEditing = false; go("preset"); }
+  else if(act === "preset-back"){ go(presetFrom === "settings" ? "settings" : "interview"); }
+  else if(act === "preset-finish"){ finishPreset(); }
+  else if(act === "preset-permissions"){
+    if(presetPerm.asking) return;
+    presetPerm.asking = true; render();
+    requestStream(recWantVideo()).then(function(got){
+      got.stream.getTracks().forEach(function(t){ t.stop(); });
+      readyArm.mediaPrimed = true;
+      presetPerm.asking = false; presetPerm.state = "granted";
+      if(view.name === "preset") render();
+    }).catch(function(){
+      presetPerm.asking = false; presetPerm.state = "denied";
+      if(view.name === "preset") render();
+    });
   }
   else if(act === "interview-skip"){ finishSetup(); }
   else if(act === "next"){
