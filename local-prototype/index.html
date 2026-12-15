@@ -55,6 +55,25 @@ button{cursor:pointer}
 .app[data-screen="signin"] #authForm .field{margin-top:8px}
 .app[data-screen="signin"] #authForm .field input{min-height:48px}
 .app[data-screen="signin"] .msg{margin:8px 0 0}
+/* Create-account mode fits outright at phone size too: the privacy box
+   stays fully shown, the logo (already seen on sign-in) steps aside,
+   and About/Continue sit side by side. Phone widths only. */
+@media(max-width:759px){
+.app[data-screen="signin"]:has(.data-box) .signin-logo{display:none}
+.app[data-screen="signin"] .data-box{font-size:14px;line-height:1.35;padding:10px 12px}
+.app[data-screen="signin"]:has(.data-box) .or{margin-top:4px}
+.app[data-screen="signin"]:has(.data-box) .auth-switch{margin-top:2px;min-height:40px}
+.app[data-screen="signin"]:has(.data-box) .menu{margin-top:4px}
+.app[data-screen="signin"]:has(.data-box) .opt{padding-top:9px;padding-bottom:9px}
+.app[data-screen="signin"]:has(.data-box) #authForm .field{margin-top:6px}
+.app[data-screen="signin"]:has(.data-box) #authForm .field label{margin-bottom:3px}
+.app[data-screen="signin"]:has(.data-box) #authForm .field input{min-height:42px;padding-top:9px;padding-bottom:9px}
+.app[data-screen="signin"] .menu-pair{grid-template-columns:1fr 1fr}
+.app[data-screen="signin"] .menu-pair .menu-btn{font-size:16px;padding:10px 12px}
+.app[data-screen="signin"]:has(.data-box) h1{margin-bottom:4px}
+.app[data-screen="signin"]:has(.data-box) .opt{min-height:52px}
+
+}
 .about-logo{display:block;width:min(280px,100%);height:auto;margin:0 0 12px;background:radial-gradient(ellipse at center,rgba(0,183,181,.22) 0%,rgba(0,183,181,0) 70%)}
 .signin-logo img,.about-logo img{display:block;width:100%;height:auto}
 .rec{display:none;font-family:"IBM Plex Mono",monospace;font-weight:700;color:#ff8a8a;
@@ -5156,7 +5175,7 @@ function render(){
     setScreen("Sign in", 0,
       '<picture class="signin-logo"><source srcset="../assets/stopspeak-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="../assets/stopspeak-logo.svg" alt="StopSpeak logo"></picture>' +
       "<h1>Sign in</h1>" +
-      (creating ? '<div class="box"><b>Your data stays yours.</b> StopSpeak records your stop \u2014 audio, video, location, log \u2014 on this phone. ' +
+      (creating ? '<div class="box data-box"><b>Your data stays yours.</b> StopSpeak records your stop \u2014 audio, video, location, log \u2014 on this phone. ' +
       'It does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. ' +
       'Nothing is uploaded unless you pick upload in Setup and sign in. ' +
       '</div>' : "") +
@@ -5179,7 +5198,7 @@ function render(){
       '<p class="msg" role="alert">'+esc(authMsg)+'</p>' +
       '<button type="button" class="auth-switch" data-act="auth-toggle">'+
         (creating ? "Already have an account? Sign in" : "New here? Create account")+'</button>' +
-      '<div class="menu">' +
+      '<div class="menu' + (creating ? " menu-pair" : "") + '">' +
         '<button type="button" class="menu-btn" data-act="about-open" data-from="signin">'+tr("aboutTitle")+'</button>' +
         '<button type="button" class="menu-btn" data-act="continue-no-signin">Continue without signing in</button>' +
       '</div>',
