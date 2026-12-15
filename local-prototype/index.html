@@ -5172,9 +5172,9 @@ function triggerTimelineHtml(){
 function render(){
   if(view.name === "signin"){
     var creating = authMode === "create";
-    setScreen("Sign in", 0,
+    setScreen(creating ? "Create account" : "Sign in", 0,
       '<picture class="signin-logo"><source srcset="../assets/stopspeak-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="../assets/stopspeak-logo.svg" alt="StopSpeak logo"></picture>' +
-      "<h1>Sign in</h1>" +
+      "<h1>" + (creating ? "Create account" : "Sign in") + "</h1>" +
       (creating ? '<div class="box data-box"><b>Your data stays yours.</b> StopSpeak records your stop \u2014 audio, video, location, log \u2014 on this phone. ' +
       'It does not sell your data: not your location, not your recordings, not your profile, not to anyone, ever. ' +
       'Nothing is uploaded unless you pick upload in Setup and sign in. ' +
