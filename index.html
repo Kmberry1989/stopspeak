@@ -101,6 +101,37 @@ footer{flex:none;display:flex;gap:10px;padding:10px max(18px,env(safe-area-inset
 .preset-done{color:var(--teal-deep);font-weight:700}
 .setup-choice{text-align:left}
 .setup-choice small{display:block;font-weight:400;color:var(--muted);margin-top:4px;font-size:15px}
+.setup-choice ul{margin:8px 0 2px;padding-left:20px;font-weight:400;font-size:14px;line-height:1.38}
+.setup-choice li{margin:3px 0}
+.setup-choice::after{content:""}
+.setup-carousel{overflow:hidden;margin-top:2px}
+.setup-track{display:flex;transition:transform .3s ease}
+.setup-slide{flex:0 0 100%;padding:2px;display:flex}
+.setup-slide .setup-choice{height:100%;align-items:flex-start}
+.setup-card-nav{display:flex;align-items:center;justify-content:space-between;margin-top:10px}
+.setup-arrow{width:52px;height:52px;border-radius:50%;border:2px solid var(--line);background:var(--panel);
+  display:flex;align-items:center;justify-content:center;color:var(--ink);cursor:pointer}
+.setup-arrow svg{width:24px;height:24px}
+.setup-arrow[disabled]{opacity:.3;cursor:default}
+.setup-dots{display:flex;align-items:center;gap:2px}
+.setup-dot{width:30px;height:30px;border:0;background:transparent;cursor:pointer;position:relative;padding:0}
+.setup-dot::after{content:"";position:absolute;left:50%;top:50%;width:11px;height:11px;border-radius:50%;
+  transform:translate(-50%,-50%);background:var(--line)}
+.setup-dot[aria-current="true"]::after{background:var(--teal-deep)}
+.setup-card-count{color:var(--muted);font-weight:700;font-size:15px;min-width:44px;text-align:center}
+.setup-secondary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.setup-secondary .menu-btn{min-height:50px;padding:6px 12px;font-size:15.5px}
+/* Choice screen fits outright at phone size — no scrolling (Kyle, Dec 16). */
+.app[data-screen="interview"] main{padding-top:12px;padding-bottom:10px}
+.setup-choice li{margin:2px 0}
+.app[data-screen="interview"] h1{margin-bottom:8px;font-size:26px}
+.app[data-screen="interview"] .audio-panel{margin-bottom:8px}
+.app[data-screen="interview"] .note{margin:8px 0 0}
+.setup-card-nav{margin-top:8px}
+.setup-secondary{margin-top:8px}
+.setup-secondary .menu-btn{min-height:44px;font-size:14.5px;padding:5px 10px}
+.app[data-screen="interview"] .audio-panel summary{padding-top:8px;padding-bottom:8px}
+.app[data-screen="interview"] .note{font-size:14px}
 .opening{font-size:19px;line-height:1.4}
 .box.opening{padding:13px 15px}
 .ready-opening{font-size:17.5px}
@@ -1018,10 +1049,11 @@ function settingsHtml(){
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="rate">Change speaking speed</button>' +
     '<button type="button" class="menu-btn" data-act="settings-step" data-step="audio">Change audio output</button></div></div>' +
     '<div class="box"><h2>Setup path</h2><p>' +
-    (profile.setupPath === "preset" ? "Get ready — four checks" : profile.setupPath === "custom" ? "Custom — full interview" : "Not chosen yet") +
-    '</p><div class="menu"><button type="button" class="menu-btn" data-act="preset-open">Get ready — four checks</button>' +
+    (profile.setupPath === "preset" ? "Recommended" : profile.setupPath === "private" ? "Private" : profile.setupPath === "custom" ? "Custom" : "Not chosen yet") +
+    '</p><div class="menu"><button type="button" class="menu-btn" data-act="preset-open">Recommended — four checks, about a minute</button>' +
+    '<button type="button" class="menu-btn" data-act="private-open">Private — three checks, about a minute</button>' +
     '<button type="button" class="menu-btn" data-act="interview-restart">Custom — full interview</button></div>' +
-    '<p class="note">Switching paths keeps every saved answer.</p></div>' +
+    '<p class="note">Switching paths keeps your saved answers. Choosing Private also turns off upload, location sharing, contact alerts, Drive and Sheets, and sharing selections — nothing leaves your phone.</p></div>' +
     '<div class="box"><h2>Interview testing</h2><label><input type="checkbox" data-repeat-interview' +
     (shouldRepeatInterview() ? " checked" : "") + '> Show the interview when I continue without signing in</label>' +
     '<p class="note">Signing in goes straight to Ready. Saved answers are prefilled when you repeat the interview.</p>' +
@@ -4620,19 +4652,80 @@ function sendSharedLinkHtml(){
   return h;
 }
 
-/* ---------- preset setup: four-check Get ready (Kyle, Dec 15, 2026) ----------
-   Kyle tapped "This" on the Pullover Prep Feed item: the preset path is a
-   short Get ready checklist — state, registration/insurance, someone to
-   text, camera + microphone permission — and everything else keeps the
-   settled defaults already in `profile`. Custom keeps the full interview.
-   Invariants hold on both paths: firearm disclosure is never auto-answered
+/* ---------- preset setup: Recommended / Private / Custom (Kyle, Dec 16, 2026) ----------
+   Dec 15: Kyle tapped "This" on the Pullover Prep Feed item and the preset
+   path shipped as a short four-check checklist beside Custom. Dec 16 he
+   picked three named cards — Recommended (the four checks, setupPath
+   "preset" for back-compat), Private (three checks, no contact check, and
+   the Private bundle below so nothing leaves the phone), Custom (the full
+   interview). Card copy is Kyle's approved wording, verbatim.
+   Invariants hold on every path: firearm disclosure is never auto-answered
    (default "never mention it"), the certified-test gate is untouched, all
    four confirmations and the 2-second cancel window stay ON, check-ins
    every 5 minutes, nothing auto-sends (draft-until-tap), one mark-safe way
-   (button default). Choosing a path only records profile.setupPath; it
-   never resets saved answers. */
+   (button default). Recommended and Custom never reset saved answers;
+   Private keeps saved answers too, and additionally applies its bundle. */
 var presetPerm = {state:"", asking:false};
 var presetFrom = "interview";
+var presetMode = "recommended";
+var setupCardIndex = 0;
+function setupChoiceCardHtml(act, title, sub, bullets){
+  return '<button type="button" class="menu-btn setup-choice" data-act="' + act + '"><span>' + title +
+    '<small>' + sub + '</small><ul>' +
+    bullets.map(function(b){ return '<li>' + b + '</li>'; }).join('') +
+    '</ul></span></button>';
+}
+function setupChoiceCardsHtml(){
+  var i = Math.max(0, Math.min(2, setupCardIndex));
+  var chevron = function(d){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+  return '<div class="setup-carousel" id="setupCarousel"><div class="setup-track" style="transform:translateX(-' + (i * 100) + '%)">' +
+    '<div class="setup-slide">' +
+    setupChoiceCardHtml("preset-open", "Recommended", "Four checks, about a minute", [
+      "You answer 4 things: your state, registration and insurance, someone to text, camera and microphone permission",
+      "Everything else is set for you: recording and dashcam on, hands-free listening on, safety check-ins every 5 minutes",
+      "Recordings upload to your account as backup",
+      "Your contact gets a draft text when a stop starts — you tap Send, nothing ever auto-sends",
+      "Your location is shared with your contact during a stop",
+      "Change any of it later in Settings"]) + '</div>' +
+    '<div class="setup-slide">' +
+    setupChoiceCardHtml("private-open", "Private", "Three checks, about a minute", [
+      "You answer 3 things: your state, registration and insurance, camera and microphone permission",
+      "Nothing leaves your phone: no upload, no location sharing, no contact alerts, no Drive or Sheets",
+      "Recording, dashcam, hands-free listening, and check-ins still work — stored on this phone only",
+      "Change any of it later in Settings"]) + '</div>' +
+    '<div class="setup-slide">' +
+    setupChoiceCardHtml("interview-start", "Custom", "Full interview", [
+      "You answer every setting yourself: 62 questions, skip any of them",
+      "You choose storage, sharing, alerts, recording, and check-ins, one by one",
+      "Change any of it later in Settings"]) + '</div></div></div>' +
+    '<div class="setup-card-nav">' +
+    '<button type="button" class="setup-arrow" data-act="setup-card-prev" aria-label="Previous option"' + (i === 0 ? " disabled" : "") + '>' + chevron("M15 5l-7 7 7 7") + '</button>' +
+    '<div class="setup-dots">' + [0,1,2].map(function(n){
+      return '<button type="button" class="setup-dot" data-act="setup-card-dot" data-i="' + n +
+        '" aria-label="Option ' + (n + 1) + ' of 3"' + (n === i ? ' aria-current="true"' : "") + '></button>';
+    }).join('') + '</div>' +
+    '<span class="setup-card-count" role="status">' + (i + 1) + ' of 3</span>' +
+    '<button type="button" class="setup-arrow" data-act="setup-card-next" aria-label="Next option"' + (i === 2 ? " disabled" : "") + '>' + chevron("M9 5l7 7-7 7") + '</button>' +
+    '</div>' +
+    '<p class="note">Every option: StopSpeak never discloses a firearm for you, never makes the certified-test decision, and never sends anything without your tap.</p>';
+}
+function applyPrivateBundle(){
+  profile.storage = "local";
+  profile.alertWhen = "never";
+  profile.quickText = "no";
+  profile.shareLocation = "no";
+  profile.safetyLocationHold = "no";
+  profile.driveUpload = "no";
+  profile.sheetsIndex = "no";
+  profile.driveShareAdvance = "no";
+  profile.safetyDriveExport = "no";
+  ["sendLowBattery","sendNotSafe","sendAudioCheck","sendScreenCheck",
+   "sendVideoPresence","sendHoldSafe","sendBluetooth","sendMotion"]
+    .forEach(function(k){ profile[k] = "no"; });
+  ["shareSel","shareC1","shareC2"].forEach(function(k){
+    Object.keys(profile[k] || {}).forEach(function(item){ profile[k][item] = false; });
+  });
+}
 function presetStateHtml(){
   var state = selectedDrivingState(), pack = statePackFor();
   return '<div class="field" style="margin-top:0"><label for="driving-state-preset">State where you are driving</label>' +
@@ -4657,8 +4750,11 @@ function presetPermHtml(){
     (presetPerm.asking ? ' disabled' : '') + '>Allow ' + what + '</button></div>';
 }
 function presetHtml(){
-  return '<h1>Get ready</h1>' +
-    '<p class="sub">Four checks. Everything else uses the recommended settings — change any of it later in Settings &amp; interview.</p>' +
+  var priv = presetMode === "private";
+  return '<h1>' + (priv ? "Private" : "Recommended") + '</h1>' +
+    '<p class="sub">' + (priv
+      ? "Three checks, about a minute. Nothing leaves your phone — change any of it later in Settings &amp; interview."
+      : "Four checks, about a minute. Everything else uses the recommended settings — change any of it later in Settings &amp; interview.") + '</p>' +
     '<section class="box preset-check" aria-label="Check 1: your state"><h2>1. Your state</h2>' +
       presetStateHtml() + '</section>' +
     '<section class="box preset-check" aria-label="Check 2: registration and insurance"><h2>2. Registration and insurance</h2>' +
@@ -4669,20 +4765,23 @@ function presetHtml(){
             ["my wallet","Wallet"],["the sun visor","Sun visor"],["other","Somewhere else"]], true) +
           (profile.regLoc === "other" ? textField("regLocOther","Where?","e.g. a folder under the seat") : "")
         : '') + '</section>' +
+    (priv ? '' :
     '<section class="box preset-check" aria-label="Check 3: someone to text"><h2>3. Someone to text</h2>' +
       '<p class="note">Optional. Messages are drafts you tap to send — nothing sends on its own.</p>' +
-      textField("contactName","Name","") + textField("contactPhone","Mobile","","tel") + '</section>' +
-    '<section class="box preset-check" aria-label="Check 4: camera and microphone"><h2>4. Camera and microphone</h2>' +
+      textField("contactName","Name","") + textField("contactPhone","Mobile","","tel") + '</section>') +
+    '<section class="box preset-check" aria-label="Check ' + (priv ? "3" : "4") + ': camera and microphone"><h2>' + (priv ? "3" : "4") + '. Camera and microphone</h2>' +
       presetPermHtml() + '</section>' +
     '<p class="msg" id="msg" role="alert"></p>';
 }
 function presetError(){
-  return setupStepErrorFor("state") || setupStepErrorFor("regLoc") || setupStepErrorFor("contact");
+  return setupStepErrorFor("state") || setupStepErrorFor("regLoc") ||
+    (presetMode === "private" ? "" : setupStepErrorFor("contact"));
 }
 function finishPreset(){
   var err = presetError();
   if(err){ var m = $("msg"); if(m) m.textContent = err; return; }
-  profile.setupPath = "preset";
+  if(presetMode === "private"){ applyPrivateBundle(); profile.setupPath = "private"; }
+  else profile.setupPath = "preset";
   clearDependentContact();
   finishSetup();
 }
@@ -4718,7 +4817,7 @@ function intakeVoiceCommand(text){
   return "";
 }
 function intakeVoiceControlsHtml(){
-  if(["interview","setup","settings"].indexOf(view.name)<0)return "";
+  if(["setup","settings"].indexOf(view.name)<0)return "";
   var on=profile.interviewVoice==="on", supported=!!hfCtor();
   return '<section class="box interview-voice" aria-label="Optional interview voice answers"><button type="button" class="audio-switch" style="width:100%" role="switch" aria-checked="'+on+'" data-act="intake-voice-toggle"'+(!supported?' disabled':'')+'><span>Answer by voice (optional)</span><span class="audio-state">'+(on?'On':'Off')+'</span></button><p id="intakeVoiceStatus" role="status" aria-live="polite">'+esc(supported?intakeVoice.message:'Voice answers are unavailable in this browser. You can still tap every answer.')+'</p>'+(!on?'':'<div class="audio-actions"><button type="button" data-act="intake-voice-listen"'+(!supported || !on?' disabled':'')+'>Listen for an answer</button><button type="button" data-act="intake-voice-pause" disabled>Pause listening</button></div>')+'<details><summary>How voice answers work</summary><p class="note">Off by default. For a single yes/no question, say “yes” or “no”, then “next” to continue. Questions with several choices or text still use tapping or typing. Your browser may process speech online. StopSpeak saves your selected answer, not interview audio or a transcript.</p></details></section>';
 }
@@ -5020,8 +5119,8 @@ function armEverything(userGesture){
 }
 function intakeInstructions(){
   if(view.name==="checkin-intro")return "Choose how you want to check in after a traffic stop. Turn each method on or off. Private words, PINs, patterns and questions need configuration before use. You can change these choices later. This preview does not mark you safe or send messages.";
-  if(view.name==="interview") return "Welcome to StopSpeak. Choose Get ready for four checks, or Custom for the full interview. You can change every answer later.";
-  if(view.name==="preset") return "Get ready. Four checks: your state, registration and insurance, someone to text, and camera and microphone permission. Everything else uses the recommended settings.";
+  if(view.name==="interview") return "Welcome to StopSpeak. Choose Recommended for four checks, Private for three checks with nothing leaving your phone, or Custom for the full interview. You can change every answer later.";
+  if(view.name==="preset") return presetMode === "private" ? "Private. Three checks: your state, registration and insurance, and camera and microphone permission. Nothing leaves your phone." : "Recommended. Four checks: your state, registration and insurance, someone to text, and camera and microphone permission. Everything else uses the recommended settings.";
   if(view.name==="setup"){
     var st=visibleSteps()[stepIndex(view.id)];
     var target=intakeVoiceTarget();
@@ -6033,19 +6132,14 @@ function render(){
   else if(view.name === "interview"){
     setScreen("Set up StopSpeak", 0,
       '<h1>' + (profileComplete ? "Review your stop assistant" : "Set up your stop assistant") + '</h1>' +
-      '<div class="menu">' +
-      '<button type="button" class="menu-btn setup-choice" data-act="preset-open"><span>Get ready — four checks<small>Your state, registration and insurance, someone to text, camera and microphone. Everything else uses the recommended settings.</small></span></button>' +
-      '<button type="button" class="menu-btn setup-choice" data-act="interview-start"><span>Custom — full interview<small>Every setting up front: voice, communication needs, recording, contacts and check-ins.</small></span></button>' +
-      '</div>' +
-      (profileComplete ? '<p class="note">Your saved answers are prefilled on both paths.</p>' : "") +
-      (shouldRepeatInterview() ? '<p class="note">Interview testing is on. This introduction will appear when you continue without signing in; signing in goes straight to Ready. Change this in Settings & interview.</p>' : "") +
-      '<div class="menu compact"><button type="button" class="menu-btn" data-act="practice-open">Try a practice stop first</button>' +
-      '<button type="button" class="menu-btn" data-act="checkin-intro-open">Choose how to mark yourself safe</button>' +
-      '<button type="button" class="menu-btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button></div>',
-      '');
+      setupChoiceCardsHtml() +
+      (shouldRepeatInterview() ? '<p class="note">Interview testing is on.</p>' : "") +
+      '<div class="setup-secondary"><button type="button" class="menu-btn" data-act="practice-open">Try a practice stop first</button>' +
+      '<button type="button" class="menu-btn" data-act="checkin-intro-open">Choose how to mark yourself safe</button></div>',
+      '<button type="button" class="btn" data-act="interview-skip">' + (profileComplete ? "Use saved settings" : "Skip for now") + '</button>');
   }
   else if(view.name === "preset"){
-    setScreen("Get ready", 50, presetHtml(),
+    setScreen(presetMode === "private" ? "Private" : "Recommended", 50, presetHtml(),
       '<button type="button" class="btn" data-act="preset-back">Back</button>' +
       '<button type="button" class="btn primary" data-act="preset-finish">Done — go to Ready</button>');
   }
@@ -10050,7 +10144,27 @@ function validateAllSetup(){
   return null;
 }
 
+/* Setup-card carousel swipe (Kyle, Dec 16, 2026: swiped with arrows, no
+   scrolling). A horizontal swipe on the card moves between options and
+   must not also tap the card it started on. */
+var setupSwipeX = null, setupSwipeSuppressUntil = 0;
+document.addEventListener("touchstart", function(e){
+  setupSwipeX = e.target.closest && e.target.closest(".setup-carousel") && e.touches.length === 1
+    ? e.touches[0].clientX : null;
+}, {passive:true});
+document.addEventListener("touchend", function(e){
+  if(setupSwipeX === null || !e.changedTouches.length) return;
+  var dx = e.changedTouches[0].clientX - setupSwipeX;
+  setupSwipeX = null;
+  if(Math.abs(dx) < 40) return;
+  setupSwipeSuppressUntil = Date.now() + 300;
+  setupCardIndex = Math.max(0, Math.min(2, setupCardIndex + (dx < 0 ? 1 : -1)));
+  render();
+}, {passive:true});
 document.addEventListener("click", function(e){
+  if(Date.now() < setupSwipeSuppressUntil && e.target.closest && e.target.closest(".setup-carousel")){
+    e.preventDefault(); e.stopPropagation(); return;
+  }
   var b = e.target.closest("[data-act]");
   if(!b) return;
   var act = b.dataset.act;
@@ -10273,9 +10387,18 @@ document.addEventListener("click", function(e){
     profile.setupPath = "custom"; markProfileDirty();
     setupEditing = false; go("setup", {id:"state"});
   }
-  else if(act === "preset-open"){ presetFrom = view.name === "settings" ? "settings" : "interview"; setupEditing = false; go("preset"); }
+  else if(act === "preset-open" || act === "private-open"){
+    presetMode = act === "private-open" ? "private" : "recommended";
+    presetFrom = view.name === "settings" ? "settings" : "interview";
+    setupEditing = false; go("preset");
+  }
   else if(act === "preset-back"){ go(presetFrom === "settings" ? "settings" : "interview"); }
   else if(act === "preset-finish"){ finishPreset(); }
+  else if(act === "setup-card-prev" || act === "setup-card-next" || act === "setup-card-dot"){
+    setupCardIndex = act === "setup-card-dot" ? Number(el.dataset.i) || 0
+      : Math.max(0, Math.min(2, setupCardIndex + (act === "setup-card-next" ? 1 : -1)));
+    render();
+  }
   else if(act === "preset-permissions"){
     if(presetPerm.asking) return;
     presetPerm.asking = true; render();

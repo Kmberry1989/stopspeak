@@ -6,7 +6,7 @@
 })(typeof window!=='undefined'?window:null,function(){
   'use strict';
   var current=null, memory=Object.create(null), GAP=24;
-  var SCREENS=['ready','setup','live','settings','interview','checkin-intro','practice','groups','triggers','tell','breakdown','resources'];
+  var SCREENS=['ready','setup','live','settings','checkin-intro','practice','groups','triggers','tell','breakdown','resources']; // 'interview' excluded Dec 16, 2026: setup cards are a swipe/arrow carousel that fits outright, no paging or scrolling
   function pageCount(width,stride){return Math.max(1,Math.ceil((Math.max(0,width)+GAP-2)/Math.max(1,stride)));}
   function clampPage(index,count){return Math.max(0,Math.min(Math.max(1,count)-1,Math.floor(Number(index)||0)));}
   function enabled(screen){return SCREENS.indexOf(screen)>=0;}
