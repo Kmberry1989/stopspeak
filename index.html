@@ -255,6 +255,11 @@ a.menu-btn{text-decoration:none;color:inherit}
 .res-911{display:block;background:#b91c1c;color:#fff;font-weight:700;text-align:center;padding:12px;border-radius:10px;margin:8px 0;text-decoration:none}
 .viz-canvas{width:100%;height:80px;border-radius:8px;background:#0f2a3d;display:block;margin-top:8px}
 .layer-box{border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0}
+.layer-box .toggles{flex-wrap:wrap}
+.layer-box .toggles button{flex:1 1 42%;font-size:14px}
+.layer-sub{margin:12px 0 0;font-weight:700}
+.layer-img{width:220px;max-width:100%;border-radius:6px;display:block;margin:6px 0}
+.weather-alert{border-left:4px solid #b45309;padding:6px 8px;margin:8px 0;background:var(--panel)}
 .tl-bar{position:relative;height:14px;background:var(--surface-muted,#e5e7eb);border-radius:7px;margin:6px 0}
 .tl-mark{position:absolute;top:1px;width:4px;height:12px;border-radius:2px;background:var(--teal-deep);transform:translateX(-2px)}
 .tl-watch{background:#b45309}.tl-silence{background:#6b7280}
@@ -5648,12 +5653,20 @@ function resourcesHtml(){
 
 /* ---------- Pre-trip map layers (Drive screen only) ---------- */
 /* OFF by default. For checking BEFORE you drive — not during a stop, and
-   not to evade law enforcement. ALPR + camera positions come from
-   OpenStreetMap volunteers (community data — incomplete, no plate reads,
-   no tracking). INDOT work zones come from INDOT's own public WZDx feed
-   (CC0, CORS-open, verified live Dec 10, 2026: 701 features). INDOT
-   closures/crashes/cameras have no usable direct feed for this page, so
-   those link out to INDOT TrafficWise instead of showing faked data. */
+   not to evade law enforcement. ALPR, camera and place positions come
+   from OpenStreetMap volunteers (community data — incomplete, no plate
+   reads, no tracking). INDOT work zones (WZDx, CC0) and incidents/
+   closures (events feed, every record marked PUBLIC_DOMAIN) come from
+   INDOT's public CARS feeds. Plow cameras, traffic cameras and message
+   signs come from the public TrafficWise map backend (intg.carsprogram
+   .org): free and CORS-open, verified live Dec 24, 2026, but undocumented
+   with no published reuse terms, so they are fetched only when their
+   toggle is turned on, never polled, attributed to INDOT TrafficWise,
+   and labelled Indiana-only. Weather alerts/conditions and radar come
+   from the National Weather Service (api.weather.gov + OpenGeo WMS,
+   free, no key). Winter road-condition segments, county travel
+   advisories and AMBER/Silver alerts have no free browser-usable feed,
+   so those link out instead of showing faked data. */
 /* Camera pins carry their source and the date they were checked, so an
    archive or a stale fetch never reads as live coverage (the Flock map
    lesson, Dec 15, 2026). Sources are tried in order; if the primary
@@ -5664,16 +5677,24 @@ function resourcesHtml(){
 var CAMERA_SOURCES = [
   {kind:"live", host:"overpass-api.de", label:"OpenStreetMap via Overpass (overpass-api.de)"},
   {kind:"live", host:"overpass.kumi.systems", label:"OpenStreetMap via Overpass mirror (overpass.kumi.systems)"},
-  {kind:"live", host:"overpass.private.coffee", label:"OpenStreetMap via Overpass mirror (overpass.private.coffee)"}
+  {kind:"live", host:"overpass.private.coffee", label:"OpenStreetMap via Overpass mirror (overpass.private.coffee)"},
+  {kind:"live", host:"overpass.openstreetmap.fr", label:"OpenStreetMap via Overpass mirror (overpass.openstreetmap.fr)"}
 ];
-var mapLayers = {alpr:false, cameras:false, indot:false,
-  alprData:null, camData:null, indotData:null, indotUpdated:"",
+var LAYER_KEYS = ["alpr","cameras","indot","plow","traffic","incidents","signs","weather","radar","precip","places"];
+var mapLayers = {alpr:false, cameras:false, indot:false, plow:false, traffic:false,
+  incidents:false, signs:false, weather:false, radar:false, precip:false, places:false,
+  alprData:null, camData:null, indotData:null, indotUpdated:"", weatherData:null,
   alprSource:null, camSource:null,
-  alprLayer:null, camLayer:null, indotLayer:null, loading:{}, msg:""};
+  alprLayer:null, camerasLayer:null, indotLayer:null, plowLayer:null, trafficLayer:null,
+  incidentsLayer:null, signsLayer:null, radarLayer:null, precipLayer:null, placesLayer:null,
+  loading:{}, msg:""};
 var KOKOMO = [40.4864, -86.1336];
 function mapCenter(){
   if(route && route.current) return route.current;
-  if(leafletMap) { var c = leafletMap.getCenter(); return [c.lat, c.lng]; }
+  if(stop && stop.lat != null) return [stop.lat, stop.lon];
+  /* Respect the map centre only once the driver has zoomed in; the
+     default whole-US view would filter every layer to empty. */
+  if(leafletMap && leafletMap.getZoom() >= 8) { var c = leafletMap.getCenter(); return [c.lat, c.lng]; }
   return KOKOMO;
 }
 function clearMapLayer(kind){
@@ -5798,7 +5819,7 @@ function loadCameraLayer(){
           "For live camera alerts, use Waze or Radarbot (links below).</small>" + sourceLine(res.source));
       group.addLayer(m);
     });
-    mapLayers.camLayer = group;
+    mapLayers.camerasLayer = group;
     if(mapLayers.cameras && leafletMap) group.addTo(leafletMap);
     mapLayers.msg = els.length ? els.length + " speed / red-light camera(s) within 25 km (OpenStreetMap — community data, incomplete). Source: " + res.source.host + ", checked " + fmtCheckedAt(res.source.checkedAt) + "." :
       "No speed / red-light cameras found within 25 km in OpenStreetMap (source: " + res.source.host + ", checked " + fmtCheckedAt(res.source.checkedAt) + ") — that means none are mapped here, not that none exist.";
@@ -5867,45 +5888,407 @@ function loadIndotLayer(){
     updateLayerStatus();
   });
 }
+
+/* ---------- Free-data layers (Dec 24, 2026) ---------- */
+/* Every layer below is opt-in, default OFF, fetched once when its toggle
+   is turned on (never polled), and labelled with its source and the time
+   it was checked. Third-party text is escaped before it enters popup
+   HTML. Indiana feeds are labelled Indiana-only. None of this touches
+   the live stop flow; the layer box exists only on the Drive screen. */
+function liveSource(label){ return {kind:"live", label:label, checkedAt:Date.now()}; }
+function safeImgUrl(u){ u = String(u || ""); return /^https:\/\//.test(u) ? u : ""; }
+function fmtAgo(ts){
+  var m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  if(m < 1) return "under a minute ago";
+  if(m < 60) return m + " min ago";
+  var hh = Math.floor(m / 60);
+  return hh + (hh === 1 ? " hour ago" : " hours ago");
+}
+function layerFetch(url){
+  return fetch(url).then(function(r){
+    if(!r.ok) throw new Error(url + " " + r.status);
+    return r.json();
+  });
+}
+function noMap(kind){
+  mapLayers.loading[kind] = false;
+  mapLayers.msg = "Map couldn't load — layers need the map.";
+  updateLayerStatus();
+}
+function plowPopup(st, source){
+  var img = safeImgUrl(st.imageRef);
+  return "<b>Plow camera" + (st.routeDesignator ? " — " + esc(st.routeDesignator) : "") + "</b>" +
+    (img ? '<img class="layer-img" src="' + esc(img) + '" alt="Plow dash-cam image">' : "") +
+    "Image " + esc(fmtCheckedAt(st.timestamp)) + " (" + esc(fmtAgo(st.timestamp)) + ")." +
+    "<br><small>What the plow saw then — not a promise the road is clear now. Indiana only.</small>" +
+    sourceLine(source);
+}
+function loadPlowLayer(){
+  if(!window.L){ noMap("plow"); return; }
+  mapLayers.loading.plow = true; mapLayers.msg = "Loading INDOT plow cameras…"; updateLayerStatus();
+  layerFetch("https://intg.carsprogram.org/avl_v2/api/plows").then(function(j){
+    mapLayers.loading.plow = false;
+    var source = liveSource("INDOT TrafficWise plow cameras (511in.org)");
+    var c = mapCenter(), group = L.layerGroup(), shown = 0, statewide = 0;
+    (Array.isArray(j) ? j : []).forEach(function(truck){
+      var best = null;
+      (truck.statuses || []).forEach(function(st){
+        if(st.imageRef && st.latitude != null && (!best || st.timestamp > best.timestamp)) best = st;
+      });
+      if(!best || Date.now() - best.timestamp > 30 * 60000) return;
+      statewide++;
+      if(haversineM([best.latitude, best.longitude], c) > 60000) return;
+      shown++;
+      group.addLayer(L.circleMarker([best.latitude, best.longitude],
+        {radius:7, color:"#0369a1", weight:2, fillColor:"#38bdf8", fillOpacity:.9})
+        .bindPopup(plowPopup(best, source)));
+    });
+    mapLayers.plowLayer = group;
+    if(mapLayers.plow && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = shown + " plow camera(s) within 60 km (" + statewide +
+      " reporting statewide with an image in the last 30 min). Source: INDOT TrafficWise (511in.org), checked " +
+      fmtCheckedAt(source.checkedAt) + ". Indiana only. Tap a pin for the plow's latest image.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.plow = false;
+    mapLayers.msg = "Could not load INDOT plow cameras (intg.carsprogram.org). Try again later, or open INDOT TrafficWise (link below).";
+    updateLayerStatus();
+  });
+}
+function trafficPopup(cam, view, source){
+  var img = safeImgUrl(view && view.videoPreviewUrl);
+  if(img) img += (img.indexOf("?") >= 0 ? "&" : "?") + "t=" + source.checkedAt;
+  return "<b>Traffic camera" + (cam.name ? " — " + esc(cam.name) : "") + "</b>" +
+    (img ? '<img class="layer-img" src="' + esc(img) + '" alt="Traffic camera image">' : "") +
+    (view && view.imageTimestamp ? "Image " + esc(fmtCheckedAt(view.imageTimestamp)) +
+      " (" + esc(fmtAgo(view.imageTimestamp)) + ")." : "") +
+    "<br><small>Still image, refreshed when you reopen this layer. Indiana only.</small>" +
+    sourceLine(source);
+}
+function loadTrafficLayer(){
+  if(!window.L){ noMap("traffic"); return; }
+  mapLayers.loading.traffic = true; mapLayers.msg = "Loading INDOT traffic cameras…"; updateLayerStatus();
+  layerFetch("https://intg.carsprogram.org/cameras_v1/api/cameras").then(function(j){
+    mapLayers.loading.traffic = false;
+    var source = liveSource("INDOT TrafficWise traffic cameras (511in.org)");
+    var c = mapCenter(), group = L.layerGroup(), shown = 0;
+    var cams = Array.isArray(j) ? j : [];
+    cams.forEach(function(cam){
+      var loc = cam.location || {};
+      if(loc.latitude == null || haversineM([loc.latitude, loc.longitude], c) > 25000) return;
+      shown++;
+      group.addLayer(L.circleMarker([loc.latitude, loc.longitude],
+        {radius:7, color:"#0f766e", weight:2, fillColor:"#2dd4bf", fillOpacity:.9})
+        .bindPopup(trafficPopup(cam, (cam.views || [])[0], source)));
+    });
+    mapLayers.trafficLayer = group;
+    if(mapLayers.traffic && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = shown + " traffic camera(s) within 25 km (" + cams.length +
+      " statewide). Source: INDOT TrafficWise (511in.org), checked " + fmtCheckedAt(source.checkedAt) +
+      ". Indiana only. Tap a pin for the latest still image.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.traffic = false;
+    mapLayers.msg = "Could not load INDOT traffic cameras (intg.carsprogram.org). Try again later, or open INDOT TrafficWise (link below).";
+    updateLayerStatus();
+  });
+}
+var INCIDENT_CATS = {
+  incident:["Incident", "#7c3aed"], closure:["Closure", "#b91c1c"],
+  obstruction:["Obstruction", "#b45309"], warning:["Warning", "#b45309"],
+  "mobile-situation":["Moving hazard", "#b45309"], "special-event":["Special event", "#0369a1"],
+  "traffic-condition":["Traffic condition", "#0369a1"], delay:["Delay", "#0369a1"]
+};
+function incidentPopup(ev, source){
+  var cat = INCIDENT_CATS[(ev.headline || {}).category] || ["Road event", "#0369a1"];
+  var desc = String(ev.description || "");
+  if(desc.length > 320) desc = desc.slice(0, 320) + "…";
+  var upd = ev["update-time"] && ev["update-time"].time;
+  return "<b>" + esc(cat[0]) + "</b><br>" + esc(desc) +
+    (upd ? "<br>Updated " + esc(fmtCheckedAt(upd)) + " (" + esc(fmtAgo(upd)) + ")." : "") +
+    "<br><small>INDOT-reported — not every crash or closure. Truck restrictions and roadwork are on their own layers. Indiana only.</small>" +
+    sourceLine(source);
+}
+function loadIncidentsLayer(){
+  if(!window.L){ noMap("incidents"); return; }
+  mapLayers.loading.incidents = true; mapLayers.msg = "Loading INDOT incidents and closures…"; updateLayerStatus();
+  layerFetch("https://in.carsprogram.org/carsapi_v1/api/events").then(function(j){
+    mapLayers.loading.incidents = false;
+    var source = liveSource("INDOT TrafficWise events feed (public domain)");
+    var c = mapCenter(), group = L.layerGroup(), shown = 0, statewide = 0;
+    (Array.isArray(j) ? j : []).forEach(function(ev){
+      var catName = (ev.headline || {}).category;
+      if(!INCIDENT_CATS[catName]) return;
+      var g = ev.geometry || {}, pts = [];
+      if(g.type === "Point") pts = [g.coordinates];
+      else if(g.type === "LineString") pts = g.coordinates || [];
+      if(!pts.length) return;
+      statewide++;
+      var near = pts.some(function(pt){ return haversineM([pt[1], pt[0]], c) <= 60000; });
+      if(!near) return;
+      shown++;
+      var color = INCIDENT_CATS[catName][1];
+      if(g.type === "LineString"){
+        group.addLayer(L.polyline(pts.map(function(pt){ return [pt[1], pt[0]]; }),
+          {color:color, weight:4, opacity:.85}).bindPopup(incidentPopup(ev, source)));
+      } else {
+        group.addLayer(L.circleMarker([pts[0][1], pts[0][0]],
+          {radius:7, color:color, weight:2, fillColor:color, fillOpacity:.85})
+          .bindPopup(incidentPopup(ev, source)));
+      }
+    });
+    mapLayers.incidentsLayer = group;
+    if(mapLayers.incidents && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = shown + " incident(s)/closure(s) within 60 km (" + statewide +
+      " statewide, INDOT-reported). Source: INDOT TrafficWise events feed, checked " +
+      fmtCheckedAt(source.checkedAt) + ". Indiana only.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.incidents = false;
+    mapLayers.msg = "Could not load the INDOT incidents feed (in.carsprogram.org). Try again later, or open INDOT TrafficWise (link below).";
+    updateLayerStatus();
+  });
+}
+function signPopup(sign, source){
+  var pages = ((sign.display || {}).pages || []).map(function(pg){
+    return (pg.lines || []).map(function(l){ return esc(String(l).trim()); }).join("<br>");
+  }).filter(function(s){ return s; });
+  return "<b>Message sign" + (sign.name ? " — " + esc(sign.name) : "") + "</b><br>" +
+    (pages.length ? pages.join("<br>—<br>") : "No message shown.") +
+    (sign.lastUpdated ? "<br>Updated " + esc(fmtAgo(sign.lastUpdated)) + "." : "") +
+    "<br><small>Indiana only.</small>" + sourceLine(source);
+}
+function loadSignsLayer(){
+  if(!window.L){ noMap("signs"); return; }
+  mapLayers.loading.signs = true; mapLayers.msg = "Loading INDOT message signs…"; updateLayerStatus();
+  layerFetch("https://intg.carsprogram.org/signs_v1/api/signs").then(function(j){
+    mapLayers.loading.signs = false;
+    var source = liveSource("INDOT TrafficWise message signs (511in.org)");
+    var c = mapCenter(), group = L.layerGroup(), shown = 0;
+    var signs = Array.isArray(j) ? j : [];
+    signs.forEach(function(sign){
+      var loc = sign.location || {};
+      if(loc.latitude == null || haversineM([loc.latitude, loc.longitude], c) > 60000) return;
+      shown++;
+      group.addLayer(L.circleMarker([loc.latitude, loc.longitude],
+        {radius:6, color:"#334155", weight:2, fillColor:"#facc15", fillOpacity:.95})
+        .bindPopup(signPopup(sign, source)));
+    });
+    mapLayers.signsLayer = group;
+    if(mapLayers.signs && leafletMap) group.addTo(leafletMap);
+    mapLayers.msg = shown + " message sign(s) within 60 km (" + signs.length +
+      " statewide). Source: INDOT TrafficWise (511in.org), checked " + fmtCheckedAt(source.checkedAt) +
+      ". Indiana only. Tap a pin for what the sign says.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.signs = false;
+    mapLayers.msg = "Could not load INDOT message signs (intg.carsprogram.org). Try again later, or open INDOT TrafficWise (link below).";
+    updateLayerStatus();
+  });
+}
+var PLACE_CATS = [
+  {key:"hospital", label:"Hospital", color:"#b91c1c", match:function(t){ return t.amenity === "hospital"; }},
+  {key:"fire", label:"Fire station", color:"#ea580c", match:function(t){ return t.amenity === "fire_station"; }},
+  {key:"fuel", label:"Fuel", color:"#0369a1", match:function(t){ return t.amenity === "fuel"; }},
+  {key:"rest", label:"Rest area / services", color:"#15803d", match:function(t){ return t.highway === "rest_area" || t.highway === "services"; }},
+  {key:"charging", label:"EV charging", color:"#7c3aed", match:function(t){ return t.amenity === "charging_station"; }}
+];
+function placeCat(tags){
+  for(var i = 0; i < PLACE_CATS.length; i++) if(PLACE_CATS[i].match(tags)) return PLACE_CATS[i];
+  return null;
+}
+function placePopup(tags, cat, source){
+  var bits = [];
+  if(cat.key === "hospital" && tags.emergency === "yes") bits.push("Emergency department (as mapped).");
+  if(cat.key === "fire") bits.push("Mapped fire station — may not be staffed or open to the public right now.");
+  if(tags.brand) bits.push("Brand: " + esc(tags.brand));
+  if(tags.operator) bits.push("Operator: " + esc(tags.operator));
+  if(tags.opening_hours) bits.push("Hours (as mapped): " + esc(tags.opening_hours));
+  return "<b>" + esc(tags.name || cat.label) + "</b><br>" + esc(cat.label) +
+    (bits.length ? "<br>" + bits.join("<br>") : "") +
+    "<br><small>OpenStreetMap community data — incomplete; check before you rely on it. © OpenStreetMap contributors.</small>" +
+    sourceLine(source);
+}
+function loadPlacesLayer(){
+  if(!window.L){ noMap("places"); return; }
+  var c = mapCenter();
+  var q = '[out:json][timeout:25];(nwr["amenity"~"^(hospital|fuel|fire_station|charging_station)$"](around:25000,' +
+    c[0] + ',' + c[1] + ');nwr["highway"~"^(rest_area|services)$"](around:25000,' + c[0] + ',' + c[1] + '););out center tags;';
+  mapLayers.loading.places = true; mapLayers.msg = "Loading places near you…"; updateLayerStatus();
+  overpassQuery(q).then(function(res){
+    mapLayers.loading.places = false;
+    var group = L.layerGroup(), counts = {};
+    (res.json.elements || []).forEach(function(el){
+      var lat = el.lat != null ? el.lat : (el.center && el.center.lat);
+      var lon = el.lon != null ? el.lon : (el.center && el.center.lon);
+      if(lat == null) return;
+      var tags = el.tags || {}, cat = placeCat(tags);
+      if(!cat) return;
+      counts[cat.key] = (counts[cat.key] || 0) + 1;
+      group.addLayer(L.circleMarker([lat, lon],
+        {radius:7, color:cat.color, weight:2, fillColor:cat.color, fillOpacity:.8})
+        .bindPopup(placePopup(tags, cat, res.source)));
+    });
+    mapLayers.placesLayer = group;
+    if(mapLayers.places && leafletMap) group.addTo(leafletMap);
+    var parts = PLACE_CATS.filter(function(cat){ return counts[cat.key]; })
+      .map(function(cat){ return counts[cat.key] + " " + cat.label.toLowerCase(); });
+    mapLayers.msg = (parts.length ? parts.join(", ") + " within 25 km" :
+      "No mapped places within 25 km") +
+      " (OpenStreetMap community data — incomplete). Source: " + res.source.host +
+      ", checked " + fmtCheckedAt(res.source.checkedAt) + ". © OpenStreetMap contributors.";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.places = false;
+    mapLayers.msg = "Could not load places — tried " + cameraSourceHosts() + " (donated public services). Try again later.";
+    updateLayerStatus();
+  });
+}
+function weatherHtml(alerts, period, source){
+  var h = "";
+  if(period){
+    h += '<p class="note"><b>' + esc(period.name || "Now") + ":</b> " + esc(period.shortForecast || "") +
+      (period.temperature != null ? ", " + esc(period.temperature) + "°" + esc(period.temperatureUnit || "F") : "") +
+      (period.windSpeed ? ", wind " + esc(period.windSpeed) + " " + esc(period.windDirection || "") : "") + ".</p>";
+  }
+  if(!alerts.length){
+    h += '<p class="note">No active National Weather Service alerts for this spot.</p>';
+  } else {
+    alerts.slice(0, 5).forEach(function(a){
+      h += '<div class="weather-alert"><b>' + esc(a.event) + "</b><br>" + esc(a.headline || "") +
+        (a.expires ? "<br>Until " + esc(fmtCheckedAt(Date.parse(a.expires))) + "." : "") + "</div>";
+    });
+    if(alerts.length > 5) h += '<p class="note">Plus ' + (alerts.length - 5) + " more alert(s) — see weather.gov.</p>";
+  }
+  h += '<p class="note">Source: National Weather Service (api.weather.gov), checked ' +
+    esc(fmtCheckedAt(source.checkedAt)) + ".</p>";
+  return h;
+}
+function loadWeather(){
+  var c = mapCenter();
+  var lat = c[0].toFixed(4), lon = c[1].toFixed(4);
+  mapLayers.loading.weather = true; mapLayers.msg = "Loading National Weather Service alerts…"; updateLayerStatus();
+  var alertsP = layerFetch("https://api.weather.gov/alerts/active?point=" + lat + "," + lon);
+  var periodP = layerFetch("https://api.weather.gov/points/" + lat + "," + lon).then(function(j){
+    var url = j && j.properties && j.properties.forecast;
+    if(!url || !/^https:\/\/api\.weather\.gov\//.test(url)) return null;
+    return layerFetch(url).then(function(f){
+      var periods = f && f.properties && f.properties.periods;
+      return periods && periods.length ? periods[0] : null;
+    });
+  }).catch(function(){ return null; });
+  Promise.all([alertsP, periodP]).then(function(out){
+    mapLayers.loading.weather = false;
+    var source = liveSource("National Weather Service (api.weather.gov)");
+    var sev = {Extreme:0, Severe:1, Moderate:2, Minor:3, Unknown:4};
+    var alerts = ((out[0] && out[0].features) || [])
+      .map(function(f){ return f.properties || {}; })
+      .filter(function(a){ return a.status !== "Test"; })
+      .sort(function(a, b){ return (sev[a.severity] == null ? 4 : sev[a.severity]) - (sev[b.severity] == null ? 4 : sev[b.severity]); });
+    mapLayers.weatherData = {alerts:alerts, period:out[1], source:source};
+    var wb = $("weatherBox");
+    if(wb && mapLayers.weather) wb.innerHTML = weatherHtml(alerts, out[1], source);
+    mapLayers.msg = alerts.length ? alerts.length + " active weather alert(s) for this spot. Source: National Weather Service, checked " +
+      fmtCheckedAt(source.checkedAt) + "." :
+      "No active weather alerts for this spot. Source: National Weather Service, checked " + fmtCheckedAt(source.checkedAt) + ".";
+    updateLayerStatus();
+  }).catch(function(){
+    mapLayers.loading.weather = false;
+    mapLayers.msg = "Could not load weather alerts (api.weather.gov). Try again later, or open weather.gov.";
+    updateLayerStatus();
+  });
+}
+function makeRadarLayer(kind){
+  return L.tileLayer.wms("https://opengeo.ncep.noaa.gov/geoserver/conus/ows", {
+    layers: kind === "radar" ? "conus_bref_qcd" : "conus_pcpn_typ",
+    format: "image/png", transparent: true, opacity: .65,
+    attribution: "NOAA/NWS MRMS"
+  });
+}
+var LAYER_LOADERS = {alpr:loadAlprLayer, cameras:loadCameraLayer, indot:loadIndotLayer,
+  plow:loadPlowLayer, traffic:loadTrafficLayer, incidents:loadIncidentsLayer,
+  signs:loadSignsLayer, places:loadPlacesLayer};
 function updateLayerStatus(){
   var el = $("layerStatus");
   if(el) el.textContent = mapLayers.msg;
-  ["alpr","cameras","indot"].forEach(function(k){
+  LAYER_KEYS.forEach(function(k){
     var b = document.querySelector('[data-act="layer-toggle"][data-layer="' + k + '"]');
     if(b) b.setAttribute("aria-pressed", String(!!mapLayers[k]));
   });
 }
 function toggleMapLayer(kind){
   mapLayers[kind] = !mapLayers[kind];
-  if(!mapLayers[kind]){ clearMapLayer(kind); mapLayers.msg = ""; updateLayerStatus(); return; }
-  if(kind === "alpr" && !mapLayers.alprLayer) loadAlprLayer();
-  else if(kind === "cameras" && !mapLayers.camLayer) loadCameraLayer();
-  else if(kind === "indot" && !mapLayers.indotLayer) loadIndotLayer();
+  if(!mapLayers[kind]){
+    clearMapLayer(kind);
+    if(kind === "weather"){
+      mapLayers.weatherData = null;
+      var wb = $("weatherBox"); if(wb) wb.innerHTML = "";
+    }
+    mapLayers.msg = ""; updateLayerStatus(); return;
+  }
+  if(kind === "weather"){ loadWeather(); }
+  else if(kind === "radar" || kind === "precip"){
+    if(!window.L){ mapLayers.msg = "Map couldn't load — layers need the map."; }
+    else {
+      if(!mapLayers[kind + "Layer"]) mapLayers[kind + "Layer"] = makeRadarLayer(kind);
+      if(leafletMap) mapLayers[kind + "Layer"].addTo(leafletMap);
+      mapLayers.msg = (kind === "radar" ? "Radar" : "Precipitation type (rain/snow/ice)") +
+        " from NOAA/NWS MRMS, checked " + fmtCheckedAt(Date.now()) +
+        ". Toggle off and on to refresh.";
+    }
+  }
+  else if(!mapLayers[kind + "Layer"] && LAYER_LOADERS[kind]) LAYER_LOADERS[kind]();
   else if(leafletMap && mapLayers[kind + "Layer"]) mapLayers[kind + "Layer"].addTo(leafletMap);
   updateLayerStatus();
 }
 function applyMapLayers(){
   if(!leafletMap || !window.L) return;
-  ["alpr","cameras","indot"].forEach(function(k){
+  LAYER_KEYS.forEach(function(k){
     if(mapLayers[k] && mapLayers[k + "Layer"]) mapLayers[k + "Layer"].addTo(leafletMap);
   });
   updateLayerStatus();
 }
+function layerToggle(kind, label){
+  return '<button type="button" data-act="layer-toggle" data-layer="' + kind +
+    '" aria-pressed="' + !!mapLayers[kind] + '">' + label + '</button>';
+}
 function mapLayersHtml(){
+  var wb = (mapLayers.weather && mapLayers.weatherData)
+    ? weatherHtml(mapLayers.weatherData.alerts, mapLayers.weatherData.period, mapLayers.weatherData.source) : "";
   return '<div class="layer-box"><b>Before you drive — map layers</b>' +
     '<p class="note">Off by default. For checking before you drive — not during a stop, and not to evade law enforcement. ' +
-    'ALPR and camera positions are community-mapped in OpenStreetMap and incomplete.</p>' +
+    'Camera and place positions are community-mapped in OpenStreetMap and incomplete. Indiana layers cover Indiana only.</p>' +
+    '<p class="layer-sub">Cameras and roads</p>' +
     '<div class="toggles">' +
-    '<button type="button" data-act="layer-toggle" data-layer="alpr" aria-pressed="' + !!mapLayers.alpr + '">ALPR cameras</button>' +
-    '<button type="button" data-act="layer-toggle" data-layer="cameras" aria-pressed="' + !!mapLayers.cameras + '">Speed / red-light cameras</button>' +
-    '<button type="button" data-act="layer-toggle" data-layer="indot" aria-pressed="' + !!mapLayers.indot + '">INDOT work zones</button>' +
+    layerToggle("alpr", "ALPR cameras") +
+    layerToggle("cameras", "Speed / red-light cameras") +
+    layerToggle("indot", "INDOT work zones (Indiana)") +
+    layerToggle("plow", "Plow cameras (Indiana)") +
+    layerToggle("traffic", "Traffic cameras (Indiana)") +
+    layerToggle("incidents", "Incidents &amp; closures (Indiana)") +
+    layerToggle("signs", "Message signs (Indiana)") +
+    '</div>' +
+    '<p class="layer-sub">Weather — National Weather Service</p>' +
+    '<div class="toggles">' +
+    layerToggle("weather", "Weather alerts &amp; conditions") +
+    layerToggle("radar", "Radar") +
+    layerToggle("precip", "Precip type (rain/snow/ice)") +
+    '</div>' +
+    '<p class="note">Weather sends your rounded location to the National Weather Service when on.</p>' +
+    '<div id="weatherBox">' + wb + '</div>' +
+    '<p class="layer-sub">Places near you — OpenStreetMap</p>' +
+    '<div class="toggles">' +
+    layerToggle("places", "Hospitals, fire, fuel, rest areas, charging") +
     '</div>' +
     '<p class="drive-status" id="layerStatus">' + esc(mapLayers.msg) + '</p>' +
-    '<p class="note">Live closures, crashes and INDOT cameras: ' +
-    '<a href="https://511in.org" target="_blank" rel="noopener">INDOT TrafficWise (511in.org)</a>. ' +
+    '<p class="note">More, free from the source: ' +
+    '<a href="https://511in.org" target="_blank" rel="noopener">INDOT TrafficWise (511in.org)</a> · ' +
+    '<a href="https://www.in.gov/dhs/travel-advisory-map" target="_blank" rel="noopener">County travel advisories (IDHS)</a> · ' +
+    '<a href="https://www.in.gov/isp/mcmea/" target="_blank" rel="noopener">Indiana AMBER/Silver alerts</a> · ' +
+    '<a href="https://shbb.org/" target="_blank" rel="noopener">Safe Haven Baby Boxes</a>. ' +
     'Live camera alerts: <a href="https://www.waze.com/live-map/" target="_blank" rel="noopener">Waze live map</a> · ' +
     '<a href="https://www.radarbot.com/" target="_blank" rel="noopener">Radarbot</a>. ' +
-    'StopSpeak does not scrape these and shows no data from them.</p></div>';
+    'Layers above show INDOT, National Weather Service and OpenStreetMap data; StopSpeak does not scrape these links.</p></div>';
 }
 
 /* ---------- Audio visualizer (optional, off by default) ---------- */
