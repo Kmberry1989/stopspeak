@@ -697,6 +697,7 @@ function initAuth(){
       if(currentUser) onAuthUserChanged();
       if(currentUser && stop && stop.uploadEnabled && stop.recMode === "real")
         retryUploads(stop);
+      if(currentUser) chunkBackupResume();
       if(currentUser && view.name === "signin") afterSignIn();
       else if(view.name === "ready" || view.name === "signin") render();
     });
@@ -838,7 +839,7 @@ var profile = {
   recordQuality:"standard", recordingDisclosure:"yes",
   /* v12aq prototype: movable preview + pinned strip + encounter record.
      Private Setup toggle, default OFF until Kyle phone-tests it. */
-  movablePreview:"on", previewCorner:"top-right", quietMode:"off", repeatInterview:"auto", interviewSpeech:"on", interviewClicks:"on", interviewVoice:"off", tutorialSeen:"off",
+  movablePreview:"on", previewCorner:"top-right", quietMode:"off", chunkBackup:"off", repeatInterview:"auto", interviewSpeech:"on", interviewClicks:"on", interviewVoice:"off", tutorialSeen:"off",
   safePin:"", duressPin:"", safePattern:"", duressPattern:"", secQuestion:"", secAnswer:"",
   safetySilentDot:"no", safetyTripleTap:"no", safetyPhoto:"no",
   contactName2:"", contactPhone2:"",
@@ -880,7 +881,7 @@ var PROFILE_FIELDS = ["jurisdiction","jurisdictionOther","audio","licenseStatus"
   "driveUpload","sheetsIndex","driveShareAdvance","driveFolderId","driveFolderLink",
   "driveSharedAt","driveSharedWith","driveTestOpened","driveTestOpenedAt",
   "sheetCreated","driveLinkSentAt","sheetsWebhookUrl","sheetsId","googleEmail",
-  "recordQuality","recordingDisclosure","movablePreview","previewCorner","quietMode","repeatInterview","interviewSpeech","interviewClicks","interviewVoice","tutorialSeen","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
+  "recordQuality","recordingDisclosure","movablePreview","previewCorner","quietMode","chunkBackup","repeatInterview","interviewSpeech","interviewClicks","interviewVoice","tutorialSeen","safePin","duressPin","safePattern","duressPattern","secQuestion","secAnswer",
   "safetySilentDot","safetyTripleTap","safetyPhoto","contactName2","contactPhone2",
   "contactChannel","contactChannel2","contactEmail","contactEmail2","contactMessenger","contactMessenger2",
   "socialFacebook","socialInstagram","socialThreads","socialX","socialWhatsApp","socialTelegram",
@@ -1029,7 +1030,7 @@ var INTERVIEW_SECTIONS = [
   {title:"Hands-free and automatic recording", ids:["handsfree","siren","gunshot","confirmations"]},
   {title:"Contacts and sharing", ids:["contact","alert","quickText","contact2","contactChannel","socials","share","safetyDrafts","safetySend","shareLists"]},
   {title:"Safety and check-ins", ids:["location","safetyLowBattery","batteryThreshold","safetyLocationHold","safetyMarkSafe","notSafeGrace","safetyAudioCheck","checkinFreq","safetyScreenCheck","safeWords","safetyVideoPresence","safetyHoldSafe","safetyBluetooth","safetyMotion","tripSetup"]},
-  {title:"Recording and storage", ids:["storage","recLimit","dashcam","dashcamLoop","safetyDriveExport","driveUpload","recordingDisclosure","sheetsIndex","driveShareAdvance","sharingChecklist","sendSharedLink","video","recordQuality","movablePreview","quietMode"]}
+  {title:"Recording and storage", ids:["storage","recLimit","dashcam","dashcamLoop","safetyDriveExport","driveUpload","recordingDisclosure","sheetsIndex","driveShareAdvance","sharingChecklist","sendSharedLink","video","recordQuality","movablePreview","quietMode","chunkBackup"]}
 ];
 function interviewSection(id){
   for(var section of INTERVIEW_SECTIONS) if(section.ids.indexOf(id) >= 0) return section.title;
@@ -1267,7 +1268,7 @@ var STEP_ES = {
   firearm:"¿Mencionar un arma de fuego en su auto?",
   firearmLoc:"¿Decir dónde está?",
   note:"¿Algo más que el oficial deba saber?", noteWhen:"¿Cuándo debe decirlo la aplicación?",
-  opening:"Su frase inicial", movablePreview:"Vista previa móvil de la cámara (prueba)?", quietMode:"Modo silencioso (prueba)?"
+  opening:"Su frase inicial", movablePreview:"Vista previa móvil de la cámara (prueba)?", quietMode:"Modo silencioso (prueba)?", chunkBackup:"¿Respaldo clip por clip (prueba)?"
 };
 function stepTitle(s){
   return profile.language === "es" && STEP_ES[s.id] ? STEP_ES[s.id] : s.title;
@@ -4482,6 +4483,14 @@ var steps = [
         ? "Prueba: cuando empieza una detención, la pantalla de la app se atenúa para que el teléfono no ilumine el auto, y vuelve a brillar cuando la detención termina. La voz de la app sigue a volumen completo. Esta app web no puede activar No molestar, cambiar el brillo del teléfono ni pausar la música de otras apps; eso requiere un atajo de Siri o la app nativa. Apagado restaura la pantalla en vivo actual."
         : "Test: when a stop starts, the app screen dims so the phone does not light up the car, and it brightens again when the stop ends. The app's speaking voice stays at full volume. This web app cannot turn on Do Not Disturb, change the phone's brightness, or pause music in other apps — that takes a Siri Shortcut or the native app. Off restores today's live screen exactly.") + '</p>';
   }},
+ {id:"chunkBackup", when:function(){ return PRIVATE_OPTIONS; }, title:"Back up clip by clip (test)?", body:function(){
+    var es = profile.language === "es";
+    return opts("chunkBackup",[["off", es ? "Apagado" : "Off"],
+      ["on", es ? "Encendido — reintentar y registrar cada clip" : "On — retry and index every clip"]]) +
+      '<p class="note">' + (es
+        ? "Prueba: con \u00abTel\u00e9fono y subir\u00bb y sesi\u00f3n iniciada, cada clip de 6 segundos ya sube a su cuenta durante la detenci\u00f3n. Esto a\u00f1ade reintentos autom\u00e1ticos si se corta la conexi\u00f3n, un \u00edndice (manifest) en su cuenta para reconstruir la grabaci\u00f3n sin el tel\u00e9fono, el tiempo respaldado en pantalla y la reanudaci\u00f3n tras recargar la p\u00e1gina. Con \u00abSolo tel\u00e9fono\u00bb (incluido el ajuste Private) o sin sesi\u00f3n, nada sube. Apagado restaura el comportamiento actual."
+        : "Test: with Phone and upload picked and signed in, each 6-second clip already uploads to your account during the stop. This adds automatic retries when the connection drops, an index (manifest) in your account so the recording can be rebuilt without the phone, a backed-up-to time on screen, and resuming after a page reload. With Phone only (including the Private preset) or signed out, nothing uploads. Off restores today's behaviour exactly.") + '</p>';
+  }},
  {id:"firearm", title:"Mention a firearm in your car?", body:function(){
     return opts("firearm",[["never","Never mention it"],["ask","Ask me each stop"],
       ["opening","Mention it in the opening"]]) + lossWarnHtml("firearm") +
@@ -6239,7 +6248,7 @@ function render(){
       '<br><span id="chunks">'+esc(chunkText())+'</span>' +
       (stop.preStopCount ? '<br>Pre-stop kept: '+stop.preStopCount*6+' sec' : "") +
       (stop.recNote && stop.recMode === "real" ? '<br>'+esc(stop.recNote) : "") +
-      (stop.uploadEnabled ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
+      ((stop.uploadEnabled || profile.chunkBackup === "on") ? '<br><span id="uploadStatus">'+esc(uploadShort())+'</span>' : "") +
       '<br><span id="wakeStatus">'+esc(wakeLockText())+'</span>' +
       '</span></div>' +
       (proto && hasPreview
@@ -7214,11 +7223,14 @@ function uploadQueuedCount(s){
     (s.uploadFailed || 0) - (s.uploadActive || 0));
 }
 function uploadShort(){
-  if(!stop || !stop.uploadEnabled) return "";
+  if(!stop) return "";
+  if(!stop.uploadEnabled)
+    return chunkBackupOn() ? "Clip backup on \u2014 phone only, nothing uploads" : "";
   if(stop.recMode === "simulated") return "Not uploaded — simulated";
   if(!currentUser) return "Phone only — sign in to upload";
   if(!firebaseStorage) return "Phone only — upload unavailable";
   var parts = [];
+  if(chunkBackupOn() && backedUpText(stop)) parts.push(backedUpText(stop));
   if(stop.uploadDone) parts.push(stop.uploadDone + " uploaded");
   if(stop.uploadActive) parts.push(stop.uploadActive + " uploading");
   var q = uploadQueuedCount(stop);
@@ -7238,6 +7250,7 @@ function uploadText(){
   if(!currentUser) return "Phone only \u2014 not signed in, nothing uploaded";
   if(!firebaseStorage) return "Phone only \u2014 upload unavailable, nothing uploaded";
   var t = (stop.uploadDone || 0) + " uploaded";
+  if(chunkBackupOn() && backedUpText(stop)) t = backedUpText(stop) + " \u00b7 " + t;
   if(stop.uploadActive) t += " \u00b7 " + stop.uploadActive + " uploading";
   var q = uploadQueuedCount(stop);
   if(q) t += " \u00b7 " + q + " queued";
@@ -7508,7 +7521,9 @@ function uploadChunk(s, seq, data, type, isPre){
   try{ ref = uploadRef(s, seq, type); }
   catch(e){
     s.uploadActive--; s.uploadFailed = (s.uploadFailed || 0) + 1;
+    s.failedSeqs[seq] = true;
     refreshLiveMeta();
+    chunkBackupOnResult(s, seq, false);
     return Promise.resolve(false);
   }
   return ref.put(data, {contentType:type || s.mime || "application/octet-stream",
@@ -7519,6 +7534,7 @@ function uploadChunk(s, seq, data, type, isPre){
     s.uploadedSeqs[seq] = true;
     if(s.failedSeqs) delete s.failedSeqs[seq];
     s.lastUploadedAt = fmtClock(new Date());
+    chunkBackupOnResult(s, seq, true);
     refreshLiveMeta();
     if(view.name === "log" || view.name === "prestop") render();
     return true;
@@ -7526,6 +7542,7 @@ function uploadChunk(s, seq, data, type, isPre){
     s.uploadActive--;
     s.uploadFailed = (s.uploadFailed || 0) + 1;
     s.failedSeqs[seq] = true;
+    chunkBackupOnResult(s, seq, false);
     refreshLiveMeta();
     if(view.name === "log" || view.name === "prestop") render();
     return false;
@@ -7570,6 +7587,147 @@ function deleteUploadedChunks(s, seqs){
     });
   }));
 }
+/* ---------- chunk backup prototype (F220, Dec 23, 2026) ----------
+   CopDefender-style clip-by-clip backup, as a private test toggle
+   (profile chunkBackup, default OFF, ?private=1 Setup step). The base
+   pipeline already uploads each 6-second chunk during the stop when
+   storage is "Phone and upload" and the driver is signed in (F111).
+   This prototype adds what a lost or taken phone needs: automatic
+   retry with backoff when the connection drops (and immediately when
+   it returns), a manifest.json index in the driver's own account so
+   the recording can be rebuilt without the phone, a "Backed up to
+   M:SS" watermark, and resume of the latest recording's missing
+   chunks after a page reload. Uploads go only to the driver's own
+   users/{uid}/incidents/{id}/ folder under the owner-only rules;
+   nothing is sent to contacts or anyone else. Phone-only storage
+   (including the Private preset) or signed out: nothing uploads.
+   Toggle OFF: every hook below is a no-op and behaviour is today's. */
+var CHUNK_BACKUP_KEY = "stopspeak-chunk-backup-v1";
+function chunkBackupOn(){ return profile.chunkBackup === "on"; }
+function chunkBackupActive(s){
+  return !!(chunkBackupOn() && s && s.uploadEnabled && s.recMode === "real");
+}
+function backedUpSeconds(s){
+  if(!s || !s.uploadedSeqs) return 0;
+  var n = 0;
+  while(s.uploadedSeqs[n]) n++;
+  return n * (CHUNK_MS / 1000);
+}
+function backedUpText(s){
+  var secs = backedUpSeconds(s);
+  if(!secs) return "";
+  return "Backed up to " + Math.floor(secs / 60) + ":" +
+    ("0" + (secs % 60)).slice(-2);
+}
+function chunkBackupPersist(s){
+  try{
+    localStorage.setItem(CHUNK_BACKUP_KEY, JSON.stringify({
+      incidentId:s.incidentId,
+      seqs:Object.keys(s.uploadedSeqs || {}).map(Number)}));
+  }catch(e){}
+}
+function chunkBackupPersisted(incidentId){
+  try{
+    var rec = JSON.parse(localStorage.getItem(CHUNK_BACKUP_KEY) || "null");
+    if(rec && rec.incidentId === incidentId && rec.seqs) return rec.seqs;
+  }catch(e){}
+  return [];
+}
+function chunkBackupManifest(s){
+  if(!chunkBackupActive(s) || !currentUser || !firebaseStorage) return;
+  if(s.backupManifestTimer) clearTimeout(s.backupManifestTimer);
+  s.backupManifestTimer = setTimeout(function(){
+    s.backupManifestTimer = null;
+    if(!currentUser || !firebaseStorage) return;
+    var seqs = Object.keys(s.uploadedSeqs || {}).map(Number)
+      .sort(function(a, b){ return a - b; });
+    var manifest = {incidentId:s.incidentId, mime:s.mime || "",
+      chunkMs:CHUNK_MS, startedClock:s.startedClock || "",
+      createdAt:s.createdAt || null, preStopCount:s.preStopCount || 0,
+      preStopKept:!s.preStopDiscarded, hasVideo:!!s.hasVideo,
+      endedAt:s.endedAt || null, backedUpSeconds:backedUpSeconds(s),
+      uploadedSeqs:seqs, updatedAt:Date.now()};
+    try{
+      firebaseStorage.ref("users/" + currentUser.uid + "/incidents/" +
+        s.incidentId + "/manifest.json")
+        .put(new Blob([JSON.stringify(manifest)],
+          {type:"application/json"}), {contentType:"application/json"})
+        .catch(function(){});
+    }catch(e){}
+  }, 1500);
+}
+function chunkBackupRetry(s, immediate){
+  if(!chunkBackupActive(s) || !currentUser || !firebaseStorage) return;
+  if(s.backupRetryTimer && !immediate) return;
+  if(!Object.keys(s.failedSeqs || {}).length) return;
+  if(s.backupRetryTimer){ clearTimeout(s.backupRetryTimer); s.backupRetryTimer = null; }
+  var delay = immediate ? 0
+    : Math.min(60000, 5000 * Math.pow(2, s.backupRetryCount || 0));
+  s.backupRetryTimer = setTimeout(function(){
+    s.backupRetryTimer = null;
+    if(!chunkBackupActive(s) || !currentUser || !firebaseStorage) return;
+    s.backupRetryCount = (s.backupRetryCount || 0) + 1;
+    loadPersistedChunks(s.incidentId).catch(function(){ return []; })
+    .then(function(rows){
+      var seen = {};
+      function again(seq, data, type){
+        if(!s.failedSeqs || !s.failedSeqs[seq] || s.uploadedSeqs[seq]) return;
+        delete s.failedSeqs[seq];
+        s.uploadFailed = Math.max(0, (s.uploadFailed || 0) - 1);
+        s.uploadTotal = Math.max(0, (s.uploadTotal || 0) - 1);
+        uploadChunk(s, seq, data, type,
+          seq < (s.preStopCount || 0) && !s.preStopDiscarded);
+      }
+      rows.forEach(function(r){ seen[r.seq] = true; again(r.seq, r.data, r.type); });
+      (s.fallbackChunks || []).forEach(function(f){
+        if(!seen[f.seq]) again(f.seq, f.data, f.type);
+      });
+    });
+  }, delay);
+}
+function chunkBackupOnResult(s, seq, ok){
+  if(!chunkBackupOn() || !s) return;
+  if(ok){
+    s.backupRetryCount = 0;
+    chunkBackupPersist(s);
+    chunkBackupManifest(s);
+  } else chunkBackupRetry(s);
+}
+function chunkBackupResume(){
+  if(!chunkBackupOn() || profile.storage !== "upload" ||
+     !currentUser || !firebaseStorage) return;
+  if(stop && !stop.endedAt) return; /* a live stop handles its own chunks */
+  var rec = (typeof savedRecordings !== "undefined" && savedRecordings)
+    ? savedRecordings[0] : null;
+  if(!rec) return;
+  if(stop && stop.incidentId === rec.incidentId && stop.uploadActive) return;
+  var done = {};
+  chunkBackupPersisted(rec.incidentId).forEach(function(q){ done[q] = true; });
+  loadPersistedChunks(rec.incidentId).catch(function(){ return []; })
+  .then(function(rows){
+    var missing = rows.filter(function(r){ return !done[r.seq]; });
+    if(!missing.length) return;
+    var s = {incidentId:rec.incidentId, mime:rec.mime, recMode:"real",
+      uploadEnabled:true, uploadedSeqs:done, failedSeqs:{},
+      uploadTotal:Object.keys(done).length,
+      uploadDone:Object.keys(done).length, uploadFailed:0, uploadActive:0,
+      fallbackChunks:[], preStopCount:rec.preStopCount || 0,
+      preStopDiscarded:rec.preStopKept === false,
+      startedClock:rec.startedClock || "", createdAt:rec.createdAt || null,
+      hasVideo:!!rec.hasVideo, endedAt:null};
+    missing.forEach(function(r){
+      uploadChunk(s, r.seq, r.data, r.type,
+        r.seq < (s.preStopCount || 0) && !s.preStopDiscarded);
+    });
+  });
+}
+window.addEventListener("online", function(){
+  if(!chunkBackupOn()) return;
+  if(stop && !stop.endedAt && chunkBackupActive(stop)){
+    stop.backupRetryCount = 0;
+    chunkBackupRetry(stop, true);
+  } else chunkBackupResume();
+});
 function incidentMeta(s){
   return {id:s.incidentId, mime:s.mime, startedClock:s.startedClock,
     createdAt:s.createdAt, preStopCount:s.preStopCount || 0,
@@ -7755,6 +7913,11 @@ function downloadRecording(incidentId, mime, fallback, startMs){
 function deleteSavedRecording(id){
   id = id || (savedRecording && savedRecording.incidentId);
   if(!id) return;
+  try{
+    var backupRec = JSON.parse(localStorage.getItem(CHUNK_BACKUP_KEY) || "null");
+    if(backupRec && backupRec.incidentId === id)
+      localStorage.removeItem(CHUNK_BACKUP_KEY);
+  }catch(e){}
   if(currentUser && firebaseStorage){
     try{
       var folder = firebaseStorage.ref("users/" + currentUser.uid + "/incidents/" + id);
@@ -7811,6 +7974,7 @@ function restoreSavedRecording(){
     });
   }).then(function(){
     if(!savedRecordings.length) return;
+    chunkBackupResume();
     if(view.name === "ready") render();
     else if(view.name === "setup" && view.id === "state" && !stop) go("ready");
   }).catch(function(){});
@@ -9883,6 +10047,8 @@ function endStop(interrupted){
     stop.stream.getTracks().forEach(function(tr){ tr.stop(); });
   }
   stop.endedAt = Date.now();
+  chunkBackupManifest(stop);
+  chunkBackupRetry(stop);
   finalizeRouteIntoStop();
   stop.endedClock = fmtClock(new Date());
   stop.duration = fmtElapsed(elapsed());
