@@ -95,6 +95,11 @@ with sync_playwright() as pw:
     assert event.value.path().read_bytes() == download.path().read_bytes() + b"AB"
     print("retry and fallback OK", blocked)
     assert page.evaluate("calls") == []
-    assert all(method == "GET" and kind in ("script", "stylesheet", "image", "font")
-               for method, kind, host in blocked if host != "127.0.0.1")
+    # Google Identity Services should load only on explicit Connect.
+    external = {entry for entry in blocked if entry[2] != "127.0.0.1"}
+    assert external <= {
+        ("GET", "stylesheet", "fonts.googleapis.com"),
+        ("GET", "stylesheet", "unpkg.com"),
+        ("GET", "script", "unpkg.com"),
+    }, external
     browser.close()
