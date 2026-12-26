@@ -6747,7 +6747,7 @@ function downloadRecording(incidentId, mime, fallback, startMs){
       render();
       return;
     }
-    var type = mime || parts[0].type || "audio/webm";
+    var type = parts[0].type || mime || "audio/webm";
     /* Trust the recorder's actual mimeType, not the requested one: a
        browser can report MP4 as supported and still hand back WebM bytes,
        and vice versa. The extension must match the bytes, or iOS Files /
@@ -6915,7 +6915,7 @@ function startRecording(s){
       var mime = pickMime(got.video);
       var rec = makeRecorder(got.stream, mime);
       s.recorder = rec; s.stream = got.stream;
-      s.mime = mime || rec.mimeType || (got.video ? "video/mp4" : "audio/mp4");
+      s.mime = rec.mimeType || mime || (got.video ? "video/mp4" : "audio/mp4");
       s.hasVideo = got.video; s.recNote = got.note;
       s.recMode = "real"; s.chunks = totalChunks(s);
       rec.ondataavailable = function(ev){
@@ -6992,7 +6992,7 @@ function startDashcam(){
       var mime = pickMime(got.video);
       var rec = makeRecorder(got.stream, mime);
       dashcam.recorder = rec; dashcam.stream = got.stream;
-      dashcam.mime = mime || rec.mimeType || (got.video ? "video/mp4" : "audio/mp4");
+      dashcam.mime = rec.mimeType || mime || (got.video ? "video/mp4" : "audio/mp4");
       dashcam.videoActive = got.video; dashcam.recNote = got.note;
       dashcam.mode = "real"; dashcam.active = true;
       dashcam.startedAt = Date.now();
